@@ -7,10 +7,10 @@ import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-import com.orbitastra.backend.models.academics.enums.ExamCandidateStatus;
-import com.orbitastra.backend.models.academics.enums.ExamDebarmentReason;
 import com.orbitastra.backend.models.academics.examination.embedded.ExamCandidateStatusChange;
 import com.orbitastra.backend.models.academics.examination.embedded.ExamPaperAttendance;
+import com.orbitastra.backend.models.academics.examination.enums.ExamCandidateStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ExamDebarmentReason;
 import com.orbitastra.backend.models.base.AcademicStudentSchoolBase;
 
 import jakarta.validation.constraints.NotBlank;

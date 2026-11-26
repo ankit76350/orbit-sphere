@@ -11,9 +11,9 @@ import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 import org.springframework.data.mongodb.core.mapping.FieldType;
 
-import com.orbitastra.backend.models.academics.enums.ReportCardStatus;
-import com.orbitastra.backend.models.academics.enums.ResultStatus;
 import com.orbitastra.backend.models.academics.examination.embedded.ReportCardSubjectResult;
+import com.orbitastra.backend.models.academics.examination.enums.ReportCardStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ResultStatus;
 import com.orbitastra.backend.models.base.AcademicStudentSchoolBase;
 
 import jakarta.validation.constraints.NotBlank;

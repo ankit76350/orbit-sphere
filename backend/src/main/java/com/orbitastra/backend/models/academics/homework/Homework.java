@@ -11,8 +11,8 @@ import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 import org.springframework.data.mongodb.core.mapping.FieldType;
 
-import com.orbitastra.backend.models.academics.enums.HomeworkScope;
-import com.orbitastra.backend.models.academics.enums.HomeworkStatus;
+import com.orbitastra.backend.models.academics.homework.enums.HomeworkScope;
+import com.orbitastra.backend.models.academics.homework.enums.HomeworkStatus;
 import com.orbitastra.backend.models.base.SchoolBase;
 
 import jakarta.validation.constraints.NotBlank;

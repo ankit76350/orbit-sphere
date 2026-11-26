@@ -1,4 +1,4 @@
-package com.orbitastra.backend.models.academics.enums;
+package com.orbitastra.backend.models.academics.examination.enums;
 
 /**
  * Whether a child on an exam's candidate list may sit its papers.

@@ -1,4 +1,4 @@
-package com.orbitastra.backend.models.academics.enums;
+package com.orbitastra.backend.models.academics.examination.enums;
 
 /**
  * Nature of an examination event, used for grouping, weighting semantics, and

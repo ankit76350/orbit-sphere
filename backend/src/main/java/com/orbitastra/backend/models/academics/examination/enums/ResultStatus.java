@@ -1,4 +1,4 @@
-package com.orbitastra.backend.models.academics.enums;
+package com.orbitastra.backend.models.academics.examination.enums;
 
 /**
  * Overall outcome recorded on one published ReportCard version.

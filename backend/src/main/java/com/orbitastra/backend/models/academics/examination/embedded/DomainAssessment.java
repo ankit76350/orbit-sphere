@@ -3,8 +3,8 @@ package com.orbitastra.backend.models.academics.examination.embedded;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.orbitastra.backend.models.academics.enums.HpcLevel;
-import com.orbitastra.backend.models.academics.enums.LearningDomain;
+import com.orbitastra.backend.models.academics.examination.enums.HpcLevel;
+import com.orbitastra.backend.models.academics.examination.enums.LearningDomain;
 
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;

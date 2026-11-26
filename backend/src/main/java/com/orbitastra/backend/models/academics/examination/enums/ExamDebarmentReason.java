@@ -1,4 +1,4 @@
-package com.orbitastra.backend.models.academics.enums;
+package com.orbitastra.backend.models.academics.examination.enums;
 
 /**
  * Why a child was stopped from sitting an exam.

@@ -1,4 +1,4 @@
-package com.orbitastra.backend.models.academics.enums;
+package com.orbitastra.backend.models.academics.attendance.enums;
 
 /**
  * Recorded attendance state of one student.

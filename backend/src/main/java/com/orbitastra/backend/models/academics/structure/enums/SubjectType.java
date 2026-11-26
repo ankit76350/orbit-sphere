@@ -1,4 +1,4 @@
-package com.orbitastra.backend.models.academics.enums;
+package com.orbitastra.backend.models.academics.structure.enums;
 
 /** School-configurable academic subject category. */
 public enum SubjectType {

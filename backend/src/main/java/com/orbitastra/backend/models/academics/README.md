@@ -3,39 +3,49 @@
 ## Package structure
 
 ```text
-academics/
+academics/                every module keeps its own enums/ beside its models
 ├── structure/
 │   ├── SchoolClass.java
 │   ├── AcademicTerm.java
 │   ├── README.md
-│   └── embedded/
-│       ├── ClassSection.java
-│       └── ClassSubject.java
+│   ├── embedded/
+│   │   ├── ClassSection.java
+│   │   └── ClassSubject.java
+│   └── enums/            SubjectType
 ├── curriculum/
-│   └── CurriculumDocument.java
+│   ├── CurriculumDocument.java
+│   └── enums/            CurriculumDocumentStatus
 ├── grading/
 │   ├── GradingScheme.java
-│   └── embedded/GradeBand.java
+│   ├── embedded/GradeBand.java
+│   └── enums/            GradingScaleType
 ├── timetable/
 │   ├── DailyTimetable.java
-│   └── embedded/TimetableEntry.java
+│   ├── README.md
+│   ├── embedded/TimetableEntry.java
+│   └── enums/            TimetableSlotType
 ├── homework/
 │   ├── Homework.java
-│   └── HomeworkSubmission.java
+│   ├── HomeworkSubmission.java
+│   └── enums/            HomeworkScope, HomeworkStatus, HomeworkSubmissionStatus
 ├── attendance/
 │   ├── AttendanceSession.java
-│   └── StudentAttendanceRecord.java
-├── examination/
-│   ├── Exam.java
-│   ├── ExamSchedule.java
-│   ├── ExamCandidate.java
-│   ├── StudentMark.java
-│   ├── ReportCard.java
-│   ├── README.md
-│   └── embedded/
-│       ├── ReportCardSubjectResult.java
-│       └── ReportCardComponentResult.java
-└── enums/
+│   ├── StudentAttendanceRecord.java
+│   ├── embedded/AttendanceUnlock.java
+│   └── enums/            AttendanceSessionStatus, AttendanceSessionType, AttendanceSource, AttendanceStatus
+└── examination/
+    ├── Exam.java
+    ├── ExamSchedule.java
+    ├── ExamCandidate.java
+    ├── StudentMark.java
+    ├── ReportCard.java
+    ├── HolisticProgressCard.java
+    ├── README.md
+    ├── embedded/         ExamRoomAllocation, ExamCandidateStatusChange, ExamPaperAttendance,
+    │                     ReportCardSubjectResult, ReportCardComponentResult,
+    │                     DomainAssessment, ParentFeedback
+    └── enums/            Exam*, MarkEntryStatus, ReportCardStatus, ResultStatus,
+                          HpcLevel, LearningDomain, NepStage
 ```
 
 All top-level documents extend `SchoolBase`. Every reference lookup must also

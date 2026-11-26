@@ -1,4 +1,4 @@
-package com.orbitastra.backend.models.academics.enums;
+package com.orbitastra.backend.models.academics.attendance.enums;
 
 /** How a student attendance record was captured. */
 public enum AttendanceSource {

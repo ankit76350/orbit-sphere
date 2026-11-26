@@ -2,8 +2,8 @@ package com.orbitastra.backend.models.academics.examination.embedded;
 
 import java.time.Instant;
 
-import com.orbitastra.backend.models.academics.enums.ExamCandidateStatus;
-import com.orbitastra.backend.models.academics.enums.ExamDebarmentReason;
+import com.orbitastra.backend.models.academics.examination.enums.ExamCandidateStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ExamDebarmentReason;
 
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
