@@ -6,9 +6,9 @@ import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.orbitastra.backend.models.academics.enums.AttendanceSessionStatus;
-import com.orbitastra.backend.models.academics.enums.AttendanceSessionType;
-import com.orbitastra.backend.models.academics.enums.AttendanceStatus;
+import com.orbitastra.backend.models.academics.attendance.enums.AttendanceSessionStatus;
+import com.orbitastra.backend.models.academics.attendance.enums.AttendanceSessionType;
+import com.orbitastra.backend.models.academics.attendance.enums.AttendanceStatus;
 
 /**
  * What attendance #9 answers: <b>one child's attendance</b> between two dates — every mark, and

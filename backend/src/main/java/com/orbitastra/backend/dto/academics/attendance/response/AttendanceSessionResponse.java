@@ -6,8 +6,8 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.orbitastra.backend.models.academics.attendance.AttendanceSession;
-import com.orbitastra.backend.models.academics.enums.AttendanceSessionStatus;
-import com.orbitastra.backend.models.academics.enums.AttendanceSessionType;
+import com.orbitastra.backend.models.academics.attendance.enums.AttendanceSessionStatus;
+import com.orbitastra.backend.models.academics.attendance.enums.AttendanceSessionType;
 
 /**
  * One attendance register, with the class and the teacher named.

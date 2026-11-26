@@ -5,8 +5,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.orbitastra.backend.models.academics.enums.AttendanceSessionStatus;
-import com.orbitastra.backend.models.academics.enums.AttendanceStatus;
+import com.orbitastra.backend.models.academics.attendance.enums.AttendanceSessionStatus;
+import com.orbitastra.backend.models.academics.attendance.enums.AttendanceStatus;
 
 /**
  * What attendance #11 answers: <b>the absentees of one date</b>, for follow-up — every child

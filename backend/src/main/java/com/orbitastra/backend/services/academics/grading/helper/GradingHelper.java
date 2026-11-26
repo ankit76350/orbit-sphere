@@ -12,8 +12,8 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 import com.orbitastra.backend.common.error.exception.ApiException;
-import com.orbitastra.backend.models.academics.enums.GradingScaleType;
 import com.orbitastra.backend.models.academics.grading.embedded.GradeBand;
+import com.orbitastra.backend.models.academics.grading.enums.GradingScaleType;
 
 import lombok.RequiredArgsConstructor;
 

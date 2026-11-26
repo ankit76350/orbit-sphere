@@ -2,7 +2,7 @@ package com.orbitastra.backend.dto.academics.timetable.request;
 
 import java.time.LocalTime;
 
-import com.orbitastra.backend.models.academics.enums.TimetableSlotType;
+import com.orbitastra.backend.models.academics.timetable.enums.TimetableSlotType;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

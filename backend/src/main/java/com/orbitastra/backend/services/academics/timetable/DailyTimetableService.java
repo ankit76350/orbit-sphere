@@ -42,11 +42,11 @@ import com.orbitastra.backend.dto.academics.timetable.response.TimetableCopyResp
 import com.orbitastra.backend.dto.academics.timetable.response.TimetableCreateResponse;
 import com.orbitastra.backend.dto.academics.timetable.response.TimetableEntryDetailResponse;
 import com.orbitastra.backend.dto.academics.timetable.response.TimetableReplaceResponse;
-import com.orbitastra.backend.models.academics.enums.TimetableSlotType;
 import com.orbitastra.backend.models.academics.structure.SchoolClass;
 import com.orbitastra.backend.models.academics.structure.embedded.ClassSection;
 import com.orbitastra.backend.models.academics.timetable.DailyTimetable;
 import com.orbitastra.backend.models.academics.timetable.embedded.TimetableEntry;
+import com.orbitastra.backend.models.academics.timetable.enums.TimetableSlotType;
 import com.orbitastra.backend.models.core.AcademicYear;
 import com.orbitastra.backend.models.core.School;
 import com.orbitastra.backend.models.people.staff.Staff;

@@ -3,9 +3,9 @@ package com.orbitastra.backend.dto.academics.gradingscheme.response;
 import java.math.BigDecimal;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.orbitastra.backend.models.academics.enums.GradingScaleType;
 import com.orbitastra.backend.models.academics.grading.GradingScheme;
 import com.orbitastra.backend.models.academics.grading.embedded.GradeBand;
+import com.orbitastra.backend.models.academics.grading.enums.GradingScaleType;
 
 /**
  * One mark, turned into a grade. Endpoint #8.

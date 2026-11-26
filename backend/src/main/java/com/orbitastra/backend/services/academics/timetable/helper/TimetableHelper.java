@@ -9,11 +9,11 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 import com.orbitastra.backend.common.error.exception.ApiException;
-import com.orbitastra.backend.models.academics.enums.TimetableSlotType;
 import com.orbitastra.backend.models.academics.structure.SchoolClass;
 import com.orbitastra.backend.models.academics.structure.embedded.ClassSection;
 import com.orbitastra.backend.models.academics.structure.embedded.ClassSubject;
 import com.orbitastra.backend.models.academics.timetable.embedded.TimetableEntry;
+import com.orbitastra.backend.models.academics.timetable.enums.TimetableSlotType;
 
 import lombok.RequiredArgsConstructor;
 

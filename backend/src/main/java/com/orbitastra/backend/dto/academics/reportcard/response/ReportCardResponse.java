@@ -5,10 +5,10 @@ import java.time.Instant;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.orbitastra.backend.models.academics.enums.ReportCardStatus;
-import com.orbitastra.backend.models.academics.enums.ResultStatus;
 import com.orbitastra.backend.models.academics.examination.ReportCard;
 import com.orbitastra.backend.models.academics.examination.embedded.ReportCardSubjectResult;
+import com.orbitastra.backend.models.academics.examination.enums.ReportCardStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ResultStatus;
 import com.orbitastra.backend.models.student.Student;
 
 /**

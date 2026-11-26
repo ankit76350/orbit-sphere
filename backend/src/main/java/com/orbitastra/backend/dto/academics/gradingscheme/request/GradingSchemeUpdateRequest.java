@@ -3,7 +3,7 @@ package com.orbitastra.backend.dto.academics.gradingscheme.request;
 import java.math.BigDecimal;
 import java.util.List;
 
-import com.orbitastra.backend.models.academics.enums.GradingScaleType;
+import com.orbitastra.backend.models.academics.grading.enums.GradingScaleType;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;

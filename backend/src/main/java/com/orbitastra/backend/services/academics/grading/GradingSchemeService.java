@@ -21,9 +21,9 @@ import com.orbitastra.backend.dto.academics.gradingscheme.request.GradingSchemeU
 import com.orbitastra.backend.dto.academics.gradingscheme.response.GradeResolutionResponse;
 import com.orbitastra.backend.dto.academics.gradingscheme.response.GradingSchemeResponse;
 import com.orbitastra.backend.dto.academics.gradingscheme.response.GradingSchemeSummaryResponse;
-import com.orbitastra.backend.models.academics.enums.GradingScaleType;
 import com.orbitastra.backend.models.academics.grading.GradingScheme;
 import com.orbitastra.backend.models.academics.grading.embedded.GradeBand;
+import com.orbitastra.backend.models.academics.grading.enums.GradingScaleType;
 import com.orbitastra.backend.models.core.School;
 import com.orbitastra.backend.repositories.academics.gradingscheme.GradingSchemeRepository;
 import com.orbitastra.backend.repositories.academics.schoolclass.SchoolClassRepository;

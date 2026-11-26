@@ -7,9 +7,9 @@ import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.orbitastra.backend.models.academics.enums.ExamAttendanceStatus;
-import com.orbitastra.backend.models.academics.enums.ExamCandidateStatus;
-import com.orbitastra.backend.models.academics.enums.ExamScheduleStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ExamAttendanceStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ExamCandidateStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ExamScheduleStatus;
 
 /**
  * What examination #14 answers: one paper's hall register — the paper, its rooms, the counts, and

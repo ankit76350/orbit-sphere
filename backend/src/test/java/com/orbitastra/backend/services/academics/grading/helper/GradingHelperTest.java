@@ -11,8 +11,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import com.orbitastra.backend.common.error.exception.ApiException;
-import com.orbitastra.backend.models.academics.enums.GradingScaleType;
 import com.orbitastra.backend.models.academics.grading.embedded.GradeBand;
+import com.orbitastra.backend.models.academics.grading.enums.GradingScaleType;
 
 /**
  * {@link GradingHelper} — the band rules behind #1.

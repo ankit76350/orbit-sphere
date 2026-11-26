@@ -2,7 +2,7 @@ package com.orbitastra.backend.dto.academics.attendance.request;
 
 import java.time.LocalDate;
 
-import com.orbitastra.backend.models.academics.enums.AttendanceSessionType;
+import com.orbitastra.backend.models.academics.attendance.enums.AttendanceSessionType;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

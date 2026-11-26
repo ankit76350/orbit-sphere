@@ -1,7 +1,7 @@
 package com.orbitastra.backend.dto.academics.examcandidate.request;
 
-import com.orbitastra.backend.models.academics.enums.ExamCandidateStatus;
-import com.orbitastra.backend.models.academics.enums.ExamDebarmentReason;
+import com.orbitastra.backend.models.academics.examination.enums.ExamCandidateStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ExamDebarmentReason;
 
 /**
  * The filters examination #44 takes, all optional and all combined with AND.

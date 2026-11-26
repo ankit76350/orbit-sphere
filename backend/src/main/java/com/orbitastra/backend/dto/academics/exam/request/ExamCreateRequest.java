@@ -3,7 +3,7 @@ package com.orbitastra.backend.dto.academics.exam.request;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-import com.orbitastra.backend.models.academics.enums.ExamType;
+import com.orbitastra.backend.models.academics.examination.enums.ExamType;
 
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;

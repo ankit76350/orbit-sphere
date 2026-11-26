@@ -7,10 +7,10 @@ import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.orbitastra.backend.models.academics.enums.ExamAttendanceStatus;
-import com.orbitastra.backend.models.academics.enums.ExamScheduleStatus;
-import com.orbitastra.backend.models.academics.enums.GradingScaleType;
-import com.orbitastra.backend.models.academics.enums.MarkEntryStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ExamAttendanceStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ExamScheduleStatus;
+import com.orbitastra.backend.models.academics.examination.enums.MarkEntryStatus;
+import com.orbitastra.backend.models.academics.grading.enums.GradingScaleType;
 
 /**
  * What examination #18 answers: one paper's mark sheet — every child with a hall entry, in roll

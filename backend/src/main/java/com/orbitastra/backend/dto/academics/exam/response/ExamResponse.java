@@ -5,9 +5,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.orbitastra.backend.models.academics.enums.ExamStatus;
-import com.orbitastra.backend.models.academics.enums.ExamType;
 import com.orbitastra.backend.models.academics.examination.Exam;
+import com.orbitastra.backend.models.academics.examination.enums.ExamStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ExamType;
 
 /**
  * One exam, with its term and grading scheme named.

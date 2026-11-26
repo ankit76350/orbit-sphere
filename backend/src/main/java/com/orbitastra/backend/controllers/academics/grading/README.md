@@ -376,7 +376,7 @@ whole point of a scheme is that the same rulebook exists more than once.
 
 ## 2. `DESCRIPTOR` could not be stored — settled 2026-09-13
 
-[`GradingScaleType`](../../../models/academics/enums/GradingScaleType.java) offers three scales,
+[`GradingScaleType`](../../../models/academics/grading/enums/GradingScaleType.java) offers three scales,
 and one of them had no valid representation:
 
 ```java

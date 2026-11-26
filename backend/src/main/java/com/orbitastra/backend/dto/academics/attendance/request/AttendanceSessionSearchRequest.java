@@ -2,8 +2,8 @@ package com.orbitastra.backend.dto.academics.attendance.request;
 
 import java.time.LocalDate;
 
-import com.orbitastra.backend.models.academics.enums.AttendanceSessionStatus;
-import com.orbitastra.backend.models.academics.enums.AttendanceSessionType;
+import com.orbitastra.backend.models.academics.attendance.enums.AttendanceSessionStatus;
+import com.orbitastra.backend.models.academics.attendance.enums.AttendanceSessionType;
 
 /**
  * The filters attendance #7 takes, all from the query string and all optional. The year is in the

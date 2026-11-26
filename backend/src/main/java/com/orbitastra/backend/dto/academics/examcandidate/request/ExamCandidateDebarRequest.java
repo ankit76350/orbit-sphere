@@ -1,6 +1,6 @@
 package com.orbitastra.backend.dto.academics.examcandidate.request;
 
-import com.orbitastra.backend.models.academics.enums.ExamDebarmentReason;
+import com.orbitastra.backend.models.academics.examination.enums.ExamDebarmentReason;
 
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;

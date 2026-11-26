@@ -3,8 +3,8 @@ package com.orbitastra.backend.dto.academics.gradingscheme.response;
 import java.math.BigDecimal;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.orbitastra.backend.models.academics.enums.GradingScaleType;
 import com.orbitastra.backend.models.academics.grading.GradingScheme;
+import com.orbitastra.backend.models.academics.grading.enums.GradingScaleType;
 
 /**
  * One scheme as a row of #6's page — everything except the bands.

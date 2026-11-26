@@ -3,9 +3,9 @@ package com.orbitastra.backend.dto.academics.reportcard.request;
 import java.math.BigDecimal;
 import java.util.List;
 
-import com.orbitastra.backend.models.academics.enums.ExamAttendanceStatus;
-import com.orbitastra.backend.models.academics.enums.ResultStatus;
-import com.orbitastra.backend.models.academics.enums.SubjectType;
+import com.orbitastra.backend.models.academics.examination.enums.ExamAttendanceStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ResultStatus;
+import com.orbitastra.backend.models.academics.structure.enums.SubjectType;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;

@@ -2,7 +2,7 @@ package com.orbitastra.backend.dto.academics.examschedule.request;
 
 import java.time.LocalDate;
 
-import com.orbitastra.backend.models.academics.enums.ExamScheduleStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ExamScheduleStatus;
 
 /**
  * The filters examination #11 takes, all optional and all combined with AND. Bound from the query

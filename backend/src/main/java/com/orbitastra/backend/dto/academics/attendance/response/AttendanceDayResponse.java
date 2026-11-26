@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.orbitastra.backend.models.academics.enums.AttendanceSessionStatus;
+import com.orbitastra.backend.models.academics.attendance.enums.AttendanceSessionStatus;
 
 /**
  * What attendance #8 answers: <b>for one date, which sections have taken attendance and which

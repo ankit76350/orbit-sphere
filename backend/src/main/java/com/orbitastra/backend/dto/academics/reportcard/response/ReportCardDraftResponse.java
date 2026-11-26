@@ -4,9 +4,9 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.orbitastra.backend.models.academics.enums.ReportCardStatus;
-import com.orbitastra.backend.models.academics.enums.ResultStatus;
 import com.orbitastra.backend.models.academics.examination.embedded.ReportCardSubjectResult;
+import com.orbitastra.backend.models.academics.examination.enums.ReportCardStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ResultStatus;
 
 /**
  * What examination #29b answers: one child's report card for a term as the marks and the register

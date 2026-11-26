@@ -4,9 +4,9 @@ import java.time.Instant;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.orbitastra.backend.models.academics.enums.ExamCandidateStatus;
-import com.orbitastra.backend.models.academics.enums.ExamDebarmentReason;
 import com.orbitastra.backend.models.academics.examination.ExamCandidate;
+import com.orbitastra.backend.models.academics.examination.enums.ExamCandidateStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ExamDebarmentReason;
 import com.orbitastra.backend.models.student.Student;
 import com.orbitastra.backend.models.student.StudentAcademicRecord;
 

@@ -15,7 +15,7 @@ import com.orbitastra.backend.dto.academics.attendance.response.AttendanceRegist
 import com.orbitastra.backend.dto.academics.attendance.response.AttendanceSessionResponse;
 import com.orbitastra.backend.models.academics.attendance.AttendanceSession;
 import com.orbitastra.backend.models.academics.attendance.StudentAttendanceRecord;
-import com.orbitastra.backend.models.academics.enums.AttendanceStatus;
+import com.orbitastra.backend.models.academics.attendance.enums.AttendanceStatus;
 import com.orbitastra.backend.models.academics.structure.SchoolClass;
 import com.orbitastra.backend.models.core.School;
 import com.orbitastra.backend.models.people.staff.Staff;

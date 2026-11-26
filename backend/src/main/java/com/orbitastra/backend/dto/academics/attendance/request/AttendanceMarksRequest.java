@@ -3,7 +3,7 @@ package com.orbitastra.backend.dto.academics.attendance.request;
 import java.time.Instant;
 import java.util.List;
 
-import com.orbitastra.backend.models.academics.enums.AttendanceStatus;
+import com.orbitastra.backend.models.academics.attendance.enums.AttendanceStatus;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;

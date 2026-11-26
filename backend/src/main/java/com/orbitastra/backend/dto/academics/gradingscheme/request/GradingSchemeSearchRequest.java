@@ -1,6 +1,6 @@
 package com.orbitastra.backend.dto.academics.gradingscheme.request;
 
-import com.orbitastra.backend.models.academics.enums.GradingScaleType;
+import com.orbitastra.backend.models.academics.grading.enums.GradingScaleType;
 
 /**
  * What #6 filters the school's schemes by.

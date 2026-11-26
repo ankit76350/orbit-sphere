@@ -12,13 +12,13 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 
 import com.orbitastra.backend.dto.academics.examattendance.response.ExamHallRegisterResponse;
-import com.orbitastra.backend.models.academics.enums.ExamAttendanceStatus;
-import com.orbitastra.backend.models.academics.enums.ExamCandidateStatus;
 import com.orbitastra.backend.models.academics.examination.Exam;
 import com.orbitastra.backend.models.academics.examination.ExamCandidate;
 import com.orbitastra.backend.models.academics.examination.ExamSchedule;
 import com.orbitastra.backend.models.academics.examination.embedded.ExamPaperAttendance;
 import com.orbitastra.backend.models.academics.examination.embedded.ExamRoomAllocation;
+import com.orbitastra.backend.models.academics.examination.enums.ExamAttendanceStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ExamCandidateStatus;
 import com.orbitastra.backend.models.academics.structure.SchoolClass;
 import com.orbitastra.backend.models.academics.structure.embedded.ClassSubject;
 import com.orbitastra.backend.models.core.School;

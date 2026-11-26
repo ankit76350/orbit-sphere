@@ -3,8 +3,8 @@ package com.orbitastra.backend.dto.academics.timetable.response;
 import java.time.LocalTime;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.orbitastra.backend.models.academics.enums.TimetableSlotType;
 import com.orbitastra.backend.models.academics.timetable.embedded.TimetableEntry;
+import com.orbitastra.backend.models.academics.timetable.enums.TimetableSlotType;
 
 /**
  * One period, as it is stored.

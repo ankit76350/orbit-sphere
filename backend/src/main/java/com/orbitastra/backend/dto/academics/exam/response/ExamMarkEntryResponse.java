@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.orbitastra.backend.models.academics.enums.ExamScheduleStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ExamScheduleStatus;
 
 /**
  * What examination #26 answers: where every paper of an exam is with its marks — the exam office's

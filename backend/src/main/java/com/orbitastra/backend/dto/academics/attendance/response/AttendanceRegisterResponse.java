@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.orbitastra.backend.models.academics.enums.AttendanceSource;
-import com.orbitastra.backend.models.academics.enums.AttendanceStatus;
+import com.orbitastra.backend.models.academics.attendance.enums.AttendanceSource;
+import com.orbitastra.backend.models.academics.attendance.enums.AttendanceStatus;
 
 /**
  * What attendance #6 answers: one register, and <b>every child who belongs in it</b> — the ones

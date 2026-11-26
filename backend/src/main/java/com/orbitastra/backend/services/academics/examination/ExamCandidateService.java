@@ -22,12 +22,12 @@ import com.orbitastra.backend.dto.academics.examcandidate.request.ExamCandidates
 import com.orbitastra.backend.dto.academics.examcandidate.response.ExamCandidateListResponse;
 import com.orbitastra.backend.dto.academics.examcandidate.response.ExamCandidateResponse;
 import com.orbitastra.backend.dto.academics.examcandidate.response.ExamCandidatesAddedResponse;
-import com.orbitastra.backend.models.academics.enums.ExamCandidateStatus;
-import com.orbitastra.backend.models.academics.enums.ExamDebarmentReason;
-import com.orbitastra.backend.models.academics.enums.ExamStatus;
 import com.orbitastra.backend.models.academics.examination.Exam;
 import com.orbitastra.backend.models.academics.examination.ExamCandidate;
 import com.orbitastra.backend.models.academics.examination.embedded.ExamCandidateStatusChange;
+import com.orbitastra.backend.models.academics.examination.enums.ExamCandidateStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ExamDebarmentReason;
+import com.orbitastra.backend.models.academics.examination.enums.ExamStatus;
 import com.orbitastra.backend.models.academics.structure.SchoolClass;
 import com.orbitastra.backend.models.academics.structure.embedded.ClassSection;
 import com.orbitastra.backend.models.core.AcademicYear;

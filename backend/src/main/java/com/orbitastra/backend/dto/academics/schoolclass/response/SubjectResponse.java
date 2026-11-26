@@ -4,7 +4,7 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.orbitastra.backend.models.academics.structure.embedded.ClassSubject;
-import com.orbitastra.backend.models.academics.enums.SubjectType;
+import com.orbitastra.backend.models.academics.structure.enums.SubjectType;
 
 /**
  * One subject assignment, as every endpoint that returns one describes it.

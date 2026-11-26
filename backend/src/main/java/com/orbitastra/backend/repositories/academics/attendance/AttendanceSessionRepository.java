@@ -8,7 +8,7 @@ import java.util.Optional;
 import org.springframework.data.mongodb.repository.MongoRepository;
 
 import com.orbitastra.backend.models.academics.attendance.AttendanceSession;
-import com.orbitastra.backend.models.academics.enums.AttendanceSessionType;
+import com.orbitastra.backend.models.academics.attendance.enums.AttendanceSessionType;
 
 /**
  * Attendance sessions, read by the one thing outside attendance that has to ask about them.

@@ -7,9 +7,9 @@ import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.orbitastra.backend.models.academics.enums.ExamScheduleStatus;
 import com.orbitastra.backend.models.academics.examination.ExamSchedule;
 import com.orbitastra.backend.models.academics.examination.embedded.ExamRoomAllocation;
+import com.orbitastra.backend.models.academics.examination.enums.ExamScheduleStatus;
 
 /**
  * One paper of an exam — one subject (and part) for one section — with its class, subject, rooms

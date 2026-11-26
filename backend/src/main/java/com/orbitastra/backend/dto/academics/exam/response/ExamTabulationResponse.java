@@ -6,10 +6,10 @@ import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.orbitastra.backend.models.academics.enums.ExamCandidateStatus;
-import com.orbitastra.backend.models.academics.enums.ExamScheduleStatus;
-import com.orbitastra.backend.models.academics.enums.MarkEntryStatus;
-import com.orbitastra.backend.models.academics.enums.ResultStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ExamCandidateStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ExamScheduleStatus;
+import com.orbitastra.backend.models.academics.examination.enums.MarkEntryStatus;
+import com.orbitastra.backend.models.academics.examination.enums.ResultStatus;
 
 /**
  * What examination #27 answers: one exam's tabulation sheet for one section — a row per child, a

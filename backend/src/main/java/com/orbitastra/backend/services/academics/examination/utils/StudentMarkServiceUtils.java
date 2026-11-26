@@ -11,13 +11,13 @@ import org.springframework.stereotype.Component;
 
 import com.orbitastra.backend.common.error.exception.ApiException;
 import com.orbitastra.backend.dto.academics.studentmark.response.ExamMarkSheetResponse;
-import com.orbitastra.backend.models.academics.enums.ExamAttendanceStatus;
-import com.orbitastra.backend.models.academics.enums.MarkEntryStatus;
 import com.orbitastra.backend.models.academics.examination.Exam;
 import com.orbitastra.backend.models.academics.examination.ExamCandidate;
 import com.orbitastra.backend.models.academics.examination.ExamSchedule;
 import com.orbitastra.backend.models.academics.examination.StudentMark;
 import com.orbitastra.backend.models.academics.examination.embedded.ExamPaperAttendance;
+import com.orbitastra.backend.models.academics.examination.enums.ExamAttendanceStatus;
+import com.orbitastra.backend.models.academics.examination.enums.MarkEntryStatus;
 import com.orbitastra.backend.models.academics.grading.GradingScheme;
 import com.orbitastra.backend.models.academics.grading.embedded.GradeBand;
 import com.orbitastra.backend.models.academics.structure.AcademicTerm;

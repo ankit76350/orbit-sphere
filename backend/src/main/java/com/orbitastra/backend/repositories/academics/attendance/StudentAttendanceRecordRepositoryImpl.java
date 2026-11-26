@@ -13,7 +13,7 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 
 import com.orbitastra.backend.models.academics.attendance.StudentAttendanceRecord;
-import com.orbitastra.backend.models.academics.enums.AttendanceStatus;
+import com.orbitastra.backend.models.academics.attendance.enums.AttendanceStatus;
 
 import lombok.RequiredArgsConstructor;
 

@@ -5,8 +5,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-import com.orbitastra.backend.models.academics.enums.ExamScheduleStatus;
 import com.orbitastra.backend.models.academics.examination.ExamSchedule;
+import com.orbitastra.backend.models.academics.examination.enums.ExamScheduleStatus;
 
 /** The paper reads that need a query built by hand. */
 public interface ExamScheduleRepositoryCustom {

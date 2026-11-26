@@ -1,6 +1,6 @@
 package com.orbitastra.backend.dto.academics.schoolclass.request;
 
-import com.orbitastra.backend.models.academics.enums.SubjectType;
+import com.orbitastra.backend.models.academics.structure.enums.SubjectType;
 
 import jakarta.validation.constraints.Size;
 

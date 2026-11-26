@@ -3,8 +3,8 @@ package com.orbitastra.backend.services.academics.examination.utils;
 import org.springframework.stereotype.Component;
 
 import com.orbitastra.backend.dto.academics.examcandidate.response.ExamCandidateResponse;
-import com.orbitastra.backend.models.academics.enums.ExamCandidateStatus;
 import com.orbitastra.backend.models.academics.examination.ExamCandidate;
+import com.orbitastra.backend.models.academics.examination.enums.ExamCandidateStatus;
 import com.orbitastra.backend.models.academics.structure.SchoolClass;
 import com.orbitastra.backend.models.core.School;
 import com.orbitastra.backend.models.student.Student;
