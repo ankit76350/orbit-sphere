@@ -6984,7 +6984,10 @@
          "script": {
           "type": "text/javascript",
           "exec": [
-           "pm.test('200 as documented', () => pm.response.to.have.status(200));"
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "const body = pm.response.json();",
+           "if (body.reportCardDocsId) pm.collectionVariables.set('reportCardDocsId', body.reportCardDocsId);",
+           "if (body.version !== undefined) pm.collectionVariables.set('reportCardVersion', body.version);"
           ]
          }
         }
@@ -7017,6 +7020,42 @@
          ]
         },
         "description": "Examination endpoint #29 — save one student's report card as DRAFT, as sent. Measured 2026-10-23: create, replace with edits, published refused, new version after a revoke."
+       }
+      },
+      {
+       "name": "Get a Report Card",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "const body = pm.response.json();",
+           "pm.test('the card asked for', () => pm.expect(body.reportCardDocsId).to.eql(pm.collectionVariables.get('reportCardDocsId')));",
+           "if (body.version !== undefined) pm.collectionVariables.set('reportCardVersion', body.version);"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+         "raw": "{{baseUrl}}/schools/current/academic-years/{{academicYearName}}/report-cards/{{reportCardDocsId}}",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "schools",
+          "current",
+          "academic-years",
+          "{{academicYearName}}",
+          "report-cards",
+          "{{reportCardDocsId}}"
+         ]
+        },
+        "description": "Examination endpoint #31 — one saved report card in full, exactly as stored: what gets printed.\n\n`reportCardDocsId` is captured by `Save a Report Card`. No body, no gates (a read).\n\nTEST CASES — swap the id in the URL to run each:\n\n01  A SAVED CARD                  -> 200 OK            (reportCardDocsId from Save a Report Card)\n02  AN UNKNOWN CARD ID            -> 404 REPORT_CARD_NOT_FOUND   (e.g. 000000000000000000000000)\n03  A YEAR THAT DOES NOT EXIST    -> 404 ACADEMIC_YEAR_NOT_FOUND (academicYearName 1999-2000)\n04  NO idtoken COOKIE             -> 400 TENANT_NOT_RESOLVED\n\n| Path field | Required | What it is |\n|---|---|---|\n| `year` | yes | The academic year's NAME. |\n| `reportCardDocsId` | yes | The card's id. |\n\nMeasured 2026-11-27: a DRAFT card came back with name, class, section, roll, subjects and version; unknown id 404; unknown year 404; no cookie 400."
        }
       }
      ]
@@ -11854,6 +11893,14 @@
    "key": "examScheduleVersion",
    "value": "",
    "type": "string"
+  },
+  {
+   "key": "reportCardDocsId",
+   "value": ""
+  },
+  {
+   "key": "reportCardVersion",
+   "value": "0"
   }
  ]
 }

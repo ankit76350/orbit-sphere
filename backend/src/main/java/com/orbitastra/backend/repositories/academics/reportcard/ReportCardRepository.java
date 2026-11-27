@@ -2,6 +2,7 @@ package com.orbitastra.backend.repositories.academics.reportcard;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.mongodb.repository.MongoRepository;
 
@@ -17,4 +18,7 @@ public interface ReportCardRepository extends MongoRepository<ReportCard, String
     /** Every version of these children's cards for one term — generate keeps the latest of each. */
     List<ReportCard> findBySchoolIdAndAcademicYearAndTermDocsIdAndStudentDocsIdIn(String schoolId,
             String academicYear, String termDocsId, Collection<String> studentDocsIds);
+
+    /** One card by its id, only when it belongs to this school and this year. */
+    Optional<ReportCard> findByIdAndSchoolIdAndAcademicYear(String id, String schoolId, String academicYear);
 }

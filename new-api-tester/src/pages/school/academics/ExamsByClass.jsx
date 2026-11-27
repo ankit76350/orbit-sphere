@@ -16,7 +16,8 @@ import { Badge, Button, Card, Field, Input, Modal, TextArea } from '../../../com
  *   2. one class's sections                                        (list-class-sections)
  *   3. one section's tabulation sheet for one exam                 (#27, exam-tabulation)
  *      and, below it, the section's students — each one's report card for a term, worked out by
- *      #29b (draft-report-card) into an editable pop-up and saved by #29 (save-report-card)
+ *      #29b (draft-report-card) into an editable pop-up and saved by #29 (save-report-card); the
+ *      saved card is read back as stored by #31 (get-report-card)
  *
  * A TABULATION SHEET IS PER EXAM, and no exam has been chosen at this level — so step 3 has an exam
  * picker on top. It starts on the most recent exam that has papers for this section, worked out by
@@ -376,6 +377,8 @@ function ReportCardForm({ year, termDocsId, student, onClose, onSaved }) {
   const [subjects, setSubjects] = useState([])
   const [sending, setSending] = useState(false)
   const [result, setResult] = useState(null)
+  //! #31 — the card as stored, read back by its id after a save (or the existing one the draft names).
+  const [stored, setStored] = useState(null)
 
   useEffect(() => {
     let live = true
@@ -428,6 +431,11 @@ function ReportCardForm({ year, termDocsId, student, onClose, onSaved }) {
     setSending(false)
     setResult(answer)
     if (answer.ok) onSaved(answer.bodyJson)
+  }
+
+  const savedCardId = (result?.ok ? result.bodyJson.reportCardDocsId : null) ?? draft?.existing?.reportCardDocsId ?? null
+  const openStored = async () => {
+    setStored(await call('get-report-card', { label: 'Open the saved card', pathParams: { year, reportCardDocsId: savedCardId } }))
   }
 
   return (
@@ -525,6 +533,32 @@ function ReportCardForm({ year, termDocsId, student, onClose, onSaved }) {
         </>
       )}
       {result?.ok ? <p className="muted">Saved — card v{result.bodyJson.reportVersion}, {result.bodyJson.status}. {result.bodyJson.nextStep}</p> : null}
+      {savedCardId ? (
+        <p>
+          <Button onClick={openStored}>Open the saved card</Button>{' '}
+          <EndpointTag id="get-report-card" name="Get" pathParams={{ year, reportCardDocsId: savedCardId }} />
+        </p>
+      ) : <p className="muted">No card is saved for this term yet — save one, then it can be opened as stored.</p>}
+      {stored?.ok ? (
+        <div className="resp">
+          <div className="resp-head"><span className="resp-status" data-ok="true">AS STORED — v{stored.bodyJson.reportVersion} {stored.bodyJson.status}</span></div>
+          <pre className="resp-body">{[
+            `${stored.bodyJson.fullName ?? ''} · ${stored.bodyJson.className} ${stored.bodyJson.sectionNo}, roll ${stored.bodyJson.rollNo ?? '—'} · ${stored.bodyJson.termName}`,
+            ...(stored.bodyJson.subjectResults ?? []).map((one) => `${one.subjectName}: ${one.obtainedMarks ?? '—'}/${one.maximumMarks ?? '—'} ${one.gradeCode ?? ''}${one.teacherRemark ? ` — ${one.teacherRemark}` : ''}`),
+            `Total ${stored.bodyJson.totalObtainedMarks ?? '—'}/${stored.bodyJson.totalMaximumMarks ?? '—'} · ${stored.bodyJson.overallPercentage ?? '—'}% ${stored.bodyJson.overallGradeCode ?? ''} · ${stored.bodyJson.resultStatus}`,
+            `Attendance ${stored.bodyJson.attendancePresentDays ?? '—'}/${stored.bodyJson.attendanceWorkingDays ?? '—'}${stored.bodyJson.classRank ? ` · rank ${stored.bodyJson.classRank} of ${stored.bodyJson.rankedStudentCount}` : ''}`,
+            stored.bodyJson.classTeacherRemark ? `Class teacher: ${stored.bodyJson.classTeacherRemark}` : null,
+            stored.bodyJson.principalRemark ? `Principal: ${stored.bodyJson.principalRemark}` : null,
+            `version ${stored.bodyJson.version}`,
+          ].filter(Boolean).join('\n')}</pre>
+        </div>
+      ) : null}
+      {stored && !stored.ok ? (
+        <div className="resp">
+          <div className="resp-head"><span className="resp-status" data-ok="false">{stored.bodyJson?.code ?? stored.status}</span></div>
+          <pre className="resp-body">{stored.bodyJson?.message ?? stored.bodyText}</pre>
+        </div>
+      ) : null}
       {result && !result.ok ? (
         <div className="resp">
           <div className="resp-head"><span className="resp-status" data-ok="false">{result.bodyJson?.code ?? result.status}</span></div>

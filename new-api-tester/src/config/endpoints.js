@@ -15154,7 +15154,7 @@ number is \`400 VALIDATION_FAILED\`; a result, subject type or hall status that 
       successStatus: 200,
       successNote: "The saved card in full, DRAFT, with its version.",
       responseFields: ["reportCardDocsId", "reportVersion", "status", "className", "sectionNo", "rollNo", "subjectResults", "overallPercentage", "overallGradeCode", "resultStatus", "classTeacherRemark", "version", "nextStep"],
-      captures: [],
+      captures: [{ from: "reportCardDocsId", to: "reportCardDocsId" }, { from: "version", to: "reportCardVersion" }],
       errors: [
         { status: 404, code: "TERM_NOT_FOUND", when: "No term with that id in this year." },
         { status: 404, code: "STUDENT_RECORD_NOT_FOUND", when: "No student record with that id in this year." },
@@ -15173,6 +15173,54 @@ number is \`400 VALIDATION_FAILED\`; a result, subject type or hall status that 
         { id: "02", name: "MARKS ABOVE THE MAXIMUM", expect: "400 CARD_NUMBERS_DO_NOT_ADD_UP", notes: `"ENGLISH has 99 of 10."`, body: null },
         { id: "03", name: "A RESULT THAT DOES NOT EXIST", expect: "400 INVALID_VALUE", body: null },
         { id: "04", name: "A PERCENTAGE ABOVE 100", expect: "400 VALIDATION_FAILED", body: null },
+      ],
+    },
+    {
+      id: "get-report-card",
+      name: "Get a Report Card",
+      method: "GET",
+      path: "/schools/current/academic-years/{year}/report-cards/{reportCardDocsId}",
+      status: 'live',
+      summary: "One saved report card in full, exactly as stored — what gets printed.",
+      schoolSurface: true,
+      docs: `**GET** \`/schools/current/academic-years/{year}/report-cards/{reportCardDocsId}\` — examination endpoint #31.
+
+### Exactly as stored
+
+Subjects with every paper as a component, totals, percentage, grade, **result**, attendance days, the
+remarks, the rank once published, its **status** and **reportVersion**, and the \`version\` the next write
+to this card needs.
+
+Everything comes from the card itself, so a published card prints the same years later. The only other
+read is the child's **name and admission number**, which the card does not keep.
+
+**Addressed by the card's own id** — Save a Report Card captures it as \`reportCardDocsId\`.
+
+### No gates
+
+A read.`,
+      pathParams: [
+        { name: "year", value: "{{academicYearName}}", description: "The academic year's NAME." },
+        { name: "reportCardDocsId", value: "{{reportCardDocsId}}", description: "The card. Saved by Save a Report Card." },
+      ],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: false,
+      body: null,
+      successStatus: 200,
+      successNote: "The card in full, with its status, reportVersion and version.",
+      responseFields: ["reportCardDocsId", "fullName", "admissionNo", "termName", "className", "sectionNo", "rollNo", "reportVersion", "status", "subjectResults", "totalObtainedMarks", "totalMaximumMarks", "overallPercentage", "overallGradeCode", "resultStatus", "classRank", "attendancePresentDays", "attendanceWorkingDays", "classTeacherRemark", "principalRemark", "version"],
+      captures: [{ from: "version", to: "reportCardVersion" }],
+      errors: [
+        { status: 404, code: "ACADEMIC_YEAR_NOT_FOUND", when: "No year of that name in this school." },
+        { status: 404, code: "REPORT_CARD_NOT_FOUND", when: "No card with that id in this year." },
+        { status: 400, code: "TENANT_NOT_RESOLVED", when: "No idtoken cookie." },
+      ],
+      examples: [
+        { id: "01", name: "A SAVED CARD", expect: "200 OK",
+          notes: `Measured 2026-11-27: a DRAFT card for Class 1 A, roll 1, came back with the child's name, two subjects, 0% E INCOMPLETE, version 0.`, body: null },
+        { id: "02", name: "AN UNKNOWN CARD", expect: "404 REPORT_CARD_NOT_FOUND", body: null },
+        { id: "03", name: "A YEAR THAT DOES NOT EXIST", expect: "404 ACADEMIC_YEAR_NOT_FOUND", body: null },
       ],
     },
     {

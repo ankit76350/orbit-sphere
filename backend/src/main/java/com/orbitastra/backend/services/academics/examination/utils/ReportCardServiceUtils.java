@@ -81,6 +81,19 @@ public class ReportCardServiceUtils {
     }
 
     /**
+     * One card by its id, in this school and this year — or 404 when there is no such card.
+     *
+     * Used by:
+     * - ReportCardService.getCard()
+     */
+    public ReportCard cardOf(School school, String academicYear, String reportCardDocsId) {
+        // TODO: read report card
+        return reportCards.findByIdAndSchoolIdAndAcademicYear(reportCardDocsId, school.getId(), academicYear)
+                .orElseThrow(() -> ApiException.notFound("REPORT_CARD_NOT_FOUND",
+                        "No report card with id '" + reportCardDocsId + "' in '" + academicYear + "'."));
+    }
+
+    /**
      * The child's latest card for the term — the highest version — or null when there is none.
      *
      * Used by:

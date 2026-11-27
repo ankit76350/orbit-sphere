@@ -45,6 +45,7 @@ import com.orbitastra.backend.models.academics.structure.embedded.ClassSubject;
 import com.orbitastra.backend.models.academics.structure.enums.SubjectType;
 import com.orbitastra.backend.models.core.AcademicYear;
 import com.orbitastra.backend.models.core.School;
+import com.orbitastra.backend.models.student.Student;
 import com.orbitastra.backend.models.student.StudentAcademicRecord;
 import com.orbitastra.backend.repositories.academics.attendance.AttendanceSessionRepository;
 import com.orbitastra.backend.repositories.academics.attendance.StudentAttendanceRecordRepository;
@@ -56,6 +57,7 @@ import com.orbitastra.backend.repositories.academics.gradingscheme.GradingScheme
 import com.orbitastra.backend.repositories.academics.reportcard.ReportCardRepository;
 import com.orbitastra.backend.repositories.academics.studentmark.StudentMarkRepository;
 import com.orbitastra.backend.repositories.student.academicrecord.StudentAcademicRecordRepository;
+import com.orbitastra.backend.repositories.student.student.StudentRepository;
 import com.orbitastra.backend.services.academics.examination.utils.ExamCandidateServiceUtils;
 import com.orbitastra.backend.services.academics.examination.utils.ReportCardServiceUtils;
 import com.orbitastra.backend.services.academics.grading.helper.GradingHelper;
@@ -68,8 +70,8 @@ import lombok.extern.slf4j.Slf4j;
  * Report cards — a child's results for one term, snapshotted so a later change to marks, names or
  * schemes never changes an issued card. Made <b>one child at a time</b>: #29b works the card out
  * from the marks and the register, the school checks and edits it, and #29 saves what it sends.
- * Both are addressed by the student record — the child's placement this year. Endpoints #29 and #29b of the plan in {@code controllers/academics/examination}; #30–#35 are not
- * built.
+ * Both are addressed by the student record — the child's placement this year. Endpoints #29, #29b and #31 of the plan in {@code controllers/academics/examination}; #30 and
+ * #32–#35 are not built.
  */
 @Slf4j
 @Service
@@ -88,6 +90,7 @@ public class ReportCardService {
     private final AttendanceSessionRepository sessions;
     private final StudentAttendanceRecordRepository attendanceMarks;
     private final ReportCardRepository reportCards;
+    private final StudentRepository students;
     private final GradingHelper gradingHelper;
     private final DailyTimetableServiceUtils utils;
     private final ReportCardServiceUtils cardUtils;
@@ -608,5 +611,34 @@ public class ReportCardService {
         return ReportCardResponse.of(saved, owner.student(),
                 (replace ? "The DRAFT card was replaced." : "Card version " + saved.getReportVersion() + " is saved as DRAFT.")
                         + " Review it, then publish the section's cards together.");
+    }
+
+    /**
+     * Endpoint #31 — <b>one saved card in full</b>, exactly as stored: what gets printed.
+     *
+     * <p>Everything on the card comes from the card itself, so a published card prints the same
+     * years later. The only other read is the child's name and admission number, which the card
+     * does not keep; a child who is missing leaves them empty instead of refusing.
+     *
+     * <p><b>No gates.</b> A read.
+     */
+    public ReportCardResponse getCard(String academicYear, String reportCardDocsId) {
+
+        //! Step 1 - Get the current school. require, not requireUsable: this is a read.
+        School school = currentSchool.require();
+        String cardId = reportCardDocsId == null ? "" : reportCardDocsId.trim();
+        log.info("[getCard] Step 1: Reading report card {} for school {}", cardId, school.getId());
+
+        //! Step 2 - The year, then the card inside it.
+        AcademicYear year = utils.loadYearByName(school, academicYear);
+        ReportCard card = cardUtils.cardOf(school, year.getName(), cardId);
+
+        //! Step 3 - The child's name, for the top of the card.
+        // TODO: read student
+        Student child = students.findByIdAndSchoolId(card.getStudentDocsId(), school.getId()).orElse(null);
+        log.info("[getCard] Step 3: Found card {} (version {}, {}) for student {}", card.getId(),
+                card.getReportVersion(), card.getStatus(), card.getStudentDocsId());
+
+        return ReportCardResponse.of(card, child, null);
     }
 }

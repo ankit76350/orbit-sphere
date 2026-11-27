@@ -22,13 +22,14 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Report cards — a child's results for a term, made one student record at a time and snapshotted.
- * Endpoints #29–#35 of {@code controllers/academics/examination/README.md}; #29 and #29b are built.
+ * Endpoints #29–#35 of {@code controllers/academics/examination/README.md}; #29, #29b and #31 are built.
  *
- * <p>Addressed by the <b>student record</b> — the child's placement this year — because that is
- * what a card snapshots: its class, section and roll number.
+ * <p>Working out and saving a card are addressed by the <b>student record</b> — the child's placement
+ * this year — because that is what a card snapshots: its class, section and roll number. A card
+ * that is already saved is addressed by its own id.
  */
 @RestController
-@RequestMapping("/schools/current/academic-years/{year}/student-records/{studentAcademicRecordDocsId}")
+@RequestMapping("/schools/current/academic-years/{year}")
 @RequiredArgsConstructor
 public class ReportCardController {
 
@@ -54,7 +55,7 @@ public class ReportCardController {
      *
      * <p><b>No gates.</b> A read.
      */
-    @GetMapping("/report-cards/draft")
+    @GetMapping("/student-records/{studentAcademicRecordDocsId}/report-cards/draft")
     public ResponseEntity<ReportCardDraftResponse> draft(@PathVariable String year,
             @PathVariable String studentAcademicRecordDocsId, @RequestParam String termDocsId) {
 
@@ -83,7 +84,7 @@ public class ReportCardController {
      * 400 TENANT_NOT_RESOLVED         no idtoken cookie
      * </pre>
      */
-    @PostMapping("/report-cards")
+    @PostMapping("/student-records/{studentAcademicRecordDocsId}/report-cards")
     public ResponseEntity<ReportCardResponse> save(@PathVariable String year,
             @PathVariable String studentAcademicRecordDocsId, @Valid @RequestBody ReportCardSaveRequest request) {
 
@@ -96,5 +97,24 @@ public class ReportCardController {
         gate.requireYearMarkedAsRunning(school, year);
 
         return ResponseEntity.ok(reportCardService.saveCard(year, studentAcademicRecordDocsId, request));
+    }
+
+    /**
+     * Endpoint #31 — <b>one saved card in full</b>, exactly as stored: subjects with every paper,
+     * totals, grade, result, attendance, remarks, rank once published, and its status and version.
+     * What gets printed.
+     *
+     * <pre>
+     * 404 ACADEMIC_YEAR_NOT_FOUND     no year of that name in this school
+     * 404 REPORT_CARD_NOT_FOUND       no card of that id in this year
+     * 400 TENANT_NOT_RESOLVED         no idtoken cookie
+     * </pre>
+     *
+     * <p><b>No gates.</b> A read.
+     */
+    @GetMapping("/report-cards/{reportCardDocsId}")
+    public ResponseEntity<ReportCardResponse> card(@PathVariable String year, @PathVariable String reportCardDocsId) {
+
+        return ResponseEntity.ok(reportCardService.getCard(year, reportCardDocsId));
     }
 }

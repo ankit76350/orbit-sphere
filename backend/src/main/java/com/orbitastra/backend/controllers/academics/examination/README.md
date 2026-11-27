@@ -1,6 +1,6 @@
 # controllers/academics/examination — API plan
 
-**Twenty-three of 49 are built (#23 was removed on 2026-10-22, when a mark became `DRAFT` or `PUBLISHED`) — [#1](#e1), [#2](#e2), [#6](#e6) and [#7](#e7) on 2026-10-16, [#8](#e8) on 2026-10-19, [#11](#e11) and [#12](#e12) on 2026-10-21, [#3](#e3), [#43](#e43)–[#46](#e46) and [#14](#e14)–[#16](#e16), [#18](#e18), [#19](#e19) and [#22](#e22) on 2026-10-22, [#26](#e26), [#27](#e27), [#29](#e29) and [#29b](#e29b) on 2026-10-23, [#49](#e49) on 2026-11-27. Phases 1 and 2 are done; phase 3 has begun.**
+**Twenty-four of 49 are built (#23 was removed on 2026-10-22, when a mark became `DRAFT` or `PUBLISHED`) — [#1](#e1), [#2](#e2), [#6](#e6) and [#7](#e7) on 2026-10-16, [#8](#e8) on 2026-10-19, [#11](#e11) and [#12](#e12) on 2026-10-21, [#3](#e3), [#43](#e43)–[#46](#e46) and [#14](#e14)–[#16](#e16), [#18](#e18), [#19](#e19) and [#22](#e22) on 2026-10-22, [#26](#e26), [#27](#e27), [#29](#e29) and [#29b](#e29b) on 2026-10-23, [#49](#e49) and [#31](#e31) on 2026-11-27. Phases 1 and 2 are done; phase 3 has begun.**
 
 Written 2026-10-15, redesigned 2026-10-16 around the candidate list —
 [what changed](#what-changed-on-2026-10-16). This is the full set of endpoints examinations need,
@@ -124,7 +124,7 @@ uses:
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 22 of them. |
+| **built** | It exists and answers. 24 of them. |
 | **deferred** | Planned, not started, and not next. |
 | **optional** | A convenience nobody is waiting on. |
 | **not being built** | Decided against, struck through, and the reason is in its own section. |
@@ -203,7 +203,7 @@ Anything unmarked does not exist yet, and a request to it returns a 404.
 | <a id="t29b"></a>#29b — **built** | [`GET /student-records/{recordId}/report-cards/draft?termDocsId=`](#e29b) | **Work out one student's card** for a term from the marks and the register — nothing saved. Its fields are #29's body, for a form the school edits. | [`exams`](../../../models/academics/examination/Exam.java), [`exam_schedules`](../../../models/academics/examination/ExamSchedule.java), [`exam_candidates`](../../../models/academics/examination/ExamCandidate.java), [`student_marks`](../../../models/academics/examination/StudentMark.java), [`grading_schemes`](../../../models/academics/grading/GradingScheme.java), [`attendance_sessions`](../../../models/academics/attendance/AttendanceSession.java), [`student_attendance_records`](../../../models/academics/attendance/StudentAttendanceRecord.java), [`report_cards`](../../../models/academics/examination/ReportCard.java) |
 | <a id="t29"></a>#29 — **built** | [`POST /student-records/{recordId}/report-cards`](#e29) | **Save one student's card** for a term as `DRAFT` — what is sent is stored (usually #29b's draft, edited). Changed 2026-10-23 from a section-wide generate. | [`report_cards`](../../../models/academics/examination/ReportCard.java), [`student_marks`](../../../models/academics/examination/StudentMark.java), [`exams`](../../../models/academics/examination/Exam.java), [`exam_schedules`](../../../models/academics/examination/ExamSchedule.java), [`attendance_sessions`](../../../models/academics/attendance/AttendanceSession.java), [`student_attendance_records`](../../../models/academics/attendance/StudentAttendanceRecord.java), [`grading_schemes`](../../../models/academics/grading/GradingScheme.java) |
 | <a id="t30"></a>#30 | [`GET /report-cards?termDocsId=&classDocsId=&sectionNo=&status=`](#e30) | A section's cards, latest version each. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
-| <a id="t31"></a>#31 | [`GET /report-cards/{cardId}`](#e31) | One card in full — what gets printed. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
+| <a id="t31"></a>#31 — **built** | [`GET /report-cards/{cardId}`](#e31) | One card in full — what gets printed. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
 | <a id="t32"></a>#32 | [`PATCH /report-cards/{cardId}/remarks`](#e32) | Class teacher's, principal's and subject teachers' remarks. Only before publishing. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
 | <a id="t33"></a>#33 | [`POST /report-cards/{cardId}/review`](#e33) | `DRAFT` → `REVIEWED` — checked and ready. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
 | <a id="t34"></a>#34 | [`POST /report-cards/publish`](#e34) | **Publish a section's reviewed cards at once** — ranks freeze together. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
@@ -3427,7 +3427,18 @@ a section's cards for a term, the latest version of each, with
 total, percentage, grade, result and status. Filter by status.
 
 <a id="e31"></a>
-**[#31](#t31) · `GET /report-cards/{cardId}`** — planned
+**[#31](#t31) · `GET /report-cards/{cardId}`** — built 2026-11-27 — *read one card*
+
+**Built as planned, with one extra read.** `ReportCardController.card` / `ReportCardService.getCard`,
+answering `ReportCardResponse` (the same shape #29 answers, `nextStep` left out). The card is found by
+`ReportCardServiceUtils.cardOf` — its id, this school and this year, else `404 REPORT_CARD_NOT_FOUND`.
+**The one other read is the child** (`students`), for `fullName` and `admissionNo`, which the card does
+not keep; a missing child leaves them empty rather than refusing. Every other field is the card's own.
+`ReportCardController` now maps `/academic-years/{year}` and gives each method its full path — #29 and
+#29b keep their URLs. Measured: a DRAFT card read back in full; unknown id 404
+`REPORT_CARD_NOT_FOUND`; unknown year 404 `ACADEMIC_YEAR_NOT_FOUND`; no cookie 400 `TENANT_NOT_RESOLVED`.
+
+> The plan as first written follows.
 
 - [`report_cards`](../../../models/academics/examination/ReportCard.java) — *reads*: the whole card. No other collection
 
