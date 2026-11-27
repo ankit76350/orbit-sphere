@@ -12,7 +12,9 @@ import org.springframework.web.bind.annotation.RestController;
 import com.orbitastra.backend.common.access.ActionGate;
 import com.orbitastra.backend.common.current.CurrentSchoolResolver;
 import com.orbitastra.backend.dto.academics.reportcard.request.ReportCardSaveRequest;
+import com.orbitastra.backend.dto.academics.reportcard.request.ReportCardSearchRequest;
 import com.orbitastra.backend.dto.academics.reportcard.response.ReportCardDraftResponse;
+import com.orbitastra.backend.dto.academics.reportcard.response.ReportCardListResponse;
 import com.orbitastra.backend.dto.academics.reportcard.response.ReportCardResponse;
 import com.orbitastra.backend.models.core.School;
 import com.orbitastra.backend.services.academics.examination.ReportCardService;
@@ -22,7 +24,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Report cards — a child's results for a term, made one student record at a time and snapshotted.
- * Endpoints #29–#35 of {@code controllers/academics/examination/README.md}; #29, #29b and #31 are built.
+ * Endpoints #29–#35 of {@code controllers/academics/examination/README.md}; #29, #29b, #30 and #31 are built.
  *
  * <p>Working out and saving a card are addressed by the <b>student record</b> — the child's placement
  * this year — because that is what a card snapshots: its class, section and roll number. A card
@@ -116,5 +118,29 @@ public class ReportCardController {
     public ResponseEntity<ReportCardResponse> card(@PathVariable String year, @PathVariable String reportCardDocsId) {
 
         return ResponseEntity.ok(reportCardService.getCard(year, reportCardDocsId));
+    }
+
+    /**
+     * Endpoint #30 — <b>a section's report cards for a term</b>: the latest version of each child's
+     * card, in roll order, with total, percentage, grade, result, status and version, and how many
+     * cards are in each status. {@code ?status=DRAFT} is who still needs reviewing. Not paged — a
+     * section is read whole.
+     *
+     * <pre>
+     * 404 ACADEMIC_YEAR_NOT_FOUND     no year of that name in this school
+     * 404 TERM_NOT_FOUND              no term of that id in this year
+     * 404 CLASS_NOT_FOUND             no class of that id in this year
+     * 400 SECTION_NOT_IN_CLASS        the class has no such section
+     * 400 VALIDATION_FAILED           termDocsId, classDocsId or sectionNo missing, or a status that does not exist
+     * 400 TENANT_NOT_RESOLVED         no idtoken cookie
+     * </pre>
+     *
+     * <p><b>No gates.</b> A read.
+     */
+    @GetMapping("/report-cards")
+    public ResponseEntity<ReportCardListResponse> list(@PathVariable String year,
+            @Valid ReportCardSearchRequest request) {
+
+        return ResponseEntity.ok(reportCardService.listCards(year, request));
     }
 }

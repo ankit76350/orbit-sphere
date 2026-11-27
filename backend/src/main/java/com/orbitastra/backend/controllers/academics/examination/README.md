@@ -1,6 +1,6 @@
 # controllers/academics/examination — API plan
 
-**Twenty-four of 49 are built (#23 was removed on 2026-10-22, when a mark became `DRAFT` or `PUBLISHED`) — [#1](#e1), [#2](#e2), [#6](#e6) and [#7](#e7) on 2026-10-16, [#8](#e8) on 2026-10-19, [#11](#e11) and [#12](#e12) on 2026-10-21, [#3](#e3), [#43](#e43)–[#46](#e46) and [#14](#e14)–[#16](#e16), [#18](#e18), [#19](#e19) and [#22](#e22) on 2026-10-22, [#26](#e26), [#27](#e27), [#29](#e29) and [#29b](#e29b) on 2026-10-23, [#49](#e49) and [#31](#e31) on 2026-11-27. Phases 1 and 2 are done; phase 3 has begun.**
+**Twenty-five of 49 are built (#23 was removed on 2026-10-22, when a mark became `DRAFT` or `PUBLISHED`) — [#1](#e1), [#2](#e2), [#6](#e6) and [#7](#e7) on 2026-10-16, [#8](#e8) on 2026-10-19, [#11](#e11) and [#12](#e12) on 2026-10-21, [#3](#e3), [#43](#e43)–[#46](#e46) and [#14](#e14)–[#16](#e16), [#18](#e18), [#19](#e19) and [#22](#e22) on 2026-10-22, [#26](#e26), [#27](#e27), [#29](#e29) and [#29b](#e29b) on 2026-10-23, [#49](#e49), [#31](#e31) and [#30](#e30) on 2026-11-27. Phases 1 and 2 are done; phase 3 has begun.**
 
 Written 2026-10-15, redesigned 2026-10-16 around the candidate list —
 [what changed](#what-changed-on-2026-10-16). This is the full set of endpoints examinations need,
@@ -124,7 +124,7 @@ uses:
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 24 of them. |
+| **built** | It exists and answers. 25 of them. |
 | **deferred** | Planned, not started, and not next. |
 | **optional** | A convenience nobody is waiting on. |
 | **not being built** | Decided against, struck through, and the reason is in its own section. |
@@ -202,7 +202,7 @@ Anything unmarked does not exist yet, and a request to it returns a 404.
 |---|---|---|---|
 | <a id="t29b"></a>#29b — **built** | [`GET /student-records/{recordId}/report-cards/draft?termDocsId=`](#e29b) | **Work out one student's card** for a term from the marks and the register — nothing saved. Its fields are #29's body, for a form the school edits. | [`exams`](../../../models/academics/examination/Exam.java), [`exam_schedules`](../../../models/academics/examination/ExamSchedule.java), [`exam_candidates`](../../../models/academics/examination/ExamCandidate.java), [`student_marks`](../../../models/academics/examination/StudentMark.java), [`grading_schemes`](../../../models/academics/grading/GradingScheme.java), [`attendance_sessions`](../../../models/academics/attendance/AttendanceSession.java), [`student_attendance_records`](../../../models/academics/attendance/StudentAttendanceRecord.java), [`report_cards`](../../../models/academics/examination/ReportCard.java) |
 | <a id="t29"></a>#29 — **built** | [`POST /student-records/{recordId}/report-cards`](#e29) | **Save one student's card** for a term as `DRAFT` — what is sent is stored (usually #29b's draft, edited). Changed 2026-10-23 from a section-wide generate. | [`report_cards`](../../../models/academics/examination/ReportCard.java), [`student_marks`](../../../models/academics/examination/StudentMark.java), [`exams`](../../../models/academics/examination/Exam.java), [`exam_schedules`](../../../models/academics/examination/ExamSchedule.java), [`attendance_sessions`](../../../models/academics/attendance/AttendanceSession.java), [`student_attendance_records`](../../../models/academics/attendance/StudentAttendanceRecord.java), [`grading_schemes`](../../../models/academics/grading/GradingScheme.java) |
-| <a id="t30"></a>#30 | [`GET /report-cards?termDocsId=&classDocsId=&sectionNo=&status=`](#e30) | A section's cards, latest version each. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
+| <a id="t30"></a>#30 — **built** | [`GET /report-cards?termDocsId=&classDocsId=&sectionNo=&status=`](#e30) | A section's cards, latest version each. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
 | <a id="t31"></a>#31 — **built** | [`GET /report-cards/{cardId}`](#e31) | One card in full — what gets printed. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
 | <a id="t32"></a>#32 | [`PATCH /report-cards/{cardId}/remarks`](#e32) | Class teacher's, principal's and subject teachers' remarks. Only before publishing. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
 | <a id="t33"></a>#33 | [`POST /report-cards/{cardId}/review`](#e33) | `DRAFT` → `REVIEWED` — checked and ready. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
@@ -3374,7 +3374,25 @@ Not designed yet.
 - **Results lock** runs.
 
 <a id="e30"></a>
-**[#30](#t30) · `GET /report-cards?termDocsId=&classDocsId=&sectionNo=&status=`** — planned
+**[#30](#t30) · `GET /report-cards?termDocsId=&classDocsId=&sectionNo=&status=`** — built 2026-11-27 — *a section's cards*
+
+**Built as planned, with three choices made.** `ReportCardController.list` / `ReportCardService.listCards`,
+answering `ReportCardListResponse` — `termName`, `className`, `sectionNo`, `total`, `byStatus` (every status,
+zero included), `listedCount`, and `cards`: one short row per child (name, admission no., record, roll,
+`reportVersion`, status, totals, percentage, grade, result, rank, `version`), in roll order.
+
+- **Term, class and section are required** (`ReportCardSearchRequest`, `400 VALIDATION_FAILED`), because the
+  list is one section's — the plan's table left them unmarked.
+- **A wrong id is a 404, not an empty list**, as [#44](#e44) does: `TERM_NOT_FOUND`, `CLASS_NOT_FOUND`, and
+  `400 SECTION_NOT_IN_CLASS` as [#27](#e27). The section is matched in any case.
+- **The status filter applies to the latest version**, and `byStatus` is counted before it — the same as #44's
+  totals. Children with no card are not listed.
+
+Measured: Class 1 A, Term 1 — two DRAFT cards in roll order, `sectionNo=a` matched; `status=PUBLISHED`
+listed none with the counts unchanged; section Z, unknown term and class, no section and `status=GREAT` each
+refused as above.
+
+> The plan as first written follows.
 
 - [`report_cards`](../../../models/academics/examination/ReportCard.java) — *reads*: the latest `reportVersion` of each child's card — `totalObtainedMarks`, `overallPercentage`, `overallGradeCode`, `resultStatus`, `status`
 

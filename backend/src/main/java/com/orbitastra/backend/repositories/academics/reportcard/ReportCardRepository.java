@@ -19,6 +19,10 @@ public interface ReportCardRepository extends MongoRepository<ReportCard, String
     List<ReportCard> findBySchoolIdAndAcademicYearAndTermDocsIdAndStudentDocsIdIn(String schoolId,
             String academicYear, String termDocsId, Collection<String> studentDocsIds);
 
+    /** Every version of every card of one section for one term. The caller keeps the latest of each child. */
+    List<ReportCard> findBySchoolIdAndAcademicYearAndTermDocsIdAndClassDocsIdAndSectionNo(String schoolId,
+            String academicYear, String termDocsId, String classDocsId, String sectionNo);
+
     /** One card by its id, only when it belongs to this school and this year. */
     Optional<ReportCard> findByIdAndSchoolIdAndAcademicYear(String id, String schoolId, String academicYear);
 }

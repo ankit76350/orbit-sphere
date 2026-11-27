@@ -81,6 +81,19 @@ public class ReportCardServiceUtils {
     }
 
     /**
+     * One term of this year by its id — or 404 when there is no such term.
+     *
+     * Used by:
+     * - ReportCardService.listCards()
+     */
+    public AcademicTerm termOf(School school, String academicYear, String termDocsId) {
+        // TODO: read academic term
+        return academicTerms.findByIdAndSchoolIdAndAcademicYear(termDocsId, school.getId(), academicYear)
+                .orElseThrow(() -> ApiException.notFound("TERM_NOT_FOUND",
+                        "No term with id '" + termDocsId + "' in '" + academicYear + "'."));
+    }
+
+    /**
      * One card by its id, in this school and this year — or 404 when there is no such card.
      *
      * Used by:

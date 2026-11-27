@@ -15176,6 +15176,69 @@ number is \`400 VALIDATION_FAILED\`; a result, subject type or hall status that 
       ],
     },
     {
+      id: "list-report-cards",
+      name: "List a Section's Report Cards",
+      method: "GET",
+      path: "/schools/current/academic-years/{year}/report-cards",
+      status: 'live',
+      summary: "One section's report cards for a term — the latest version of each child's card, in roll order, with how many are in each status.",
+      schoolSurface: true,
+      docs: `**GET** \`/schools/current/academic-years/{year}/report-cards?termDocsId=&classDocsId=&sectionNo=&status=\` — examination endpoint #30.
+
+### One section, one term
+
+**\`termDocsId\`, \`classDocsId\` and \`sectionNo\` are all required** — leaving one out is \`400 VALIDATION_FAILED\`.
+The section is matched in any case (\`a\` finds \`A\`). A wrong id is a 404, never an empty list.
+
+### Latest version each
+
+A child whose card was revoked and saved again shows **the new version only**. Each row is short —
+total, percentage, grade, result, rank, status, \`reportVersion\` and \`version\` — and **Get a Report Card**
+(#31) reads one in full.
+
+### Counts, then the filter
+
+\`byStatus\` counts every status (zero included) **before** \`status\` is applied, so \`?status=DRAFT\` lists
+who still needs reviewing while the counts still say how many there are of each. Children with no
+card are not listed. Not paged.
+
+### No gates
+
+A read.`,
+      pathParams: [
+        { name: "year", value: "{{academicYearName}}", description: "The academic year's NAME." },
+      ],
+      queryParams: [
+        { key: "termDocsId", value: "{{termDocsId}}", enabled: true, description: "The term. Required." },
+        { key: "classDocsId", value: "{{schoolClassId}}", enabled: true, description: "The class. Required." },
+        { key: "sectionNo", value: "A", enabled: true, description: "The section, any case. Required." },
+        { key: "status", value: "DRAFT", enabled: false, description: "Only DRAFT, REVIEWED, PUBLISHED or REVOKED." },
+      ],
+      headers: [],
+      bodyAllowed: false,
+      body: null,
+      successStatus: 200,
+      successNote: "The section's cards in roll order, with counts per status.",
+      responseFields: ["termName", "className", "sectionNo", "total", "byStatus", "listedCount", "cards"],
+      captures: [{ from: "cards.0.reportCardDocsId", to: "reportCardDocsId" }],
+      errors: [
+        { status: 404, code: "ACADEMIC_YEAR_NOT_FOUND", when: "No year of that name in this school." },
+        { status: 404, code: "TERM_NOT_FOUND", when: "No term with that id in this year." },
+        { status: 404, code: "CLASS_NOT_FOUND", when: "No class with that id in this year." },
+        { status: 400, code: "SECTION_NOT_IN_CLASS", when: "The class has no such section." },
+        { status: 400, code: "VALIDATION_FAILED", when: "termDocsId, classDocsId or sectionNo missing, or a status that does not exist." },
+        { status: 400, code: "TENANT_NOT_RESOLVED", when: "No idtoken cookie." },
+      ],
+      examples: [
+        { id: "01", name: "A SECTION'S CARDS", expect: "200 OK",
+          notes: `Measured 2026-11-27 on Class 1 A, Term 1: two DRAFT cards, byStatus DRAFT 2, in roll order; sectionNo "a" matched "A".`, body: null },
+        { id: "02", name: "ONLY THE PUBLISHED ONES", expect: "200 OK", notes: `?status=PUBLISHED — total 2, listedCount 0.`, body: null },
+        { id: "03", name: "A SECTION THE CLASS LACKS", expect: "400 SECTION_NOT_IN_CLASS", body: null },
+        { id: "04", name: "NO SECTION", expect: "400 VALIDATION_FAILED", body: null },
+        { id: "05", name: "AN UNKNOWN TERM", expect: "404 TERM_NOT_FOUND", body: null },
+      ],
+    },
+    {
       id: "get-report-card",
       name: "Get a Report Card",
       method: "GET",

@@ -19,7 +19,9 @@ import com.orbitastra.backend.common.current.CurrentSchoolResolver;
 import com.orbitastra.backend.common.error.exception.ApiException;
 import com.orbitastra.backend.common.text.TextHelper;
 import com.orbitastra.backend.dto.academics.reportcard.request.ReportCardSaveRequest;
+import com.orbitastra.backend.dto.academics.reportcard.request.ReportCardSearchRequest;
 import com.orbitastra.backend.dto.academics.reportcard.response.ReportCardDraftResponse;
+import com.orbitastra.backend.dto.academics.reportcard.response.ReportCardListResponse;
 import com.orbitastra.backend.dto.academics.reportcard.response.ReportCardResponse;
 import com.orbitastra.backend.models.academics.attendance.AttendanceSession;
 import com.orbitastra.backend.models.academics.attendance.enums.AttendanceStatus;
@@ -41,6 +43,7 @@ import com.orbitastra.backend.models.academics.grading.GradingScheme;
 import com.orbitastra.backend.models.academics.grading.enums.GradingScaleType;
 import com.orbitastra.backend.models.academics.structure.AcademicTerm;
 import com.orbitastra.backend.models.academics.structure.SchoolClass;
+import com.orbitastra.backend.models.academics.structure.embedded.ClassSection;
 import com.orbitastra.backend.models.academics.structure.embedded.ClassSubject;
 import com.orbitastra.backend.models.academics.structure.enums.SubjectType;
 import com.orbitastra.backend.models.core.AcademicYear;
@@ -58,6 +61,7 @@ import com.orbitastra.backend.repositories.academics.reportcard.ReportCardReposi
 import com.orbitastra.backend.repositories.academics.studentmark.StudentMarkRepository;
 import com.orbitastra.backend.repositories.student.academicrecord.StudentAcademicRecordRepository;
 import com.orbitastra.backend.repositories.student.student.StudentRepository;
+import com.orbitastra.backend.services.academics.attendance.utils.AttendanceServiceUtils;
 import com.orbitastra.backend.services.academics.examination.utils.ExamCandidateServiceUtils;
 import com.orbitastra.backend.services.academics.examination.utils.ReportCardServiceUtils;
 import com.orbitastra.backend.services.academics.grading.helper.GradingHelper;
@@ -70,7 +74,7 @@ import lombok.extern.slf4j.Slf4j;
  * Report cards — a child's results for one term, snapshotted so a later change to marks, names or
  * schemes never changes an issued card. Made <b>one child at a time</b>: #29b works the card out
  * from the marks and the register, the school checks and edits it, and #29 saves what it sends.
- * Both are addressed by the student record — the child's placement this year. Endpoints #29, #29b and #31 of the plan in {@code controllers/academics/examination}; #30 and
+ * Both are addressed by the student record — the child's placement this year. Endpoints #29, #29b, #30 and #31 of the plan in {@code controllers/academics/examination};
  * #32–#35 are not built.
  */
 @Slf4j
@@ -640,5 +644,85 @@ public class ReportCardService {
                 card.getReportVersion(), card.getStatus(), card.getStudentDocsId());
 
         return ReportCardResponse.of(card, child, null);
+    }
+
+    /**
+     * Endpoint #30 — <b>a section's report cards for a term</b>: the latest version of each child's
+     * card, in roll order, with how many are in each status. The status filter is applied to the
+     * latest version, so a child whose card was revoked and saved again shows the new one.
+     *
+     * <p><b>No gates.</b> A read.
+     */
+    public ReportCardListResponse listCards(String academicYear, ReportCardSearchRequest request) {
+
+        //! Step 1 - Get the current school. require, not requireUsable: this is a read.
+        School school = currentSchool.require();
+        String termId = request.termDocsId().trim();
+        String classId = request.classDocsId().trim();
+        String wantedSection = request.sectionNo().trim();
+        log.info("[listCards] Step 1: Listing the report cards of term {}, class {} section {} for school {}",
+                termId, classId, wantedSection, school.getId());
+
+        //! Step 2 - The year, the term, the class and its section. A wrong id is a 404, not an empty list.
+        AcademicYear year = utils.loadYearByName(school, academicYear);
+        AcademicTerm term = cardUtils.termOf(school, year.getName(), termId);
+        SchoolClass schoolClass = utils.loadClassForYear(school, year.getName(), classId);
+        String sectionNo = (schoolClass.getSections() == null ? List.<ClassSection>of()
+                : schoolClass.getSections()).stream()
+                .map(ClassSection::getSectionNo)
+                .filter(one -> one.equalsIgnoreCase(wantedSection))
+                .findFirst()
+                .orElseThrow(() -> ApiException.badRequest("SECTION_NOT_IN_CLASS",
+                        "'" + schoolClass.getName() + "' has no section " + wantedSection + "."));
+
+        //! Step 3 - Every version of every card of the section, then the latest one of each child.
+        // TODO: read report cards (this section, this term)
+        List<ReportCard> every = reportCards.findBySchoolIdAndAcademicYearAndTermDocsIdAndClassDocsIdAndSectionNo(
+                school.getId(), year.getName(), term.getId(), schoolClass.getId(), sectionNo);
+        Map<String, ReportCard> latestByChild = new LinkedHashMap<>();
+        for (ReportCard one : every) {
+            latestByChild.merge(one.getStudentDocsId(), one,
+                    (kept, other) -> other.getReportVersion() > kept.getReportVersion() ? other : kept);
+        }
+
+        //! Step 4 - Count each status before the filter, then apply it.
+        Map<String, Long> byStatus = new LinkedHashMap<>();
+        for (ReportCardStatus status : ReportCardStatus.values()) {
+            byStatus.put(status.name(), 0L);
+        }
+        for (ReportCard one : latestByChild.values()) {
+            byStatus.merge(one.getStatus().name(), 1L, Long::sum);
+        }
+        List<ReportCard> listed = latestByChild.values().stream()
+                .filter(one -> request.status() == null || one.getStatus() == request.status())
+                .toList();
+
+        //! Step 5 - The children's names, then one row each in roll order.
+        Map<String, Student> childById = new LinkedHashMap<>();
+        if (!listed.isEmpty()) {
+            // TODO: read students (the listed cards' children)
+            for (Student one : students.findBySchoolIdAndIdIn(school.getId(),
+                    listed.stream().map(ReportCard::getStudentDocsId).toList())) {
+                childById.put(one.getId(), one);
+            }
+        }
+        List<ReportCardListResponse.Row> rows = listed.stream()
+                .map(card -> {
+                    Student child = childById.get(card.getStudentDocsId());
+                    return new ReportCardListResponse.Row(card.getId(), card.getStudentDocsId(),
+                            child == null ? null : child.getFullName(), child == null ? null : child.getAdmissionNo(),
+                            card.getStudentAcademicRecordDocsId(), card.getRollNo(), card.getReportVersion(),
+                            card.getStatus(), card.getTotalObtainedMarks(), card.getTotalMaximumMarks(),
+                            card.getOverallPercentage(), card.getOverallGradeCode(), card.getResultStatus(),
+                            card.getClassRank(), card.getRankedStudentCount(), card.getVersion());
+                })
+                .sorted(Comparator.comparing(ReportCardListResponse.Row::rollNo, AttendanceServiceUtils.ROLL_ORDER)
+                        .thenComparing(ReportCardListResponse.Row::fullName,
+                                Comparator.nullsLast(String::compareToIgnoreCase)))
+                .toList();
+        log.info("[listCards] Step 2: {} child(ren) have a card, {} listed", latestByChild.size(), rows.size());
+
+        return new ReportCardListResponse(term.getId(), term.getName(), schoolClass.getId(), schoolClass.getName(),
+                sectionNo, latestByChild.size(), byStatus, rows.size(), rows);
     }
 }

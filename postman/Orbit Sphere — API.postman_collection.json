@@ -7023,6 +7023,61 @@
        }
       },
       {
+       "name": "List a Section's Report Cards",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "const body = pm.response.json();",
+           "pm.test('every status is counted', () => pm.expect(Object.keys(body.byStatus)).to.eql(['DRAFT', 'REVIEWED', 'PUBLISHED', 'REVOKED']));",
+           "if (body.cards && body.cards.length) pm.collectionVariables.set('reportCardDocsId', body.cards[0].reportCardDocsId);"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+         "raw": "{{baseUrl}}/schools/current/academic-years/{{academicYearName}}/report-cards?termDocsId={{termDocsId}}&classDocsId={{schoolClassId}}&sectionNo=A",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "schools",
+          "current",
+          "academic-years",
+          "{{academicYearName}}",
+          "report-cards"
+         ],
+         "query": [
+          {
+           "key": "termDocsId",
+           "value": "{{termDocsId}}"
+          },
+          {
+           "key": "classDocsId",
+           "value": "{{schoolClassId}}"
+          },
+          {
+           "key": "sectionNo",
+           "value": "A"
+          },
+          {
+           "key": "status",
+           "value": "DRAFT",
+           "disabled": true,
+           "description": "Optional — DRAFT, REVIEWED, PUBLISHED or REVOKED."
+          }
+         ]
+        },
+        "description": "Examination endpoint #30 — one section's report cards for a term: the latest version of each child's card, in roll order, with `byStatus` counts (taken before the status filter). Captures the first card's `reportCardDocsId` for Get a Report Card. No gates (a read).\n\nTEST CASES — change the query to run each:\n\n01  A SECTION'S CARDS             -> 200 OK\n02  ONLY THE PUBLISHED ONES       -> 200 OK   (enable status=PUBLISHED; counts unchanged, listedCount drops)\n03  A SECTION THE CLASS LACKS     -> 400 SECTION_NOT_IN_CLASS   (sectionNo=Z)\n04  NO SECTION                    -> 400 VALIDATION_FAILED      (remove sectionNo)\n05  A STATUS THAT DOES NOT EXIST  -> 400 VALIDATION_FAILED      (status=GREAT)\n06  AN UNKNOWN TERM               -> 404 TERM_NOT_FOUND\n07  AN UNKNOWN CLASS              -> 404 CLASS_NOT_FOUND\n\n| Query field | Required | What it is |\n|---|---|---|\n| `termDocsId` | yes | The term. |\n| `classDocsId` | yes | The class. |\n| `sectionNo` | yes | The section, any case. |\n| `status` | no | Only cards whose latest version is in this status. |\n\nMeasured 2026-11-27 on Class 1 A, Term 1: two DRAFT cards; every case above answered as listed."
+       }
+      },
+      {
        "name": "Get a Report Card",
        "event": [
         {

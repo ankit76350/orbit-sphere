@@ -273,7 +273,8 @@ function SectionSheet({ year, classDocsId, sectionNo, examDocsId, className, exa
 /**
  * The section's students, each with their report card for a term — ONE CHILD AT A TIME. "Generate
  * card" opens a pop-up filled by #29b with the card as the marks and the register make it; every
- * field can be edited, and Save sends it to #29. The term starts on the one today falls in.
+ * field can be edited, and Save sends it to #29. The term starts on the one today falls in. The
+ * "Saved card" column is #30 — the section's saved cards for the term — read again after each save.
  */
 function ReportCards({ year, classDocsId, sectionNo, className }) {
   const { call } = useApi()
@@ -282,6 +283,10 @@ function ReportCards({ year, classDocsId, sectionNo, className }) {
   const [roster, setRoster] = useState([])
   const [open, setOpen] = useState(null)
   const [saved, setSaved] = useState({})
+  //! #30 — THE SECTION'S SAVED CARDS for the term, latest version each, read again after every save.
+  const [statusFilter, setStatusFilter] = useState('')
+  const [cards, setCards] = useState(null)
+  const [cardsKey, setCardsKey] = useState(0)
 
   useEffect(() => {
     let live = true
@@ -311,6 +316,17 @@ function ReportCards({ year, classDocsId, sectionNo, className }) {
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [call, year, classDocsId, sectionNo])
 
+  const cardsQuery = { termDocsId, classDocsId, sectionNo, status: statusFilter }
+  useEffect(() => {
+    let live = true
+    call('list-report-cards', { label: 'Saved cards of the section', pathParams: { year }, query: cardsQuery })
+      .then((answer) => { if (live) setCards(answer) })
+    return () => { live = false }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [call, year, termDocsId, classDocsId, sectionNo, statusFilter, cardsKey])
+  const cardByRecord = {}
+  for (const one of (cards?.ok ? cards.bodyJson.cards : [])) cardByRecord[one.studentAcademicRecordDocsId] = one
+
   return (
     <Card
       title={`Report cards — ${className} ${sectionNo}`}
@@ -328,10 +344,25 @@ function ReportCards({ year, classDocsId, sectionNo, className }) {
         </Field>
       </div>
       <p className="muted"><EndpointTag id="list-academic-terms" name="Terms" pathParams={{ year }} query={{ size: '100' }} /></p>
+      <div className="field-grid">
+        <Field label="Saved cards — status" hint="Only children whose latest card is in this status. The counts below are before this filter.">
+          <Select value={statusFilter} options={['', 'DRAFT', 'REVIEWED', 'PUBLISHED', 'REVOKED']} onChange={setStatusFilter} />
+        </Field>
+      </div>
+      <p className="muted">
+        <EndpointTag id="list-report-cards" name="Saved cards" pathParams={{ year }} query={cardsQuery} />{' '}
+        {cards?.ok ? <>{cards.bodyJson.total} card(s) for {cards.bodyJson.termName}: {Object.entries(cards.bodyJson.byStatus).map(([k, v]) => `${v} ${k}`).join(' · ')} — {cards.bodyJson.listedCount} listed</> : null}
+      </p>
+      {cards && !cards.ok ? (
+        <div className="resp">
+          <div className="resp-head"><span className="resp-status" data-ok="false">{cards.bodyJson?.code ?? cards.status}</span></div>
+          <pre className="resp-body">{cards.bodyJson?.message ?? cards.bodyText}</pre>
+        </div>
+      ) : null}
       {roster.length === 0 ? <p className="muted">Nobody has a record in this section.</p> : (
         <div className="table-scroll">
           <table className="data-table">
-            <thead><tr><th>Roll</th><th>Name</th><th>Admission no.</th><th>Placement</th><th>Saved here</th><th /></tr></thead>
+            <thead><tr><th>Roll</th><th>Name</th><th>Admission no.</th><th>Placement</th><th>Saved card</th><th /></tr></thead>
             <tbody>
               {roster.map((one) => (
                 <tr key={one.academicRecordDocsId}>
@@ -339,7 +370,10 @@ function ReportCards({ year, classDocsId, sectionNo, className }) {
                   <td>{one.studentName ?? one.studentDocsId}<div className="muted mono">{one.academicRecordDocsId}</div></td>
                   <td>{one.admissionNo ?? '—'}</td>
                   <td><Badge>{one.status}</Badge> <span className="muted">from {one.effectiveFrom}{one.effectiveUntil ? ` to ${one.effectiveUntil}` : ''}</span></td>
-                  <td>{saved[one.academicRecordDocsId] ? <>v{saved[one.academicRecordDocsId].reportVersion} <Badge>{saved[one.academicRecordDocsId].status}</Badge> {saved[one.academicRecordDocsId].resultStatus}</> : <span className="muted">—</span>}</td>
+                  <td>{(() => {
+                    const card = cardByRecord[one.academicRecordDocsId] ?? saved[one.academicRecordDocsId]
+                    return card ? <>v{card.reportVersion} <Badge>{card.status}</Badge> {card.overallPercentage != null ? `${card.overallPercentage}% ` : ''}{card.overallGradeCode ?? ''} {card.resultStatus}</> : <span className="muted">—</span>
+                  })()}</td>
                   <td><Button icon={FileText} onClick={() => setOpen(one)}>Generate card</Button></td>
                 </tr>
               ))}
@@ -353,7 +387,7 @@ function ReportCards({ year, classDocsId, sectionNo, className }) {
           termDocsId={termDocsId}
           student={open}
           onClose={() => setOpen(null)}
-          onSaved={(card) => setSaved((old) => ({ ...old, [card.studentAcademicRecordDocsId]: card }))}
+          onSaved={(card) => { setSaved((old) => ({ ...old, [card.studentAcademicRecordDocsId]: card })); setCardsKey((k) => k + 1) }}
         />
       ) : null}
     </Card>
