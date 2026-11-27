@@ -40,6 +40,13 @@ public interface ExamCandidateRepository extends MongoRepository<ExamCandidate, 
     List<ExamCandidate> findHoldingBooklets(String schoolId, String examDocsId,
             Collection<String> booklets);
 
+    /**
+     * Delete one candidate, only if it is still at this version. Marking the hall saves the
+     * candidate and moves its version on, so a candidate marked after it was read is not deleted.
+     * Returns how many were deleted — 0 or 1.
+     */
+    long deleteByIdAndSchoolIdAndVersion(String id, String schoolId, Long version);
+
     /** The candidates who have a hall entry for one paper — whoever sat it, or was marked absent. */
     @Query("{ 'schoolId': ?0, 'papers.examScheduleDocsId': ?1 }")
     List<ExamCandidate> findMarkedAtPaper(String schoolId, String examScheduleDocsId);

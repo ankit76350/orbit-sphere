@@ -6896,6 +6896,46 @@
        }
       },
       {
+       "name": "Remove a Candidate",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('204 as documented', () => pm.response.to.have.status(204));"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+         "raw": "{{baseUrl}}/schools/current/academic-years/{{academicYearName}}/exam-candidates/{{examCandidateDocsId}}?version={{examCandidateVersion}}",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "schools",
+          "current",
+          "academic-years",
+          "{{academicYearName}}",
+          "exam-candidates",
+          "{{examCandidateDocsId}}"
+         ],
+         "query": [
+          {
+           "key": "version",
+           "value": "{{examCandidateVersion}}",
+           "description": "REQUIRED — the candidate's version as last read."
+          }
+         ]
+        },
+        "description": "**DELETE** `/schools/current/academic-years/{year}/exam-candidates/{examCandidateDocsId}?version=` — examination endpoint #49.\n\nRemove a child added by mistake. 204, no body. Refused once the child has a hall entry or a mark in the exam — debar them instead. GATES 1, 2 AND 4. Run Add Candidates first — it saves examCandidateDocsId and examCandidateVersion.\n\n### The test cases\n\nPostman sends no body on a DELETE, so they live here:\n\n```\n01  ADDED BY MISTAKE, NOTHING RECORDED         -> 204 No Content\n02  THE SAME ONE AGAIN                         -> 404 CANDIDATE_NOT_FOUND\n03  A CHILD MARKED IN THE HALL                 -> 409 CANDIDATE_HAS_RECORDS\n    \"This child already has 1 hall entry and 0 mark(s) in 'Unit Test 1' ...\"\n04  A CHILD WITH A MARK                        -> 409 CANDIDATE_HAS_RECORDS\n05  NO ?version=  (untick it)                  -> 400 MISSING_PARAMETER\n06  ?version=abc                               -> 400 INVALID_PARAMETER\n07  A STALE VERSION  (?version=99)             -> 409 CONCURRENT_MODIFICATION\n08  A COMPLETED OR CANCELLED EXAM              -> 409 EXAM_NOT_EDITABLE\n```"
+       }
+      },
+      {
        "name": "Work Out a Report Card",
        "event": [
         {

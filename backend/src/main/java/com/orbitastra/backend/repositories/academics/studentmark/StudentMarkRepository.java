@@ -18,6 +18,10 @@ public interface StudentMarkRepository
     /** Every mark on one paper. */
     List<StudentMark> findBySchoolIdAndExamScheduleDocsId(String schoolId, String examScheduleDocsId);
 
+    /** How many marks one child has in one exam, on any paper. */
+    long countBySchoolIdAndExamDocsIdAndStudentDocsId(String schoolId, String examDocsId,
+            String studentDocsId);
+
     /** Every mark on these papers — a section's papers, for its tabulation sheet. */
     List<StudentMark> findBySchoolIdAndExamScheduleDocsIdIn(String schoolId,
             Collection<String> examScheduleDocsIds);

@@ -56,6 +56,7 @@ export default function ExamDetail() {
   const [markEntryProblem, setMarkEntryProblem] = useState(null)
   const [onlyPending, setOnlyPending] = useState(false)
   const [readmitting, setReadmitting] = useState(null)
+  const [removing, setRemoving] = useState(null)
 
   const load = useCallback(async () => {
     if (!actingSubdomain || !year) return
@@ -313,6 +314,7 @@ export default function ExamDetail() {
                               <div className="picker-pair">
                                 <Button onClick={() => setDebarring(one)}>Debar</Button>
                                 <Button onClick={() => setReadmitting(one)}>Let back in</Button>
+                                <Button onClick={() => setRemoving(one)}>Remove</Button>
                               </div>
                             </td>
                           </tr>
@@ -398,6 +400,15 @@ export default function ExamDetail() {
         />
       ) : null}
 
+      {removing ? (
+        <RemoveCandidate
+          year={year}
+          candidate={removing}
+          onClose={() => setRemoving(null)}
+          onRemoved={() => { setRemoving(null); loadCandidates() }}
+        />
+      ) : null}
+
       {readmitting ? (
         <ReadmitCandidate
           year={year}
@@ -438,6 +449,56 @@ export default function ExamDetail() {
         />
       ) : null}
     </div>
+  )
+}
+
+/**
+ * Removing a child added by mistake — #49. Open on every row, so 409 CANDIDATE_HAS_RECORDS can be
+ * seen for a child who already has a hall entry or a mark. The version goes in ?version=.
+ */
+function RemoveCandidate({ year, candidate, onClose, onRemoved }) {
+  const { call } = useApi()
+  const [version, setVersion] = useState(String(candidate.version ?? ''))
+  const [sending, setSending] = useState(false)
+  const [result, setResult] = useState(null)
+
+  // An empty box sends no ?version=, so 400 MISSING_PARAMETER can be seen.
+  const query = version === '' ? {} : { version }
+
+  const send = async () => {
+    setSending(true)
+    const answer = await call('remove-exam-candidate', { label: 'Remove a candidate', pathParams: { year, examCandidateDocsId: candidate.examCandidateDocsId }, query })
+    setSending(false)
+    setResult(answer)
+    if (answer.ok) onRemoved()
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`Remove ${candidate.fullName ?? candidate.studentDocsId}`}
+      description="For a child added by mistake. Refused once they have a hall entry or a mark in this exam — debar them instead."
+      endpoint={<EndpointTag id="remove-exam-candidate" name="Remove" look="primary" pathParams={{ year, examCandidateDocsId: candidate.examCandidateDocsId }} />}
+      previewLabel="QUERY THAT WILL BE SENT"
+      preview={query}
+      footer={<Button look="primary" onClick={send} busy={sending}>Remove</Button>}
+    >
+      <p className="muted">
+        {candidate.className ?? ''} {candidate.sectionNo ?? ''} · roll {candidate.rollNo ?? '—'} · now <b>{candidate.status}</b>.
+      </p>
+      <div className="field-grid">
+        <Field label="The candidate's version" required hint="Filled from the list. Change it to see 409 CONCURRENT_MODIFICATION; empty it to see 400 MISSING_PARAMETER.">
+          <Input value={version} onChange={(e) => setVersion(e.target.value)} />
+        </Field>
+      </div>
+      {result && !result.ok ? (
+        <div className="resp">
+          <div className="resp-head"><span className="resp-status" data-ok="false">{result.bodyJson?.code ?? result.status}</span></div>
+          <pre className="resp-body">{result.bodyJson?.message ?? result.bodyText}</pre>
+        </div>
+      ) : null}
+    </Modal>
   )
 }
 

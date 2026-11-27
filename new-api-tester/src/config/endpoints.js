@@ -16245,6 +16245,81 @@ Answers with the candidate's row, the same one #44 lists.
         { id: "04", name: "A STALE VERSION", expect: "409 CONCURRENT_MODIFICATION", body: { version: 99 } },
       ],
     },
+    {
+      id: "remove-exam-candidate",
+      name: "Remove a Candidate",
+      method: "DELETE",
+      path: "/schools/current/academic-years/{year}/exam-candidates/{examCandidateDocsId}",
+      status: 'live',
+      summary: "Remove a child added by mistake. Refused once they have a hall entry or a mark.",
+      schoolSurface: true,
+      docs: `**DELETE** \`/schools/current/academic-years/{year}/exam-candidates/{examCandidateDocsId}?version=\` — examination endpoint #49.
+
+### What it does
+
+Deletes the candidate. They are on no register, and #44 no longer lists them. **204, no body.**
+
+- **Refused once the child has a hall entry or a mark** in the exam — \`409 CANDIDATE_HAS_RECORDS\`,
+  saying how many of each. That is a record of what happened; debar them (#45) instead.
+- A \`COMPLETED\` or \`CANCELLED\` exam → \`409 EXAM_NOT_EDITABLE\`.
+- Removing the same candidate twice → \`404 CANDIDATE_NOT_FOUND\` the second time.
+
+### The version
+
+\`?version=\` is **required** — missing is \`400 MISSING_PARAMETER\`, not a number is
+\`400 INVALID_PARAMETER\`, a stale one is \`409 CONCURRENT_MODIFICATION\`. The delete itself only
+matches that version, so a hall entry marked between the check and the delete keeps the candidate.
+
+### The test cases
+
+Postman sends no body on a DELETE, so they live here:
+
+\`\`\`
+01  ADDED BY MISTAKE, NOTHING RECORDED         -> 204 No Content
+02  THE SAME ONE AGAIN                         -> 404 CANDIDATE_NOT_FOUND
+03  A CHILD MARKED IN THE HALL                 -> 409 CANDIDATE_HAS_RECORDS
+    "This child already has 1 hall entry and 0 mark(s) in 'Unit Test 1' ..."
+04  A CHILD WITH A MARK                        -> 409 CANDIDATE_HAS_RECORDS
+05  NO ?version=                               -> 400 MISSING_PARAMETER
+06  ?version=abc                               -> 400 INVALID_PARAMETER
+07  A STALE VERSION                            -> 409 CONCURRENT_MODIFICATION
+\`\`\`
+
+### The gates
+
+**1** school ACTIVE · **2** subscription usable · **4** the year is running.`,
+      pathParams: [
+        { name: "year", value: "{{academicYearName}}", description: "The academic year's NAME. Must be the running one." },
+        { name: "examCandidateDocsId", value: "{{examCandidateDocsId}}", description: "The candidate. Saved by Add Candidates." },
+      ],
+      queryParams: [
+        { key: "version", value: "0", enabled: true },
+      ],
+      headers: [],
+      bodyAllowed: false,
+      body: ``,
+      successStatus: 204,
+      successNote: "No body. The candidate is gone.",
+      responseFields: [],
+      captures: [],
+      errors: [
+        { status: 404, code: "CANDIDATE_NOT_FOUND", when: "No candidate with that id in this year." },
+        { status: 409, code: "CONCURRENT_MODIFICATION", when: "The candidate changed since this version was read." },
+        { status: 409, code: "EXAM_NOT_EDITABLE", when: "The exam is COMPLETED or CANCELLED." },
+        { status: 409, code: "CANDIDATE_HAS_RECORDS", when: "The child has a hall entry or a mark in the exam." },
+        { status: 400, code: "MISSING_PARAMETER", when: "No ?version=." },
+        { status: 400, code: "INVALID_PARAMETER", when: "A version that is not a number." },
+        { status: 409, code: "SCHOOL_NOT_EDITABLE", when: "Gate 1." },
+        { status: 409, code: "ACADEMIC_YEAR_NOT_RUNNING", when: "Gate 4." },
+      ],
+      examples: [
+        { id: "01", name: "ADDED BY MISTAKE", expect: "204 No Content",
+          notes: `Measured 2026-11-27 on a throwaway candidate in Unit Test 1 — 204, then the same call 404 CANDIDATE_NOT_FOUND.`, body: null },
+        { id: "02", name: "MARKED IN THE HALL", expect: "409 CANDIDATE_HAS_RECORDS", body: null },
+        { id: "03", name: "NO VERSION", expect: "400 MISSING_PARAMETER", body: null },
+        { id: "04", name: "A STALE VERSION", expect: "409 CONCURRENT_MODIFICATION", body: null },
+      ],
+    },
   ],
 };
 

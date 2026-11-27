@@ -3,11 +3,13 @@ package com.orbitastra.backend.controllers.academics.examination;
 import java.net.URI;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.orbitastra.backend.common.access.ActionGate;
@@ -27,7 +29,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * An exam's candidates — the children allowed to sit it. Endpoints #43–#49 of
- * {@code controllers/academics/examination/README.md}; #43–#46 are built.
+ * {@code controllers/academics/examination/README.md}; #43–#46 and #49 are built.
  */
 @RestController
 @RequestMapping("/schools/current/academic-years/{year}")
@@ -172,5 +174,39 @@ public class ExamCandidateController {
 
         return ResponseEntity.ok(examCandidateService.readmitCandidate(year, examCandidateDocsId,
                 request));
+    }
+
+    /**
+     * Endpoint #49 — <b>remove a child added by mistake</b>. Refused once the child has a hall
+     * entry or a mark in the exam — debar them instead. The candidate's {@code ?version=} is
+     * required. 204, no body.
+     *
+     * <pre>
+     * 404 ACADEMIC_YEAR_NOT_FOUND     no year of that name in this school
+     * 404 CANDIDATE_NOT_FOUND         no candidate of that id in this year
+     * 409 CONCURRENT_MODIFICATION     the candidate changed since this version was read
+     * 409 EXAM_NOT_EDITABLE           the exam is COMPLETED or CANCELLED
+     * 409 CANDIDATE_HAS_RECORDS       the child has a hall entry or a mark in the exam — says how many
+     * 400 MISSING_PARAMETER           no ?version=
+     * 400 INVALID_PARAMETER           a version that is not a number
+     * 409 SCHOOL_NOT_EDITABLE         the school is suspended or closed
+     * 409 ACADEMIC_YEAR_NOT_RUNNING   the year is not the one the school is running
+     * 400 TENANT_NOT_RESOLVED         no idtoken cookie
+     * </pre>
+     */
+    @DeleteMapping("/exam-candidates/{examCandidateDocsId}")
+    public ResponseEntity<Void> remove(@PathVariable String year,
+            @PathVariable String examCandidateDocsId, @RequestParam Long version) {
+
+        //! Gate 1 — is the school itself live ---------------------------------------------
+        //! Gate 2 — is the school paying --------------------------------------------------
+        //! Gate 4 — is this the year the school is running --------------------------------
+        School school = currentSchool.require();
+        gate.requireActiveSchool(school);
+        gate.requireUsableSubscription(school);
+        gate.requireYearMarkedAsRunning(school, year);
+
+        examCandidateService.removeCandidate(year, examCandidateDocsId, version);
+        return ResponseEntity.noContent().build();
     }
 }

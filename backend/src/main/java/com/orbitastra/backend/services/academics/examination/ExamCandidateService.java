@@ -36,6 +36,7 @@ import com.orbitastra.backend.models.student.Student;
 import com.orbitastra.backend.models.student.StudentAcademicRecord;
 import com.orbitastra.backend.repositories.academics.exam.ExamRepository;
 import com.orbitastra.backend.repositories.academics.examcandidate.ExamCandidateRepository;
+import com.orbitastra.backend.repositories.academics.studentmark.StudentMarkRepository;
 import com.orbitastra.backend.repositories.student.academicrecord.StudentAcademicRecordRepository;
 import com.orbitastra.backend.repositories.student.student.StudentRepository;
 import com.orbitastra.backend.repositories.academics.schoolclass.SchoolClassRepository;
@@ -47,8 +48,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * An exam's candidates — the children allowed to sit it. Endpoints #43–#46 of the plan in
- * {@code controllers/academics/examination}; #47 and #49 are not built.
+ * An exam's candidates — the children allowed to sit it. Endpoints #43–#46 and #49 of the plan
+ * in {@code controllers/academics/examination}; #47 is not built.
  *
  * <p>The year and the class are read through the timetable's utils, the same as the papers are.
  */
@@ -61,6 +62,7 @@ public class ExamCandidateService {
     private final CurrentUserResolver currentUser;
     private final ExamRepository exams;
     private final ExamCandidateRepository examCandidates;
+    private final StudentMarkRepository studentMarks;
     private final StudentAcademicRecordRepository academicRecords;
     private final StudentRepository students;
     private final SchoolClassRepository schoolClasses;
@@ -516,5 +518,76 @@ public class ExamCandidateService {
 
         //! Step 7 - The answer — the same row #44 lists.
         return candidateUtils.rowOf(school, year.getName(), saved);
+    }
+
+    /**
+     * Endpoint #49 — <b>remove a child added by mistake</b>. The candidate is deleted, so they are
+     * on no register and the list no longer shows them.
+     *
+     * <p><b>Refused once the child has a hall entry or a mark</b> in the exam — that is a record of
+     * what happened, and debarring is the way to stop them instead. A finished or cancelled exam is
+     * left as it was. {@code version} is required.
+     *
+     * <p>Gates 1, 2 and 4 run in the controller.
+     */
+    public void removeCandidate(String academicYear, String examCandidateDocsId, Long version) {
+
+        //! Step 1 - Get the current school. requireUsable, because this is a write.
+        School school = currentSchool.requireUsable();
+        String candidateId = examCandidateDocsId == null ? "" : examCandidateDocsId.trim();
+        log.info("[removeCandidate] Step 1: Removing candidate {} of {} for school {}", candidateId,
+                academicYear, school.getId());
+
+        //! Step 2 - The year, then the candidate inside it.
+        AcademicYear year = utils.loadYearByName(school, academicYear);
+
+        // TODO: read exam candidate
+        ExamCandidate candidate = examCandidates
+                .findByIdAndSchoolIdAndAcademicYear(candidateId, school.getId(), year.getName())
+                .orElseThrow(() -> ApiException.notFound("CANDIDATE_NOT_FOUND",
+                        "No exam candidate with id '" + candidateId + "' in '" + year.getName() + "'."));
+
+        //! Step 3 - Make sure nobody else changed it since it was read.
+        if (!version.equals(candidate.getVersion())) {
+            throw ApiException.conflict("CONCURRENT_MODIFICATION",
+                    "This candidate was changed by someone else. Please read it again before "
+                            + "removing them.");
+        }
+
+        //! Step 4 - A finished or cancelled exam is left as it was.
+        // TODO: read exam
+        Exam exam = exams.findByIdAndSchoolIdAndAcademicYear(candidate.getExamDocsId(),
+                school.getId(), year.getName())
+                .orElseThrow(() -> ApiException.notFound("EXAM_NOT_FOUND",
+                        "The exam of this candidate is missing."));
+        if (exam.getStatus() == ExamStatus.COMPLETED || exam.getStatus() == ExamStatus.CANCELLED) {
+            throw ApiException.conflict("EXAM_NOT_EDITABLE",
+                    "This exam is " + exam.getStatus() + ", so nobody can be removed from it now.");
+        }
+
+        //! Step 5 - A child with a hall entry or a mark stays. Removing them would lose that record.
+        int hallEntries = candidate.getPapers() == null ? 0 : candidate.getPapers().size();
+        // TODO: read student marks (how many this child has in the exam)
+        long marks = studentMarks.countBySchoolIdAndExamDocsIdAndStudentDocsId(school.getId(),
+                exam.getId(), candidate.getStudentDocsId());
+        if (hallEntries > 0 || marks > 0) {
+            throw ApiException.conflict("CANDIDATE_HAS_RECORDS",
+                    "This child already has " + hallEntries + " hall entr" + (hallEntries == 1 ? "y" : "ies")
+                            + " and " + marks + " mark(s) in '" + exam.getName() + "', so they "
+                            + "cannot be removed. Debar them instead.");
+        }
+
+        //! Step 6 - Delete it, only if it is still at the version read. Marking the hall in between
+        //! moves the version on, so that candidate is kept.
+        // TODO: delete exam candidate
+        long deleted = examCandidates.deleteByIdAndSchoolIdAndVersion(candidate.getId(),
+                school.getId(), candidate.getVersion());
+        if (deleted == 0) {
+            throw ApiException.conflict("CONCURRENT_MODIFICATION",
+                    "This candidate was changed by someone else while being removed. Please read it "
+                            + "again.");
+        }
+        log.info("[removeCandidate] Step 2: Removed candidate {} (child {}) from exam {}",
+                candidate.getId(), candidate.getStudentDocsId(), exam.getId());
     }
 }

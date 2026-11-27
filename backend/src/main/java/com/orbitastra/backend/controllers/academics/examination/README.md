@@ -1,6 +1,6 @@
 # controllers/academics/examination — API plan
 
-**Twenty-two of 49 are built (#23 was removed on 2026-10-22, when a mark became `DRAFT` or `PUBLISHED`) — [#1](#e1), [#2](#e2), [#6](#e6) and [#7](#e7) on 2026-10-16, [#8](#e8) on 2026-10-19, [#11](#e11) and [#12](#e12) on 2026-10-21, [#3](#e3), [#43](#e43)–[#46](#e46) and [#14](#e14)–[#16](#e16), [#18](#e18), [#19](#e19) and [#22](#e22) on 2026-10-22, [#26](#e26), [#27](#e27), [#29](#e29) and [#29b](#e29b) on 2026-10-23. Phases 1 and 2 are done; phase 3 has begun.**
+**Twenty-three of 49 are built (#23 was removed on 2026-10-22, when a mark became `DRAFT` or `PUBLISHED`) — [#1](#e1), [#2](#e2), [#6](#e6) and [#7](#e7) on 2026-10-16, [#8](#e8) on 2026-10-19, [#11](#e11) and [#12](#e12) on 2026-10-21, [#3](#e3), [#43](#e43)–[#46](#e46) and [#14](#e14)–[#16](#e16), [#18](#e18), [#19](#e19) and [#22](#e22) on 2026-10-22, [#26](#e26), [#27](#e27), [#29](#e29) and [#29b](#e29b) on 2026-10-23, [#49](#e49) on 2026-11-27. Phases 1 and 2 are done; phase 3 has begun.**
 
 Written 2026-10-15, redesigned 2026-10-16 around the candidate list —
 [what changed](#what-changed-on-2026-10-16). This is the full set of endpoints examinations need,
@@ -164,7 +164,7 @@ Anything unmarked does not exist yet, and a request to it returns a 404.
 | <a id="t46"></a>#46 — **built** | [`POST /exam-candidates/{candidateId}/readmit`](#e46) | **Let them back in** — fees paid on the morning of the paper. | [`exam_candidates`](../../../models/academics/examination/ExamCandidate.java) |
 | <a id="t47"></a>#47 | [`POST /exams/{examId}/candidates/debar`](#e47) | Debar **several at once** — the fee defaulters' list. | [`exam_candidates`](../../../models/academics/examination/ExamCandidate.java) |
 | <a id="t48"></a>~~#48~~ **not being built** | **removed 2026-10-16** — `PUT /exam-candidates/{candidateId}/subjects` | The subject is on the paper; a candidate sits every paper of their section. See [open item 1](#1-who-sits-a-paper). | — |
-| <a id="t49"></a>#49 | [`DELETE /exam-candidates/{candidateId}`](#e49) | Remove a child added by mistake. Refused once they have a hall entry or a mark. | [`exam_candidates`](../../../models/academics/examination/ExamCandidate.java), [`student_marks`](../../../models/academics/examination/StudentMark.java) |
+| <a id="t49"></a>#49 — **built** | [`DELETE /exam-candidates/{candidateId}`](#e49) | Remove a child added by mistake. Refused once they have a hall entry or a mark. | [`exam_candidates`](../../../models/academics/examination/ExamCandidate.java), [`student_marks`](../../../models/academics/examination/StudentMark.java) |
 
 ## 3. In the hall — attendance · [Build order ↓](#build-order)
 
@@ -1980,11 +1980,12 @@ It set which subjects a candidate sits. Each hall entry
 points at a paper, and the paper already holds the subject, so the candidate does not repeat it.
 
 <a id="e49"></a>
-**[#49](#t49) · `DELETE /exam-candidates/{candidateId}`** — planned
+**[#49](#t49) · `DELETE /exam-candidates/{candidateId}`** — built 2026-11-27
 
 - [`exam_candidates`](../../../models/academics/examination/ExamCandidate.java) — *reads*: `version`, `papers` — refused once the child has any hall entry
-- [`student_marks`](../../../models/academics/examination/StudentMark.java) — *reads*: whether the child has any mark in the exam
-- [`exam_candidates`](../../../models/academics/examination/ExamCandidate.java) — *deletes*: the row
+- [`student_marks`](../../../models/academics/examination/StudentMark.java) — *reads*: how many marks the child has in the exam (`countBySchoolIdAndExamDocsIdAndStudentDocsId`, on the `examDocsId` + `studentDocsId` index)
+- [`academic_years`](../../../models/core/AcademicYear.java), [`exams`](../../../models/academics/examination/Exam.java) — *reads*: the year in the path, and the exam's `status`
+- [`exam_candidates`](../../../models/academics/examination/ExamCandidate.java) — *deletes*: the row, only if still at the version read (`deleteByIdAndSchoolIdAndVersion`)
 
 ### Request and response
 
@@ -2020,9 +2021,12 @@ No body.
 | Status | Code | When |
 |---|---|---|
 | 404 | `ACADEMIC_YEAR_NOT_FOUND` | There is no year of that name in this school. |
-| 404 | `CANDIDATE_NOT_FOUND` | There is no candidate of that id in this year. (The code #45 and #46 use; the code list at the end of this file says `EXAM_CANDIDATE_NOT_FOUND`.) |
-| 409 | `CANDIDATE_HAS_RECORDS` | The child already has a hall entry or a mark in the exam. Debar them instead. |
-| 409 | `CONCURRENT_MODIFICATION` | The candidate changed since this version was read. |
+| 404 | `CANDIDATE_NOT_FOUND` | There is no candidate of that id in this year — also the second time the same one is removed. |
+| 409 | `CONCURRENT_MODIFICATION` | The candidate changed since this version was read — or was marked in the hall while being removed (the delete only matches the version read). |
+| 409 | `EXAM_NOT_EDITABLE` | The exam is `COMPLETED` or `CANCELLED`. Added when built — the same rule as [#45](#e45) and [#46](#e46). |
+| 409 | `CANDIDATE_HAS_RECORDS` | The child already has a hall entry or a mark in the exam — the message says how many of each. Debar them instead. |
+| 400 | `MISSING_PARAMETER` | No `?version=`. |
+| 400 | `INVALID_PARAMETER` | A `version` that is not a number. |
 | 409 | `SCHOOL_NOT_EDITABLE` | The school is suspended or closed. |
 | 409 | `ACADEMIC_YEAR_NOT_RUNNING` | The year in the path is not the one the school is running. |
 | 400 | `TENANT_NOT_RESOLVED` | There is no `idtoken` cookie, so the school is not known. |
@@ -2030,6 +2034,16 @@ No body.
 `?version=n`. For a child added by
 mistake. **Refused once the child has any hall entry or mark in the exam** (`409
 CANDIDATE_HAS_RECORDS`) — debar them instead. `204`.
+
+**How it was built (2026-11-27).** `ExamCandidateService.removeCandidate`: the candidate, its version,
+the exam's status, then its hall entries (`papers`) and its marks. The delete itself matches the id
+**and the version read**, so a child marked in the hall between the check and the delete is kept —
+marking the hall saves the candidate and moves its version on — and the caller gets
+`CONCURRENT_MODIFICATION`. Measured on throwaway candidates in Unit Test 1: 204 then 404 on the
+second call; one hall entry → 409 "1 hall entry and 0 mark(s)"; one mark and no hall entry → 409
+"0 hall entries and 1 mark(s)"; no version → 400 `MISSING_PARAMETER`; `abc` → 400
+`INVALID_PARAMETER`; stale → 409 `CONCURRENT_MODIFICATION`; another year → 404
+`ACADEMIC_YEAR_NOT_FOUND`. The tester's candidate list has a **Remove** button on every row.
 
 ## In the hall
 
@@ -4233,7 +4247,7 @@ debarment is not an academic failure, and `WITHHELD` is what a school says to a 
 controllers/academics/examination/
     ExamController.java                 #1–#7, #26–#28 — the exam, and its results
     ExamScheduleController.java         #8–#13, #16 — the datesheet, and completing a paper
-    ExamCandidateController.java        #43–#49 — who may sit
+    ExamCandidateController.java        #43–#49 — who may sit (#43–#46, #49 built)
     ExamAttendanceController.java       #14, #15, #17 — the hall (writes ExamCandidate.papers)
     StudentMarkController.java          #18–#25 — marks (#18, #19, #22 built)
     ReportCardController.java           #29–#35 (#29, #29b built)
@@ -4294,7 +4308,7 @@ queries (`findDailyForSection`, `countByStudentAndStatus`) rather than a copy of
 | `STUDENT_NOT_IN_SECTION` | 400 | [#43](#e43) — a named child is not in that section during the exam. **Names them.** |
 | `CANDIDATE_ALREADY_DEBARRED` · `CANDIDATE_NOT_DEBARRED` | 409 | [#45](#e45)–[#47](#e47). |
 | `NOTE_REQUIRED` | 400 | [#45](#e45)/[#47](#e47) — reason `OTHER` with no note. |
-| `CANDIDATE_HAS_RECORDS` | 409 | [#49](#e49) — the child already has a hall entry or a mark. **Names the paper.** |
+| `CANDIDATE_HAS_RECORDS` | 409 | [#49](#e49) — the child already has a hall entry or a mark. **Says how many of each.** |
 | `ANSWER_COPY_REQUIRED` · `ANSWER_COPY_NOT_ALLOWED` | 400 | [#15](#e15). |
 | `ANSWER_COPY_TAKEN` | 409 | [#15](#e15). **Names the booklet and who has it.** |
 | `ANSWER_COPY_NOT_FOUND` | 404 | [#21](#e21). |
