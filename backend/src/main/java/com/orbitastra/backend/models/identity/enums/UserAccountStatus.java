@@ -9,6 +9,8 @@ package com.orbitastra.backend.models.identity.enums;
  * account should stop working, and only a person can undo it.
  */
 public enum UserAccountStatus {
+    /** Signed up, but has not yet entered the code sent to their email. */
+    PENDING_VERIFICATION,
     /** Created and sent to the person, but they have not set a password yet. */
     INVITED,
 

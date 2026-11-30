@@ -4,9 +4,10 @@ import java.time.Instant;
 
 import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.CompoundIndexes;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-import com.orbitastra.backend.models.base.SchoolBase;
+import com.orbitastra.backend.models.base.AuditedDocument;
 import com.orbitastra.backend.models.identity.enums.SessionEndReason;
 
 import jakarta.validation.constraints.NotBlank;
@@ -53,8 +54,8 @@ import lombok.experimental.SuperBuilder;
                 def = "{'refreshTokenHash': 1}",
                 unique = true),
         @CompoundIndex(
-                name = "school_account_session_active_idx",
-                def = "{'schoolId': 1, 'userAccountDocsId': 1, 'active': 1, 'lastSeenAt': -1}"),
+                name = "account_session_active_idx",
+                def = "{'userAccountDocsId': 1, 'active': 1, 'lastSeenAt': -1}"),
         @CompoundIndex(
                 name = "session_expiry_idx",
                 def = "{'active': 1, 'expiresAt': 1}")
@@ -64,7 +65,13 @@ import lombok.experimental.SuperBuilder;
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
-public class AuthSession extends SchoolBase {
+public class AuthSession extends AuditedDocument {
+
+    // Links to School.id. Empty for someone who has signed up but not yet set up their school —
+    // the same as UserAccount.schoolId, which is why this no longer extends SchoolBase
+    // (2026-11-30). Example: "67aa15d9dc3f7d0033333333"
+    @Indexed
+    private String schoolId;
 
     // Links to UserAccount.id. Example: "67b11223dc3f7d0011223344"
     @NotBlank

@@ -6,9 +6,11 @@ import java.util.List;
 
 import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.CompoundIndexes;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-import com.orbitastra.backend.models.base.SchoolBase;
+import com.orbitastra.backend.models.base.AuditedDocument;
+import com.orbitastra.backend.models.identity.enums.OneTimeCodePurpose;
 import com.orbitastra.backend.models.identity.enums.PersonType;
 import com.orbitastra.backend.models.identity.enums.UserAccountStatus;
 
@@ -22,12 +24,17 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 /**
- * One person's login to the school's system.
+ * One person's login.
  *
- * <p>An account is never a person on its own. It always belongs to a Staff,
- * Guardian or Student record that already exists, named by {@code personType} and
- * {@code personDocsId}. The person's name, phone and address stay on that record
- * and are not copied here, so there is only ever one place to correct them.
+ * <p><b>Not tied to a school at first — changed 2026-11-30.</b> This class used to extend
+ * SchoolBase, so every account needed a school. Now a school owner signs up on their own, before
+ * their school exists: {@code schoolId} and {@code personDocsId} are empty after sign-up, and are
+ * filled in when they finish setting up their school. From then on the account belongs to that
+ * school, and to the Staff record setup made for them. Staff the school invites get both filled in
+ * from the start.
+ *
+ * <p>{@code fullName} is kept here because a person who has just signed up has no Staff record
+ * yet to hold their name. Once they do, the Staff record is where a name is corrected.
  *
  * <p>One person gets one account, which the unique index enforces. A parent with
  * three children at the school still signs in once.
@@ -48,7 +55,8 @@ import lombok.experimental.SuperBuilder;
  * needed.
  *
  * <p>Sign-in is by email or by phone number, and at least one of the two must be
- * filled in. Both are kept in a tidied-up form in {@code normalizedEmail} and
+ * filled in. <b>Both are unique across the whole platform</b>, not per school, so sign-in needs no
+ * school name: the email or phone alone finds the account. Both are kept in a tidied-up form in {@code normalizedEmail} and
  * {@code normalizedPhone} so that "Priya@School.in" and "priya@school.in" are
  * recognised as the same person. Those tidied fields are for finding the account
  * only; what is shown on screen comes from the Staff or Guardian record.
@@ -59,8 +67,11 @@ import lombok.experimental.SuperBuilder;
  * needs to get somebody back in resets the password instead of reading it.
  *
  * <p>This account is not tied to an academic year. A teacher signing in during
- * April 2027 uses the same account they used in 2026, so the model sits on
- * SchoolBase rather than on AcademicStudentSchoolBase.
+ * April 2027 uses the same account they used in 2026.
+ *
+ * <p><b>One code at a time.</b> The 6-digit code that confirms an email, resets a password or
+ * accepts an invite is kept only as a hash in {@code oneTimeCodeHash}, with what it is for, when it
+ * stops working and how many wrong tries it has had. Asking for a new code replaces the old one.
  *
  * <p>{@code failedLoginCount} and {@code lockedUntil} are what hold the door shut
  * after too many wrong passwords. The count goes back to zero on any successful
@@ -80,19 +91,20 @@ import lombok.experimental.SuperBuilder;
 @Document(collection = "user_accounts")
 @CompoundIndexes({
         @CompoundIndex(
-                name = "school_account_email_uniq",
-                def = "{'schoolId': 1, 'normalizedEmail': 1}",
+                name = "account_email_uniq",
+                def = "{'normalizedEmail': 1}",
                 unique = true,
                 partialFilter = "{'normalizedEmail': {'$type': 'string'}}"),
         @CompoundIndex(
-                name = "school_account_phone_uniq",
-                def = "{'schoolId': 1, 'normalizedPhone': 1}",
+                name = "account_phone_uniq",
+                def = "{'normalizedPhone': 1}",
                 unique = true,
                 partialFilter = "{'normalizedPhone': {'$type': 'string'}}"),
         @CompoundIndex(
                 name = "school_account_person_uniq",
                 def = "{'schoolId': 1, 'personType': 1, 'personDocsId': 1}",
-                unique = true),
+                unique = true,
+                partialFilter = "{'personDocsId': {'$type': 'string'}}"),
         @CompoundIndex(
                 name = "school_account_status_idx",
                 def = "{'schoolId': 1, 'status': 1, 'personType': 1}"),
@@ -105,15 +117,23 @@ import lombok.experimental.SuperBuilder;
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
-public class UserAccount extends SchoolBase {
+public class UserAccount extends AuditedDocument {
 
-    // What kind of person this login belongs to. Example: PersonType.STAFF
-    @NotNull
+    // Links to School.id. EMPTY after a school owner signs up, until they finish setting up their
+    // school; filled from the start for staff a school invites. Example: "67aa15d9dc3f7d0033333333"
+    @Indexed
+    private String schoolId;
+
+    // The person's name, as typed at sign-up or on the invite. Example: "Sunita Rao"
+    @NotBlank
+    private String fullName;
+
+    // What kind of person this login belongs to. Empty until the school is set up.
+    // Example: PersonType.STAFF
     private PersonType personType;
 
-    // Links to Staff.id, Guardian.id or Student.id, depending on personType.
-    // Example: "67aa15d9dc3f7d0044444444"
-    @NotBlank
+    // Links to Staff.id, Guardian.id or Student.id, depending on personType. Empty until the
+    // school is set up. Example: "67aa15d9dc3f7d0044444444"
     private String personDocsId;
 
     // The roleKey of each role this person holds. What they may do is everything
@@ -140,6 +160,10 @@ public class UserAccount extends SchoolBase {
     // Phone tidied to international form, used to find the account at sign-in.
     // Null when the person signs in by email. Example: "+919876543210"
     private String normalizedPhone;
+
+    // When the person proved the email is theirs with a code. Null until then; a school owner
+    // cannot set up a school before it is set. Example: 2026-11-30T06:20:00Z
+    private Instant emailVerifiedAt;
 
     // The password after slow hashing. The real password is never saved.
     // Null while the account is still INVITED. Example: "$2b$12$Xy7f..."
@@ -197,4 +221,19 @@ public class UserAccount extends SchoolBase {
     // Needed whenever the status becomes SUSPENDED or DISABLED.
     // Example: "Left the school at the end of the 2026-2027 session."
     private String statusReason;
+
+    // SHA-256 of the one 6-digit code that is waiting to be used. The code itself is sent to the
+    // person and never saved. Null when no code is waiting. Example: "9f86d081884c7d65..."
+    private String oneTimeCodeHash;
+
+    // What the waiting code is for. Example: OneTimeCodePurpose.VERIFY_EMAIL
+    private OneTimeCodePurpose oneTimeCodePurpose;
+
+    // When the waiting code stops working. Example: 2026-11-30T06:35:00Z
+    private Instant oneTimeCodeExpiresAt;
+
+    // Wrong tries at the waiting code. After five, the code stops working and a new one is needed.
+    // Example: 0
+    @Builder.Default
+    private Integer oneTimeCodeAttempts = 0;
 }
