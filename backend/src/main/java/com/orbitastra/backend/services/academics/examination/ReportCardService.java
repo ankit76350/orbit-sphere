@@ -2,6 +2,7 @@ package com.orbitastra.backend.services.academics.examination;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -16,13 +17,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.orbitastra.backend.common.current.CurrentSchoolResolver;
+import com.orbitastra.backend.common.current.CurrentUserResolver;
 import com.orbitastra.backend.common.error.exception.ApiException;
 import com.orbitastra.backend.common.text.TextHelper;
+import com.orbitastra.backend.dto.academics.reportcard.request.ReportCardPublishRequest;
+import com.orbitastra.backend.dto.academics.reportcard.request.ReportCardReviewRequest;
 import com.orbitastra.backend.dto.academics.reportcard.request.ReportCardSaveRequest;
 import com.orbitastra.backend.dto.academics.reportcard.request.ReportCardSearchRequest;
 import com.orbitastra.backend.dto.academics.reportcard.response.ReportCardDraftResponse;
 import com.orbitastra.backend.dto.academics.reportcard.response.ReportCardListResponse;
 import com.orbitastra.backend.dto.academics.reportcard.response.ReportCardResponse;
+import com.orbitastra.backend.dto.academics.reportcard.response.ReportCardsPublishedResponse;
 import com.orbitastra.backend.models.academics.attendance.AttendanceSession;
 import com.orbitastra.backend.models.academics.attendance.enums.AttendanceStatus;
 import com.orbitastra.backend.models.academics.examination.Exam;
@@ -61,7 +66,6 @@ import com.orbitastra.backend.repositories.academics.reportcard.ReportCardReposi
 import com.orbitastra.backend.repositories.academics.studentmark.StudentMarkRepository;
 import com.orbitastra.backend.repositories.student.academicrecord.StudentAcademicRecordRepository;
 import com.orbitastra.backend.repositories.student.student.StudentRepository;
-import com.orbitastra.backend.services.academics.attendance.utils.AttendanceServiceUtils;
 import com.orbitastra.backend.services.academics.examination.utils.ExamCandidateServiceUtils;
 import com.orbitastra.backend.services.academics.examination.utils.ReportCardServiceUtils;
 import com.orbitastra.backend.services.academics.grading.helper.GradingHelper;
@@ -74,8 +78,8 @@ import lombok.extern.slf4j.Slf4j;
  * Report cards — a child's results for one term, snapshotted so a later change to marks, names or
  * schemes never changes an issued card. Made <b>one child at a time</b>: #29b works the card out
  * from the marks and the register, the school checks and edits it, and #29 saves what it sends.
- * Both are addressed by the student record — the child's placement this year. Endpoints #29, #29b, #30 and #31 of the plan in {@code controllers/academics/examination};
- * #32–#35 are not built.
+ * Both are addressed by the student record — the child's placement this year. Endpoints #29, #29b, #30, #31, #33 and #34 of the plan in
+ * {@code controllers/academics/examination}; #32 and #35 are not built.
  */
 @Slf4j
 @Service
@@ -85,6 +89,7 @@ public class ReportCardService {
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
     private final CurrentSchoolResolver currentSchool;
+    private final CurrentUserResolver currentUser;
     private final ExamRepository exams;
     private final ExamScheduleRepository examSchedules;
     private final ExamCandidateRepository examCandidates;
@@ -647,6 +652,67 @@ public class ReportCardService {
     }
 
     /**
+     * Endpoint #33 — <b>mark a card as reviewed</b>: {@code DRAFT} → {@code REVIEWED}, with who did it
+     * and when. A reviewed card is what #34 publishes. Saving the card again (#29) sends it back to
+     * {@code DRAFT}, so a change after review needs another review.
+     */
+    public ReportCardResponse reviewCard(String academicYear, String reportCardDocsId, ReportCardReviewRequest request) {
+
+        //! Step 1 - Get the current school.
+        School school = currentSchool.require();
+        String cardId = reportCardDocsId == null ? "" : reportCardDocsId.trim();
+        log.info("[reviewCard] Step 1: Marking report card {} as reviewed for school {}", cardId, school.getId());
+
+        //! Step 2 - The year, then the card inside it.
+        AcademicYear year = utils.loadYearByName(school, academicYear);
+        ReportCard card = cardUtils.cardOf(school, year.getName(), cardId);
+
+        //! Step 3 - Make sure nobody else changed it since it was read.
+        if (!request.version().equals(card.getVersion())) {
+            throw ApiException.conflict("CONCURRENT_MODIFICATION",
+                    "This card was changed by someone else. Please read it again before reviewing it.");
+        }
+
+        //! Step 4 - Only a DRAFT card can be reviewed.
+        if (card.getStatus() == ReportCardStatus.REVIEWED) {
+            throw ApiException.conflict("CARD_ALREADY_REVIEWED",
+                    "This card is already reviewed. Publish the section's cards next.");
+        }
+        if (card.getStatus() != ReportCardStatus.DRAFT) {
+            throw ApiException.conflict("CARD_NOT_DRAFT",
+                    "This card is " + card.getStatus() + ", so it cannot be reviewed. Only a DRAFT card can be.");
+        }
+
+        //! Step 5 - Results locked for the year or the term stop every change to results.
+        AcademicTerm term = cardUtils.termOf(school, year.getName(), card.getTermDocsId());
+        if (Boolean.TRUE.equals(year.getResultsLocked())) {
+            throw ApiException.conflict("RESULTS_LOCKED",
+                    "The results of " + year.getName() + " are locked, so no card can be reviewed. "
+                            + "Unlock the year's results first.");
+        }
+        if (Boolean.TRUE.equals(term.getResultsLocked())) {
+            throw ApiException.conflict("RESULTS_LOCKED",
+                    "The results of term '" + term.getName() + "' are locked, so no card can be reviewed. "
+                            + "Unlock the term's results first.");
+        }
+
+        //! Step 6 - Mark it reviewed, by whom and when, and save it. A save racing another change fails on the version.
+        card.setStatus(ReportCardStatus.REVIEWED);
+        card.setReviewedAt(Instant.now());
+        card.setReviewedByDocsId(currentUser.staffDocsIdOrNull());
+
+        // TODO: update report card (mark it reviewed)
+        ReportCard saved = reportCards.save(card);
+        log.info("[reviewCard] Step 2: Report card {} (version {}) is now REVIEWED", saved.getId(),
+                saved.getReportVersion());
+
+        // TODO: read student
+        Student child = students.findByIdAndSchoolId(saved.getStudentDocsId(), school.getId()).orElse(null);
+        return ReportCardResponse.of(saved, child, "Reviewed. When every card of " + saved.getClassName() + " "
+                + saved.getSectionNo() + " is reviewed, publish them together.");
+    }
+
+    /**
      * Endpoint #30 — <b>a section's report cards for a term</b>: the latest version of each child's
      * card, in roll order, with how many are in each status. The status filter is applied to the
      * latest version, so a child whose card was revoked and saved again shows the new one.
@@ -675,54 +741,127 @@ public class ReportCardService {
                 .orElseThrow(() -> ApiException.badRequest("SECTION_NOT_IN_CLASS",
                         "'" + schoolClass.getName() + "' has no section " + wantedSection + "."));
 
-        //! Step 3 - Every version of every card of the section, then the latest one of each child.
-        // TODO: read report cards (this section, this term)
-        List<ReportCard> every = reportCards.findBySchoolIdAndAcademicYearAndTermDocsIdAndClassDocsIdAndSectionNo(
-                school.getId(), year.getName(), term.getId(), schoolClass.getId(), sectionNo);
-        Map<String, ReportCard> latestByChild = new LinkedHashMap<>();
-        for (ReportCard one : every) {
-            latestByChild.merge(one.getStudentDocsId(), one,
-                    (kept, other) -> other.getReportVersion() > kept.getReportVersion() ? other : kept);
-        }
+        //! Step 3 - The latest card of each child in the section.
+        List<ReportCard> latest = cardUtils.latestCardsOfSection(school, year.getName(), term.getId(),
+                schoolClass.getId(), sectionNo);
 
         //! Step 4 - Count each status before the filter, then apply it.
         Map<String, Long> byStatus = new LinkedHashMap<>();
         for (ReportCardStatus status : ReportCardStatus.values()) {
             byStatus.put(status.name(), 0L);
         }
-        for (ReportCard one : latestByChild.values()) {
+        for (ReportCard one : latest) {
             byStatus.merge(one.getStatus().name(), 1L, Long::sum);
         }
-        List<ReportCard> listed = latestByChild.values().stream()
+        List<ReportCard> listed = latest.stream()
                 .filter(one -> request.status() == null || one.getStatus() == request.status())
                 .toList();
 
         //! Step 5 - The children's names, then one row each in roll order.
-        Map<String, Student> childById = new LinkedHashMap<>();
-        if (!listed.isEmpty()) {
-            // TODO: read students (the listed cards' children)
-            for (Student one : students.findBySchoolIdAndIdIn(school.getId(),
-                    listed.stream().map(ReportCard::getStudentDocsId).toList())) {
-                childById.put(one.getId(), one);
-            }
-        }
-        List<ReportCardListResponse.Row> rows = listed.stream()
-                .map(card -> {
-                    Student child = childById.get(card.getStudentDocsId());
-                    return new ReportCardListResponse.Row(card.getId(), card.getStudentDocsId(),
-                            child == null ? null : child.getFullName(), child == null ? null : child.getAdmissionNo(),
-                            card.getStudentAcademicRecordDocsId(), card.getRollNo(), card.getReportVersion(),
-                            card.getStatus(), card.getTotalObtainedMarks(), card.getTotalMaximumMarks(),
-                            card.getOverallPercentage(), card.getOverallGradeCode(), card.getResultStatus(),
-                            card.getClassRank(), card.getRankedStudentCount(), card.getVersion());
-                })
-                .sorted(Comparator.comparing(ReportCardListResponse.Row::rollNo, AttendanceServiceUtils.ROLL_ORDER)
-                        .thenComparing(ReportCardListResponse.Row::fullName,
-                                Comparator.nullsLast(String::compareToIgnoreCase)))
-                .toList();
-        log.info("[listCards] Step 2: {} child(ren) have a card, {} listed", latestByChild.size(), rows.size());
+        List<ReportCardListResponse.Row> rows = cardUtils.rowsOf(school, listed);
+        log.info("[listCards] Step 2: {} child(ren) have a card, {} listed", latest.size(), rows.size());
 
         return new ReportCardListResponse(term.getId(), term.getName(), schoolClass.getId(), schoolClass.getName(),
-                sectionNo, latestByChild.size(), byStatus, rows.size(), rows);
+                sectionNo, latest.size(), byStatus, rows.size(), rows);
+    }
+
+    /**
+     * Endpoint #34 — <b>publish a section's reviewed cards for a term, all at once</b>, and set their
+     * ranks. All together because ranks are compared across the section: a rank set while a
+     * classmate's card is still a draft would be wrong as soon as that card changed.
+     *
+     * <p><b>Refused while any child's latest card is still DRAFT.</b> A REVOKED card is left out — that
+     * child needs a new version saved (#29) and reviewed first.
+     *
+     * <p><b>Ranks</b> are by overall percentage, highest first; equal percentages share a rank and the
+     * next rank skips (1, 1, 3). They are worked out over every card that is published once this is
+     * done — the ones published now and any published before — but <b>only the cards published now
+     * are written</b>: a published card is never changed. A card with no percentage gets no rank.
+     *
+     * <p><b>Not refused by the results lock</b> — publishing what was already reviewed is allowed
+     * while results are frozen.
+     */
+    @Transactional
+    public ReportCardsPublishedResponse publishCards(String academicYear, ReportCardPublishRequest request) {
+
+        //! Step 1 - Get the current school.
+        School school = currentSchool.require();
+        String termId = request.termDocsId().trim();
+        String classId = request.classDocsId().trim();
+        String wantedSection = request.sectionNo().trim();
+        log.info("[publishCards] Step 1: Publishing the report cards of term {}, class {} section {} for school {}",
+                termId, classId, wantedSection, school.getId());
+
+        //! Step 2 - The year, the term, the class and its section.
+        AcademicYear year = utils.loadYearByName(school, academicYear);
+        AcademicTerm term = cardUtils.termOf(school, year.getName(), termId);
+        SchoolClass schoolClass = utils.loadClassForYear(school, year.getName(), classId);
+        String sectionNo = (schoolClass.getSections() == null ? List.<ClassSection>of()
+                : schoolClass.getSections()).stream()
+                .map(ClassSection::getSectionNo)
+                .filter(one -> one.equalsIgnoreCase(wantedSection))
+                .findFirst()
+                .orElseThrow(() -> ApiException.badRequest("SECTION_NOT_IN_CLASS",
+                        "'" + schoolClass.getName() + "' has no section " + wantedSection + "."));
+        String sectionName = schoolClass.getName() + " " + sectionNo;
+
+        //! Step 3 - The latest card of each child. None may still be a DRAFT.
+        List<ReportCard> latest = cardUtils.latestCardsOfSection(school, year.getName(), term.getId(),
+                schoolClass.getId(), sectionNo);
+        long drafts = latest.stream().filter(one -> one.getStatus() == ReportCardStatus.DRAFT).count();
+        if (drafts > 0) {
+            throw ApiException.conflict("CARDS_NOT_REVIEWED",
+                    drafts + " card(s) of " + sectionName + " for term '" + term.getName()
+                            + "' are still DRAFT. Review every card before publishing the section.");
+        }
+        List<ReportCard> toPublish = latest.stream()
+                .filter(one -> one.getStatus() == ReportCardStatus.REVIEWED)
+                .toList();
+        if (toPublish.isEmpty()) {
+            throw ApiException.conflict("NOTHING_TO_PUBLISH",
+                    "No card of " + sectionName + " for term '" + term.getName()
+                            + "' is REVIEWED, so there is nothing to publish.");
+        }
+
+        //! Step 4 - Ranks, over every card that is published once this is done. Equal percentages
+        //! share a rank, and the next one skips.
+        List<ReportCard> ranked = latest.stream()
+                .filter(one -> one.getStatus() == ReportCardStatus.REVIEWED
+                        || one.getStatus() == ReportCardStatus.PUBLISHED)
+                .filter(one -> one.getOverallPercentage() != null)
+                .sorted(Comparator.comparing(ReportCard::getOverallPercentage).reversed())
+                .toList();
+        Map<String, Integer> rankById = new LinkedHashMap<>();
+        for (int i = 0; i < ranked.size(); i++) {
+            ReportCard one = ranked.get(i);
+            boolean sameAsAbove = i > 0
+                    && one.getOverallPercentage().compareTo(ranked.get(i - 1).getOverallPercentage()) == 0;
+            rankById.put(one.getId(), sameAsAbove ? rankById.get(ranked.get(i - 1).getId()) : i + 1);
+        }
+
+        //! Step 5 - Publish them: status, when, by whom, and the rank.
+        Instant now = Instant.now();
+        String publishedBy = currentUser.staffDocsIdOrNull();
+        for (ReportCard card : toPublish) {
+            card.setStatus(ReportCardStatus.PUBLISHED);
+            card.setPublishedAt(now);
+            card.setPublishedByDocsId(publishedBy);
+            card.setClassRank(rankById.get(card.getId()));
+            card.setRankedStudentCount(rankById.containsKey(card.getId()) ? ranked.size() : null);
+        }
+
+        // TODO: update report cards (publish them)
+        reportCards.saveAll(toPublish);
+        log.info("[publishCards] Step 2: Published {} card(s) of {}, ranked over {}", toPublish.size(), sectionName,
+                ranked.size());
+
+        //! Step 6 - The section's cards as they now are.
+        List<ReportCardListResponse.Row> rows = cardUtils.rowsOf(school, latest);
+        long revoked = latest.stream().filter(one -> one.getStatus() == ReportCardStatus.REVOKED).count();
+        return new ReportCardsPublishedResponse(term.getId(), term.getName(), schoolClass.getId(),
+                schoolClass.getName(), sectionNo, toPublish.size(), ranked.size(), now, rows,
+                toPublish.size() + " card(s) of " + sectionName + " are published."
+                        + (revoked > 0 ? " " + revoked + " revoked card(s) were left out — save and review a new "
+                                + "version of each, then publish again." : ""));
     }
 }

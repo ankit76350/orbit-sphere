@@ -7112,6 +7112,96 @@
         },
         "description": "Examination endpoint #31 — one saved report card in full, exactly as stored: what gets printed.\n\n`reportCardDocsId` is captured by `Save a Report Card`. No body, no gates (a read).\n\nTEST CASES — swap the id in the URL to run each:\n\n01  A SAVED CARD                  -> 200 OK            (reportCardDocsId from Save a Report Card)\n02  AN UNKNOWN CARD ID            -> 404 REPORT_CARD_NOT_FOUND   (e.g. 000000000000000000000000)\n03  A YEAR THAT DOES NOT EXIST    -> 404 ACADEMIC_YEAR_NOT_FOUND (academicYearName 1999-2000)\n04  NO idtoken COOKIE             -> 400 TENANT_NOT_RESOLVED\n\n| Path field | Required | What it is |\n|---|---|---|\n| `year` | yes | The academic year's NAME. |\n| `reportCardDocsId` | yes | The card's id. |\n\nMeasured 2026-11-27: a DRAFT card came back with name, class, section, roll, subjects and version; unknown id 404; unknown year 404; no cookie 400."
        }
+      },
+      {
+       "name": "Review a Report Card",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "const body = pm.response.json();",
+           "pm.test('now REVIEWED', () => pm.expect(body.status).to.eql('REVIEWED'));",
+           "if (body.version !== undefined) pm.collectionVariables.set('reportCardVersion', body.version);"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+         "mode": "raw",
+         "options": {
+          "raw": {
+           "language": "json"
+          }
+         },
+         "raw": "// =========================================================================\n//  TEST CASES  —  POST /academic-years/{year}/report-cards/{id}/review\n//  DRAFT -> REVIEWED, with who and when. Saving the card again (#29) sends\n//  it back to DRAFT. GATES 1, 2 AND 4. Results locked -> RESULTS_LOCKED.\n// =========================================================================\n//\n// 01  REVIEW A DRAFT                                    -> 200 OK\n{\n  \"version\": {{reportCardVersion}}\n}\n//\n// 02  A STALE VERSION                                   -> 409 CONCURRENT_MODIFICATION\n//     why: someone saved the card after you read it.\n// { \"version\": 7 }\n//\n// 03  NO VERSION                                        -> 400 VALIDATION_FAILED\n// { }\n//\n// 04  REVIEWED TWICE (send 01 again)                    -> 409 CARD_ALREADY_REVIEWED\n// 05  A PUBLISHED CARD                                  -> 409 CARD_NOT_DRAFT\n// 06  AN UNKNOWN CARD (id 000000000000000000000000)     -> 404 REPORT_CARD_NOT_FOUND"
+        },
+        "url": {
+         "raw": "{{baseUrl}}/schools/current/academic-years/{{academicYearName}}/report-cards/{{reportCardDocsId}}/review",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "schools",
+          "current",
+          "academic-years",
+          "{{academicYearName}}",
+          "report-cards",
+          "{{reportCardDocsId}}",
+          "review"
+         ]
+        },
+        "description": "Examination endpoint #33 — mark one saved card as reviewed: DRAFT → REVIEWED, with reviewedAt and reviewedByDocsId. `version` is required (captured as `reportCardVersion` by Save, List and Get). Measured 2026-11-30 on four test cards: reviewed; stale version 409; no version 400; twice 409 CARD_ALREADY_REVIEWED; published 409 CARD_NOT_DRAFT; unknown 404."
+       }
+      },
+      {
+       "name": "Publish a Section's Report Cards",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "const body = pm.response.json();",
+           "pm.test('something was published', () => pm.expect(body.publishedCount).to.be.above(0));"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+         "mode": "raw",
+         "options": {
+          "raw": {
+           "language": "json"
+          }
+         },
+         "raw": "// =========================================================================\n//  TEST CASES  —  POST /academic-years/{year}/report-cards/publish\n//  Every REVIEWED card of the section for the term, at once, with class\n//  ranks by overall percentage (ties share: 90, 90, 75, 60 -> 1, 1, 3, 4).\n//  A card published before keeps its rank. REVOKED cards are left out.\n//  Allowed while results are locked. GATES 1, 2 AND 4.\n// =========================================================================\n//\n// 01  PUBLISH THE SECTION                               -> 200 OK\n{\n  \"termDocsId\": \"{{termDocsId}}\",\n  \"classDocsId\": \"{{schoolClassId}}\",\n  \"sectionNo\": \"A\"\n}\n//\n// 02  A CARD STILL DRAFT                                -> 409 CARDS_NOT_REVIEWED\n//     why: ranks compare the section, so every card must be checked first.\n// 03  PUBLISHED ALREADY (send 01 again)                 -> 409 NOTHING_TO_PUBLISH\n// 04  A SECTION THE CLASS LACKS                         -> 400 SECTION_NOT_IN_CLASS\n// { \"termDocsId\": \"{{termDocsId}}\", \"classDocsId\": \"{{schoolClassId}}\", \"sectionNo\": \"Z\" }\n// 05  NO SECTION                                        -> 400 VALIDATION_FAILED\n// { \"termDocsId\": \"{{termDocsId}}\", \"classDocsId\": \"{{schoolClassId}}\" }"
+        },
+        "url": {
+         "raw": "{{baseUrl}}/schools/current/academic-years/{{academicYearName}}/report-cards/publish",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "schools",
+          "current",
+          "academic-years",
+          "{{academicYearName}}",
+          "report-cards",
+          "publish"
+         ]
+        },
+        "description": "Examination endpoint #34 — publish a section's reviewed cards for a term, all at once, and set class ranks. Measured 2026-11-30 on four test cards in Class 1 C (90, 75, 90, 60%): ranks 1, 3, 1, 4 of 4; with drafts left 409 CARDS_NOT_REVIEWED with the count; again 409 NOTHING_TO_PUBLISH; section Z 400; no section 400. Test cards removed after."
+       }
       }
      ]
     }

@@ -11,11 +11,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.orbitastra.backend.common.access.ActionGate;
 import com.orbitastra.backend.common.current.CurrentSchoolResolver;
+import com.orbitastra.backend.dto.academics.reportcard.request.ReportCardPublishRequest;
+import com.orbitastra.backend.dto.academics.reportcard.request.ReportCardReviewRequest;
 import com.orbitastra.backend.dto.academics.reportcard.request.ReportCardSaveRequest;
 import com.orbitastra.backend.dto.academics.reportcard.request.ReportCardSearchRequest;
 import com.orbitastra.backend.dto.academics.reportcard.response.ReportCardDraftResponse;
 import com.orbitastra.backend.dto.academics.reportcard.response.ReportCardListResponse;
 import com.orbitastra.backend.dto.academics.reportcard.response.ReportCardResponse;
+import com.orbitastra.backend.dto.academics.reportcard.response.ReportCardsPublishedResponse;
 import com.orbitastra.backend.models.core.School;
 import com.orbitastra.backend.services.academics.examination.ReportCardService;
 
@@ -24,7 +27,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Report cards — a child's results for a term, made one student record at a time and snapshotted.
- * Endpoints #29–#35 of {@code controllers/academics/examination/README.md}; #29, #29b, #30 and #31 are built.
+ * Endpoints #29–#35 of {@code controllers/academics/examination/README.md}; #29, #29b, #30, #31, #33 and #34 are built.
  *
  * <p>Working out and saving a card are addressed by the <b>student record</b> — the child's placement
  * this year — because that is what a card snapshots: its class, section and roll number. A card
@@ -121,6 +124,39 @@ public class ReportCardController {
     }
 
     /**
+     * Endpoint #33 — <b>mark a card as reviewed</b>: {@code DRAFT} → {@code REVIEWED}, with who did it
+     * and when. Checked and ready — #34 publishes a section's reviewed cards together. The card's
+     * {@code version} is required.
+     *
+     * <pre>
+     * 404 ACADEMIC_YEAR_NOT_FOUND     no year of that name in this school
+     * 404 REPORT_CARD_NOT_FOUND       no card of that id in this year
+     * 409 CONCURRENT_MODIFICATION     the card changed since this version was read
+     * 409 CARD_ALREADY_REVIEWED       the card is already REVIEWED
+     * 409 CARD_NOT_DRAFT              the card is PUBLISHED or REVOKED
+     * 409 RESULTS_LOCKED              the year's or the term's results are locked — says which
+     * 400 VALIDATION_FAILED           no version
+     * 409 SCHOOL_NOT_EDITABLE         the school is suspended or closed
+     * 409 ACADEMIC_YEAR_NOT_RUNNING   the year is not the one the school is running
+     * 400 TENANT_NOT_RESOLVED         no idtoken cookie
+     * </pre>
+     */
+    @PostMapping("/report-cards/{reportCardDocsId}/review")
+    public ResponseEntity<ReportCardResponse> review(@PathVariable String year, @PathVariable String reportCardDocsId,
+            @Valid @RequestBody ReportCardReviewRequest request) {
+
+        //! Gate 1 — is the school itself live ---------------------------------------------
+        //! Gate 2 — is the school paying --------------------------------------------------
+        //! Gate 4 — is this the year the school is running --------------------------------
+        School school = currentSchool.require();
+        gate.requireActiveSchool(school);
+        gate.requireUsableSubscription(school);
+        gate.requireYearMarkedAsRunning(school, year);
+
+        return ResponseEntity.ok(reportCardService.reviewCard(year, reportCardDocsId, request));
+    }
+
+    /**
      * Endpoint #30 — <b>a section's report cards for a term</b>: the latest version of each child's
      * card, in roll order, with total, percentage, grade, result, status and version, and how many
      * cards are in each status. {@code ?status=DRAFT} is who still needs reviewing. Not paged — a
@@ -142,5 +178,39 @@ public class ReportCardController {
             @Valid ReportCardSearchRequest request) {
 
         return ResponseEntity.ok(reportCardService.listCards(year, request));
+    }
+
+    /**
+     * Endpoint #34 — <b>publish a section's reviewed cards for a term, all at once</b>, and set their
+     * class ranks. Refused while any child's latest card is still DRAFT. Ranks are by overall
+     * percentage, ties shared (1, 1, 3); a card already published keeps its rank. Allowed while
+     * results are locked.
+     *
+     * <pre>
+     * 404 ACADEMIC_YEAR_NOT_FOUND     no year of that name in this school
+     * 404 TERM_NOT_FOUND              no term of that id in this year
+     * 404 CLASS_NOT_FOUND             no class of that id in this year
+     * 400 SECTION_NOT_IN_CLASS        the class has no such section
+     * 409 CARDS_NOT_REVIEWED          a card of the section is still DRAFT — with the count
+     * 409 NOTHING_TO_PUBLISH          no card of the section is REVIEWED
+     * 400 VALIDATION_FAILED           termDocsId, classDocsId or sectionNo missing
+     * 409 SCHOOL_NOT_EDITABLE         the school is suspended or closed
+     * 409 ACADEMIC_YEAR_NOT_RUNNING   the year is not the one the school is running
+     * 400 TENANT_NOT_RESOLVED         no idtoken cookie
+     * </pre>
+     */
+    @PostMapping("/report-cards/publish")
+    public ResponseEntity<ReportCardsPublishedResponse> publish(@PathVariable String year,
+            @Valid @RequestBody ReportCardPublishRequest request) {
+
+        //! Gate 1 — is the school itself live ---------------------------------------------
+        //! Gate 2 — is the school paying --------------------------------------------------
+        //! Gate 4 — is this the year the school is running --------------------------------
+        School school = currentSchool.require();
+        gate.requireActiveSchool(school);
+        gate.requireUsableSubscription(school);
+        gate.requireYearMarkedAsRunning(school, year);
+
+        return ResponseEntity.ok(reportCardService.publishCards(year, request));
     }
 }

@@ -15239,6 +15239,124 @@ A read.`,
       ],
     },
     {
+      id: "review-report-card",
+      name: "Review a Report Card",
+      method: "POST",
+      path: "/schools/current/academic-years/{year}/report-cards/{reportCardDocsId}/review",
+      status: 'live',
+      summary: "Mark one saved card as checked and ready — DRAFT → REVIEWED, with who and when.",
+      schoolSurface: true,
+      docs: `**POST** \`/schools/current/academic-years/{year}/report-cards/{reportCardDocsId}/review\` — examination endpoint #33.
+
+### DRAFT → REVIEWED
+
+Sets \`reviewedAt\` and \`reviewedByDocsId\` (the signed-in staff member, when there is one). A reviewed card
+is what **Publish a Section's Report Cards** (#34) publishes. **Saving the card again** (#29) sends it back to
+DRAFT, so a change after review needs another review.
+
+- Already REVIEWED → \`409 CARD_ALREADY_REVIEWED\`.
+- PUBLISHED or REVOKED → \`409 CARD_NOT_DRAFT\`.
+- **Results locked** for the year or the term → \`409 RESULTS_LOCKED\`, saying which.
+
+### The version
+
+\`version\` is **required** — as #30 or #31 gave it. A stale one is \`409 CONCURRENT_MODIFICATION\`.
+
+### The gates
+
+**1** school ACTIVE · **2** subscription usable · **4** the year is running.`,
+      pathParams: [
+        { name: "year", value: "{{academicYearName}}", description: "The academic year's NAME. Must be the running one." },
+        { name: "reportCardDocsId", value: "{{reportCardDocsId}}", description: "The card. Saved by Save a Report Card or List a Section's Report Cards." },
+      ],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: true,
+      body: { version: "{{reportCardVersion}}" },
+      successStatus: 200,
+      successNote: "The card in full, now REVIEWED, with its new version.",
+      responseFields: ["reportCardDocsId", "status", "reviewedAt", "version", "nextStep"],
+      captures: [{ from: "version", to: "reportCardVersion" }],
+      errors: [
+        { status: 404, code: "REPORT_CARD_NOT_FOUND", when: "No card with that id in this year." },
+        { status: 409, code: "CONCURRENT_MODIFICATION", when: "The card changed since this version was read." },
+        { status: 409, code: "CARD_ALREADY_REVIEWED", when: "The card is already REVIEWED." },
+        { status: 409, code: "CARD_NOT_DRAFT", when: "The card is PUBLISHED or REVOKED." },
+        { status: 409, code: "RESULTS_LOCKED", when: "The year's or the term's results are locked. Says which." },
+        { status: 400, code: "VALIDATION_FAILED", when: "No version." },
+        { status: 409, code: "SCHOOL_NOT_EDITABLE", when: "Gate 1." },
+        { status: 409, code: "ACADEMIC_YEAR_NOT_RUNNING", when: "Gate 4." },
+      ],
+      examples: [
+        { id: "01", name: "REVIEW A DRAFT", expect: "200 OK", notes: `Measured 2026-11-30 on four test cards in Class 1 C: each went DRAFT → REVIEWED, version up by one.`, body: null },
+        { id: "02", name: "A STALE VERSION", expect: "409 CONCURRENT_MODIFICATION", body: { version: 7 } },
+        { id: "03", name: "NO VERSION", expect: "400 VALIDATION_FAILED", body: {} },
+        { id: "04", name: "REVIEWED TWICE", expect: "409 CARD_ALREADY_REVIEWED", body: null },
+        { id: "05", name: "A PUBLISHED CARD", expect: "409 CARD_NOT_DRAFT", body: null },
+      ],
+    },
+    {
+      id: "publish-report-cards",
+      name: "Publish a Section's Report Cards",
+      method: "POST",
+      path: "/schools/current/academic-years/{year}/report-cards/publish",
+      status: 'live',
+      summary: "Publish every reviewed card of one section for a term, all at once, and set their class ranks.",
+      schoolSurface: true,
+      docs: `**POST** \`/schools/current/academic-years/{year}/report-cards/publish\` — examination endpoint #34.
+
+### The whole section at once
+
+Every child's **latest** card that is **REVIEWED** becomes **PUBLISHED**, with \`publishedAt\` and
+\`publishedByDocsId\`. All together, because ranks compare the section: a rank set while a classmate's card
+is still a draft would be wrong the moment that card changed.
+
+- Any child's latest card still **DRAFT** → \`409 CARDS_NOT_REVIEWED\`, with the count.
+- Nothing REVIEWED → \`409 NOTHING_TO_PUBLISH\`.
+- A **REVOKED** card is left out — save and review a new version of it, then publish again.
+
+### Ranks
+
+By **overall percentage**, highest first. **Equal percentages share a rank and the next one skips**: 90, 90,
+75, 60 → 1, 1, 3, 4. \`rankedStudentCount\` is how many were ranked. Worked out over every card that is
+published once this is done — **but a card published before keeps its rank**, because a published card is
+never changed. A card with no percentage gets no rank.
+
+**Not refused by the results lock** — publishing what was already reviewed is allowed while results are frozen.
+
+### The gates
+
+**1** school ACTIVE · **2** subscription usable · **4** the year is running.`,
+      pathParams: [
+        { name: "year", value: "{{academicYearName}}", description: "The academic year's NAME. Must be the running one." },
+      ],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: true,
+      body: { termDocsId: "{{termDocsId}}", classDocsId: "{{schoolClassId}}", sectionNo: "A" },
+      successStatus: 200,
+      successNote: "How many were published and ranked, and the section's cards as they now are.",
+      responseFields: ["termName", "className", "sectionNo", "publishedCount", "rankedStudentCount", "publishedAt", "cards", "nextStep"],
+      captures: [],
+      errors: [
+        { status: 404, code: "TERM_NOT_FOUND", when: "No term with that id in this year." },
+        { status: 404, code: "CLASS_NOT_FOUND", when: "No class with that id in this year." },
+        { status: 400, code: "SECTION_NOT_IN_CLASS", when: "The class has no such section." },
+        { status: 409, code: "CARDS_NOT_REVIEWED", when: "A card of the section is still DRAFT. Gives the count." },
+        { status: 409, code: "NOTHING_TO_PUBLISH", when: "No card of the section is REVIEWED." },
+        { status: 400, code: "VALIDATION_FAILED", when: "termDocsId, classDocsId or sectionNo missing." },
+        { status: 409, code: "SCHOOL_NOT_EDITABLE", when: "Gate 1." },
+        { status: 409, code: "ACADEMIC_YEAR_NOT_RUNNING", when: "Gate 4." },
+      ],
+      examples: [
+        { id: "01", name: "PUBLISH THE SECTION", expect: "200 OK",
+          notes: `Measured 2026-11-30 on four test cards in Class 1 C at 90, 75, 90 and 60%: all four published, ranks 1, 3, 1 and 4 of 4. The test cards were removed after.`, body: null },
+        { id: "02", name: "A CARD STILL DRAFT", expect: "409 CARDS_NOT_REVIEWED", notes: `"4 card(s) of Class 1 C for term 'Term 1' are still DRAFT."`, body: null },
+        { id: "03", name: "PUBLISHED ALREADY", expect: "409 NOTHING_TO_PUBLISH", body: null },
+        { id: "04", name: "A SECTION THE CLASS LACKS", expect: "400 SECTION_NOT_IN_CLASS", body: { termDocsId: "{{termDocsId}}", classDocsId: "{{schoolClassId}}", sectionNo: "Z" } },
+      ],
+    },
+    {
       id: "get-report-card",
       name: "Get a Report Card",
       method: "GET",

@@ -1,11 +1,15 @@
 package com.orbitastra.backend.services.academics.examination.utils;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
 import com.orbitastra.backend.common.error.exception.ApiException;
+import com.orbitastra.backend.dto.academics.reportcard.response.ReportCardListResponse;
 import com.orbitastra.backend.models.academics.examination.ReportCard;
 import com.orbitastra.backend.models.academics.structure.AcademicTerm;
 import com.orbitastra.backend.models.academics.structure.SchoolClass;
@@ -18,6 +22,8 @@ import com.orbitastra.backend.repositories.academics.reportcard.ReportCardReposi
 import com.orbitastra.backend.repositories.academics.schoolclass.SchoolClassRepository;
 import com.orbitastra.backend.repositories.student.academicrecord.StudentAcademicRecordRepository;
 import com.orbitastra.backend.repositories.student.student.StudentRepository;
+
+import com.orbitastra.backend.services.academics.attendance.utils.AttendanceServiceUtils;
 
 import lombok.RequiredArgsConstructor;
 
@@ -81,10 +87,65 @@ public class ReportCardServiceUtils {
     }
 
     /**
+     * The latest version of each child's card in one section for one term — every version is read,
+     * and only the highest of each child is kept.
+     *
+     * Used by:
+     * - ReportCardService.listCards()
+     * - ReportCardService.publishCards()
+     */
+    public List<ReportCard> latestCardsOfSection(School school, String academicYear, String termDocsId,
+            String classDocsId, String sectionNo) {
+        // TODO: read report cards (this section, this term)
+        List<ReportCard> every = reportCards.findBySchoolIdAndAcademicYearAndTermDocsIdAndClassDocsIdAndSectionNo(
+                school.getId(), academicYear, termDocsId, classDocsId, sectionNo);
+        Map<String, ReportCard> latestByChild = new LinkedHashMap<>();
+        for (ReportCard one : every) {
+            latestByChild.merge(one.getStudentDocsId(), one,
+                    (kept, other) -> other.getReportVersion() > kept.getReportVersion() ? other : kept);
+        }
+        return new ArrayList<>(latestByChild.values());
+    }
+
+    /**
+     * One short row per card, with the child's name and admission number, in roll order.
+     *
+     * Used by:
+     * - ReportCardService.listCards()
+     * - ReportCardService.publishCards()
+     */
+    public List<ReportCardListResponse.Row> rowsOf(School school, List<ReportCard> cards) {
+        Map<String, Student> childById = new LinkedHashMap<>();
+        if (!cards.isEmpty()) {
+            // TODO: read students (the cards' children)
+            for (Student one : students.findBySchoolIdAndIdIn(school.getId(),
+                    cards.stream().map(ReportCard::getStudentDocsId).toList())) {
+                childById.put(one.getId(), one);
+            }
+        }
+        return cards.stream()
+                .map(card -> {
+                    Student child = childById.get(card.getStudentDocsId());
+                    return new ReportCardListResponse.Row(card.getId(), card.getStudentDocsId(),
+                            child == null ? null : child.getFullName(), child == null ? null : child.getAdmissionNo(),
+                            card.getStudentAcademicRecordDocsId(), card.getRollNo(), card.getReportVersion(),
+                            card.getStatus(), card.getTotalObtainedMarks(), card.getTotalMaximumMarks(),
+                            card.getOverallPercentage(), card.getOverallGradeCode(), card.getResultStatus(),
+                            card.getClassRank(), card.getRankedStudentCount(), card.getVersion());
+                })
+                .sorted(Comparator.comparing(ReportCardListResponse.Row::rollNo, AttendanceServiceUtils.ROLL_ORDER)
+                        .thenComparing(ReportCardListResponse.Row::fullName,
+                                Comparator.nullsLast(String::compareToIgnoreCase)))
+                .toList();
+    }
+
+    /**
      * One term of this year by its id — or 404 when there is no such term.
      *
      * Used by:
      * - ReportCardService.listCards()
+     * - ReportCardService.publishCards()
+     * - ReportCardService.reviewCard()
      */
     public AcademicTerm termOf(School school, String academicYear, String termDocsId) {
         // TODO: read academic term
@@ -98,6 +159,7 @@ public class ReportCardServiceUtils {
      *
      * Used by:
      * - ReportCardService.getCard()
+     * - ReportCardService.reviewCard()
      */
     public ReportCard cardOf(School school, String academicYear, String reportCardDocsId) {
         // TODO: read report card

@@ -1,6 +1,6 @@
 # controllers/academics/examination — API plan
 
-**Twenty-five of 49 are built (#23 was removed on 2026-10-22, when a mark became `DRAFT` or `PUBLISHED`) — [#1](#e1), [#2](#e2), [#6](#e6) and [#7](#e7) on 2026-10-16, [#8](#e8) on 2026-10-19, [#11](#e11) and [#12](#e12) on 2026-10-21, [#3](#e3), [#43](#e43)–[#46](#e46) and [#14](#e14)–[#16](#e16), [#18](#e18), [#19](#e19) and [#22](#e22) on 2026-10-22, [#26](#e26), [#27](#e27), [#29](#e29) and [#29b](#e29b) on 2026-10-23, [#49](#e49), [#31](#e31) and [#30](#e30) on 2026-11-27. Phases 1 and 2 are done; phase 3 has begun.**
+**Twenty-seven of 49 are built (#23 was removed on 2026-10-22, when a mark became `DRAFT` or `PUBLISHED`) — [#1](#e1), [#2](#e2), [#6](#e6) and [#7](#e7) on 2026-10-16, [#8](#e8) on 2026-10-19, [#11](#e11) and [#12](#e12) on 2026-10-21, [#3](#e3), [#43](#e43)–[#46](#e46) and [#14](#e14)–[#16](#e16), [#18](#e18), [#19](#e19) and [#22](#e22) on 2026-10-22, [#26](#e26), [#27](#e27), [#29](#e29) and [#29b](#e29b) on 2026-10-23, [#49](#e49), [#31](#e31) and [#30](#e30) on 2026-11-27, [#33](#e33) and [#34](#e34) on 2026-11-30. Phases 1 and 2 are done; phase 3 has begun.**
 
 Written 2026-10-15, redesigned 2026-10-16 around the candidate list —
 [what changed](#what-changed-on-2026-10-16). This is the full set of endpoints examinations need,
@@ -124,7 +124,7 @@ uses:
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 25 of them. |
+| **built** | It exists and answers. 27 of them. |
 | **deferred** | Planned, not started, and not next. |
 | **optional** | A convenience nobody is waiting on. |
 | **not being built** | Decided against, struck through, and the reason is in its own section. |
@@ -205,8 +205,8 @@ Anything unmarked does not exist yet, and a request to it returns a 404.
 | <a id="t30"></a>#30 — **built** | [`GET /report-cards?termDocsId=&classDocsId=&sectionNo=&status=`](#e30) | A section's cards, latest version each. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
 | <a id="t31"></a>#31 — **built** | [`GET /report-cards/{cardId}`](#e31) | One card in full — what gets printed. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
 | <a id="t32"></a>#32 | [`PATCH /report-cards/{cardId}/remarks`](#e32) | Class teacher's, principal's and subject teachers' remarks. Only before publishing. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
-| <a id="t33"></a>#33 | [`POST /report-cards/{cardId}/review`](#e33) | `DRAFT` → `REVIEWED` — checked and ready. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
-| <a id="t34"></a>#34 | [`POST /report-cards/publish`](#e34) | **Publish a section's reviewed cards at once** — ranks freeze together. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
+| <a id="t33"></a>#33 — **built** | [`POST /report-cards/{cardId}/review`](#e33) | `DRAFT` → `REVIEWED` — checked and ready. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
+| <a id="t34"></a>#34 — **built** | [`POST /report-cards/publish`](#e34) | **Publish a section's reviewed cards at once** — ranks freeze together. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
 | <a id="t35"></a>#35 | [`POST /report-cards/{cardId}/revoke`](#e35) | Withdraw a published card, with a reason. The next save ([#29](#e29)) is `reportVersion + 1`. | [`report_cards`](../../../models/academics/examination/ReportCard.java) |
 
 ## 7. Holistic progress cards · [Build order ↓](#build-order)
@@ -3556,7 +3556,16 @@ and per subject `teacherRemark`, `version`. `DRAFT` or `REVIEWED` only → `409 
 remark changed on a `REVIEWED` card sends it back to `DRAFT`.
 
 <a id="e33"></a>
-**[#33](#t33) · `POST /report-cards/{cardId}/review`** — planned
+**[#33](#t33) · `POST /report-cards/{cardId}/review`** — built 2026-11-30 — *checked and ready*
+
+**Built as planned, with two refusals named.** `ReportCardController.review` / `ReportCardService.reviewCard`,
+answering `ReportCardResponse` with a `nextStep`. `{ "version": n }` (`ReportCardReviewRequest`, required).
+`DRAFT` → `REVIEWED`, `reviewedAt`, `reviewedByDocsId` (the signed-in staff, or null). Already reviewed is
+`409 CARD_ALREADY_REVIEWED`; `PUBLISHED` or `REVOKED` is `409 CARD_NOT_DRAFT`. Results lock runs. Gates 1, 2, 4.
+#29 already sends a re-saved card back to `DRAFT` and clears the review. Measured on four test cards in
+Class 1 C: reviewed; stale version 409; no version 400; twice 409; published 409; unknown 404.
+
+> The plan as first written follows.
 
 - [`report_cards`](../../../models/academics/examination/ReportCard.java) — *reads*: `status`, `version`
 - [`report_cards`](../../../models/academics/examination/ReportCard.java) — *updates*: `status` `DRAFT` → `REVIEWED`, `reviewedAt`, `reviewedByDocsId`
@@ -3605,7 +3614,26 @@ Not designed yet.
 with `reviewedAt` and `reviewedByDocsId`.
 
 <a id="e34"></a>
-**[#34](#t34) · `POST /report-cards/publish`** — planned
+**[#34](#t34) · `POST /report-cards/publish`** — built 2026-11-30 — *a section at once, ranked*
+
+**Built as planned, with these decisions.** `ReportCardController.publish` / `ReportCardService.publishCards`
+(`@Transactional`), answering `ReportCardsPublishedResponse` — `publishedCount`, `rankedStudentCount`,
+`publishedAt`, the section's rows as #30 lists them, and a `nextStep`.
+
+- **Which cards**: each child's latest; any `DRAFT` → `409 CARDS_NOT_REVIEWED` with the count; every `REVIEWED`
+  one is published; none → `409 NOTHING_TO_PUBLISH`. A `REVOKED` card is left out, and `nextStep` says so.
+- **Ranks** ([open item 10](#10-rank)): by `overallPercentage`, highest first, **standard competition ranking**
+  — ties share, the next skips (1, 1, 3, 4). Worked out over every card published once this is done, the new
+  ones and any published before, but **only the new ones are written** — a published card is never changed,
+  so an earlier card keeps the rank it was issued with. A card with no percentage has no rank. Not yet
+  measured: a later publish next to earlier-published cards, which needs #35 to create.
+- Same term / class / section checks as #30. Not refused by the results lock. Gates 1, 2, 4.
+
+Measured on four test cards in Class 1 C at 90, 75, 90, 60%: ranks 1, 3, 1, 4 of 4; with 4 and then 3 drafts
+`CARDS_NOT_REVIEWED`; again `NOTHING_TO_PUBLISH`; #29 on a published card `CARD_ALREADY_PUBLISHED`. The test
+cards were removed after.
+
+> The plan as first written follows.
 
 - [`report_cards`](../../../models/academics/examination/ReportCard.java) — *reads*: `status` of every card of the section — none may still be `DRAFT`
 - [`report_cards`](../../../models/academics/examination/ReportCard.java) — *updates*: `classRank`, `rankedStudentCount`, `publishedAt`, `publishedByDocsId`, `status` → `PUBLISHED`

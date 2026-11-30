@@ -275,6 +275,7 @@ function SectionSheet({ year, classDocsId, sectionNo, examDocsId, className, exa
  * card" opens a pop-up filled by #29b with the card as the marks and the register make it; every
  * field can be edited, and Save sends it to #29. The term starts on the one today falls in. The
  * "Saved card" column is #30 — the section's saved cards for the term — read again after each save.
+ * Review (#33) opens on a saved card; Publish the section (#34) publishes every reviewed card at once.
  */
 function ReportCards({ year, classDocsId, sectionNo, className }) {
   const { call } = useApi()
@@ -287,6 +288,10 @@ function ReportCards({ year, classDocsId, sectionNo, className }) {
   const [statusFilter, setStatusFilter] = useState('')
   const [cards, setCards] = useState(null)
   const [cardsKey, setCardsKey] = useState(0)
+  //! #33 — the card being reviewed, in its own pop-up. #34 — the last publish answer.
+  const [reviewing, setReviewing] = useState(null)
+  const [publishing, setPublishing] = useState(false)
+  const [published, setPublished] = useState(null)
 
   useEffect(() => {
     let live = true
@@ -327,6 +332,17 @@ function ReportCards({ year, classDocsId, sectionNo, className }) {
   const cardByRecord = {}
   for (const one of (cards?.ok ? cards.bodyJson.cards : [])) cardByRecord[one.studentAcademicRecordDocsId] = one
 
+  //! #34 — every reviewed card of the section at once. Always sendable: a DRAFT card left in the
+  //! section is 409 CARDS_NOT_REVIEWED, and nothing reviewed is 409 NOTHING_TO_PUBLISH.
+  const publishBody = { termDocsId, classDocsId, sectionNo }
+  const publish = async () => {
+    setPublishing(true)
+    const answer = await call('publish-report-cards', { label: 'Publish the section', pathParams: { year }, body: publishBody })
+    setPublishing(false)
+    setPublished(answer)
+    setCardsKey((k) => k + 1)
+  }
+
   return (
     <Card
       title={`Report cards — ${className} ${sectionNo}`}
@@ -359,6 +375,26 @@ function ReportCards({ year, classDocsId, sectionNo, className }) {
           <pre className="resp-body">{cards.bodyJson?.message ?? cards.bodyText}</pre>
         </div>
       ) : null}
+      <p>
+        <Button look="primary" onClick={publish} busy={publishing}>Publish the section</Button>{' '}
+        <EndpointTag id="publish-report-cards" name="Publish" pathParams={{ year }} />{' '}
+        <span className="muted">Every REVIEWED card at once, with class ranks. Refused while any card is still DRAFT.</span>
+      </p>
+      {published?.ok ? (
+        <div className="resp">
+          <div className="resp-head"><span className="resp-status" data-ok="true">PUBLISHED {published.bodyJson.publishedCount} — ranked over {published.bodyJson.rankedStudentCount}</span></div>
+          <pre className="resp-body">{[
+            ...published.bodyJson.cards.map((one) => `${one.rollNo ?? '—'}  ${one.fullName ?? one.studentDocsId}: ${one.overallPercentage ?? '—'}% ${one.status}${one.classRank ? ` · rank ${one.classRank} of ${one.rankedStudentCount}` : ''}`),
+            published.bodyJson.nextStep,
+          ].join('\n')}</pre>
+        </div>
+      ) : null}
+      {published && !published.ok ? (
+        <div className="resp">
+          <div className="resp-head"><span className="resp-status" data-ok="false">{published.bodyJson?.code ?? published.status}</span></div>
+          <pre className="resp-body">{published.bodyJson?.message ?? published.bodyText}</pre>
+        </div>
+      ) : null}
       {roster.length === 0 ? <p className="muted">Nobody has a record in this section.</p> : (
         <div className="table-scroll">
           <table className="data-table">
@@ -372,15 +408,26 @@ function ReportCards({ year, classDocsId, sectionNo, className }) {
                   <td><Badge>{one.status}</Badge> <span className="muted">from {one.effectiveFrom}{one.effectiveUntil ? ` to ${one.effectiveUntil}` : ''}</span></td>
                   <td>{(() => {
                     const card = cardByRecord[one.academicRecordDocsId] ?? saved[one.academicRecordDocsId]
-                    return card ? <>v{card.reportVersion} <Badge>{card.status}</Badge> {card.overallPercentage != null ? `${card.overallPercentage}% ` : ''}{card.overallGradeCode ?? ''} {card.resultStatus}</> : <span className="muted">—</span>
+                    return card ? <>v{card.reportVersion} <Badge>{card.status}</Badge> {card.overallPercentage != null ? `${card.overallPercentage}% ` : ''}{card.overallGradeCode ?? ''} {card.resultStatus}{card.classRank ? ` · rank ${card.classRank} of ${card.rankedStudentCount}` : ''}</> : <span className="muted">—</span>
                   })()}</td>
-                  <td><Button icon={FileText} onClick={() => setOpen(one)}>Generate card</Button></td>
+                  <td>
+                    <Button icon={FileText} onClick={() => setOpen(one)}>Generate card</Button>
+                    {cardByRecord[one.academicRecordDocsId] ? <> <Button onClick={() => setReviewing(cardByRecord[one.academicRecordDocsId])}>Review</Button></> : null}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+      {reviewing ? (
+        <ReviewCard
+          year={year}
+          card={reviewing}
+          onClose={() => setReviewing(null)}
+          onDone={() => setCardsKey((k) => k + 1)}
+        />
+      ) : null}
       {open ? (
         <ReportCardForm
           year={year}
@@ -391,6 +438,54 @@ function ReportCards({ year, classDocsId, sectionNo, className }) {
         />
       ) : null}
     </Card>
+  )
+}
+
+/**
+ * #33 — mark one saved card as reviewed. The version starts as the list gave it and can be typed
+ * over: an older number is how 409 CONCURRENT_MODIFICATION is reached, a blank one 400. Offered on
+ * a card in any status, so CARD_ALREADY_REVIEWED and CARD_NOT_DRAFT stay reachable.
+ */
+function ReviewCard({ year, card, onClose, onDone }) {
+  const { call } = useApi()
+  const [version, setVersion] = useState(String(card.version ?? ''))
+  const [sending, setSending] = useState(false)
+  const [result, setResult] = useState(null)
+  const body = { version: num(version) }
+
+  const send = async () => {
+    setSending(true)
+    const answer = await call('review-report-card', { label: 'Review the card', pathParams: { year, reportCardDocsId: card.reportCardDocsId }, body })
+    setSending(false)
+    setResult(answer)
+    if (answer.ok) onDone(answer.bodyJson)
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`Review — ${card.fullName ?? card.studentDocsId}`}
+      description="DRAFT → REVIEWED: checked and ready. Saving the card again sends it back to DRAFT."
+      endpoint={<EndpointTag id="review-report-card" name="Review" look="primary" pathParams={{ year, reportCardDocsId: card.reportCardDocsId }} />}
+      previewLabel="WHAT WILL BE SENT"
+      preview={body}
+      footer={<Button look="primary" onClick={send} busy={sending}>Mark reviewed</Button>}
+    >
+      <p>
+        v{card.reportVersion} <Badge>{card.status}</Badge> · {card.overallPercentage ?? '—'}% {card.overallGradeCode ?? ''} {card.resultStatus}
+      </p>
+      <Field label="Version" required hint="As the list gave it. Type an older number to see 409 CONCURRENT_MODIFICATION.">
+        <Input value={version} onChange={(e) => setVersion(e.target.value)} />
+      </Field>
+      {result?.ok ? <p className="muted">Now {result.bodyJson.status}, version {result.bodyJson.version}. {result.bodyJson.nextStep}</p> : null}
+      {result && !result.ok ? (
+        <div className="resp">
+          <div className="resp-head"><span className="resp-status" data-ok="false">{result.bodyJson?.code ?? result.status}</span></div>
+          <pre className="resp-body">{result.bodyJson?.message ?? result.bodyText}</pre>
+        </div>
+      ) : null}
+    </Modal>
   )
 }
 
