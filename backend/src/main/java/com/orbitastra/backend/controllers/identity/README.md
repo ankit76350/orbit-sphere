@@ -1,37 +1,37 @@
-# controllers/identity — sign up, sign in, sign out, forgot password (API plan)
+# controllers/identity — API plan
 
-**Nothing here is built yet.** Written 2026-11-30, rewritten the same day around self sign-up, and
-changed 2026-12-17 so that one login can belong to several schools.
-Built endpoints will be marked **built** in the `#` column, the same way
-[`examination`](../academics/examination/README.md) does it.
+**One of eighteen is built: [#1 sign up](#e1).** The rest are planned and are built one at a time, in
+the [build order](#build-order) below.
 
-Mirrors [`models/identity`](../../models/identity/README.md) — `user_accounts`,
-`school_memberships`, `auth_sessions`, `one_time_codes`, `roles`.
+Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
+the services must enforce. **These endpoints enforce that file. They do not invent new rules.**
 
-## What was decided
+---
 
-| Question | Answer |
-|---|---|
-| Cost | **₹0.** No paid service. Emails go through a free sending service (Brevo: about 300 a day free) using Spring Boot's free mail library. **No SMS.** |
-| Who signs up | **A school owner, on their own.** They sign up, prove their email, then set up their school. |
-| What happens after sign-up | **"Set up your school" comes next.** The account has **no school** until the setup form is filled in; then it gets a membership of the new school and full access. |
-| Proving the email | **A 6-digit code by email**, before school setup. |
-| The school's first days | **A free trial starts automatically** when the school is set up. |
-| Staff | **Invited by the school admin**, with a code; they set their own password. |
-| One person, several schools | **One login, one membership per school** — a parent with children at two schools, or a teacher who is also a parent. |
-| Sign in with | **Email or phone number**, in one box, plus a password. |
-| Forgot password | **A 6-digit code by email, ₹0.** A person with no email asks the school admin for a code. **Phone (SMS) comes later**, when there are paying schools — SMS in India always costs money. |
+## What this module is
+
+How a person gets into Orbit Sphere: sign up, sign in, sign out, forgot password, setting up a school,
+and a school inviting its staff. **It costs ₹0**: no paid service and no SMS.
+
+| Document | Collection | What it holds |
+|---|---|---|
+| [`UserAccount`](../../models/identity/UserAccount.java) | [`user_accounts`](../../models/identity/UserAccount.java) | one person's login: name, email, phone, password. **Nothing about any school.** |
+| [`SchoolMembership`](../../models/identity/SchoolMembership.java) | [`school_memberships`](../../models/identity/SchoolMembership.java) | who that login is in one school, and their roles there. One row per school. |
+| [`OneTimeCode`](../../models/identity/OneTimeCode.java) | [`one_time_codes`](../../models/identity/OneTimeCode.java) | a 6-digit code waiting to be used |
+| [`AuthSession`](../../models/identity/AuthSession.java) | [`auth_sessions`](../../models/identity/AuthSession.java) | one signed-in device |
+| [`Role`](../../models/identity/Role.java) | [`roles`](../../models/identity/Role.java) | the roles a school has. Made by [core #2](../core/README.md#e2), only read here. |
+
+[#8](#e8) also writes collections owned by other modules: [`schools`](../../models/core/School.java), [`number_sequences`](../../models/institution/NumberSequence.java), [`school_subscriptions`](../../models/plans/SchoolSubscription.java) and [`staff`](../../models/people/staff/Staff.java).
 
 ## The flow
 
 ```text
 SCHOOL OWNER
   Sign up (name, email, password) ──► 6-digit code emailed
-  Enter the code ───────────────────► email proved, signed in, no membership yet
+  Enter the code ───────────────────► email proved, signed in, no school yet
   App sees "no school" ─────────────► "Set up your school" screen
-  Fill in school + own details ─────► school made, its roles made, a trial started,
-                                      owner's Staff record made, a membership
-                                      made with role SCHOOL_ADMIN ──► full access
+  Fill in school + own details ─────► school, roles, trial, Staff record and
+                                      membership (SCHOOL_ADMIN) ──► full access
 
 STAFF
   Admin adds them (POST /staff, exists) ──► invites them ──► a code goes to their email
@@ -44,195 +44,1071 @@ FORGOT PASSWORD
   No email on the account ────► the school admin gets a code to pass on
 ```
 
-## How it works
+## Three surfaces, and why
 
-**The account comes before the school.** [`UserAccount`](../../models/identity/UserAccount.java) is only
-the login: name, email, phone, password. Which schools the person belongs to, who they are there and
-their roles are in [`SchoolMembership`](../../models/identity/SchoolMembership.java), one row per
-school. After sign-up there is none; school setup makes the first. Email and phone are **unique across
-the platform**, so sign-in needs no school — the email alone finds the person.
-
-**One school is open at a time.** Sign-in opens the membership used most recently, and #17 switches.
-
-**A school can never take over a login another school also uses.** Its administrator changes only
-their own school's memberships. Codes go to the person's email. An administrator sees a code only when
-the account has **no email and no other school**.
-
-**Two cookies, both `HttpOnly`** (scripts on the page cannot read them), `SameSite=Lax`, and
-`Secure` in production (HTTPS only):
-
-| Cookie | Holds | Lives | Why |
+| Surface | Base path | Who is calling | School comes from |
 |---|---|---|---|
-| `idtoken` | The signed token every endpoint already reads — `accountDocsId`, `sessionDocsId`, and once a school is open, `membershipDocsId`, `schoolId` and, for staff, `staffDocsId` | **15 minutes** | Short, so a stolen copy stops working quickly. Signed by the existing [`IdTokenCookie`](../../common/current/IdTokenCookie.java). |
-| `refreshtoken` | A long random value; only its **hash** is saved, on the [`AuthSession`](../../models/identity/AuthSession.java) | **30 days** | Keeps the person signed in. Swapped for a new one on every refresh. Sent only to `/auth/*`. |
+| **Auth** | `/auth` | the person themself, signed in or not | nothing. There may be no school yet |
+| **School** | `/schools/current` | a school admin managing access | the sign-in cookie, through [`CurrentSchoolResolver`](../../common/current/CurrentSchoolResolver.java) |
+| **Platform** | `/platform/auth` | you, the owner of the platform | nothing |
 
-A person signed in **before** setting up their school has a token with no `schoolId`, so every
-`/schools/**` endpoint refuses them (`TENANT_NOT_RESOLVED`, as today) — only `/auth/*` and school
-setup work. That is the "no access until the school is set up" rule, and it needs no new code.
+**A person signed in with no school cannot reach `/schools/**`.** Their cookie has no `schoolId`, so
+those endpoints answer `400 TENANT_NOT_RESOLVED`, as they already do today. That is the "no access until
+the school is set up" rule, and it needs no new code.
 
-**Passwords** are stored with BCrypt (the free `spring-security-crypto` library), never as text. At
-least 8 characters. **Five wrong passwords lock the account for 15 minutes.**
-
-**Codes** are 6 random digits, each in its own
-[`OneTimeCode`](../../models/identity/OneTimeCode.java) row, so asking to reset a password cannot wipe
-out a waiting invite. Only a hash is saved, made with a secret kept on the server
-(`app.auth.code-secret`). Email and password-reset codes last **15 minutes**; invite codes **7 days**.
-**Five wrong tries and the code stops working.** A new code replaces the old one for the same purpose,
-and is refused within a minute of the last or after five in an hour.
-
-**Suspending somebody** ends their sessions at once, but an `idtoken` already given out keeps working
-until it runs out — 15 minutes at most.
-
-**Email in development costs nothing and needs no account**: with `app.mail.enabled=false` the code
-is written to the server log instead of sent. In production, `app.mail.enabled=true` and the SMTP
-settings of the free sending service.
-
-**No full Spring Security.** One small request filter plus the BCrypt library does what is needed
-and fits the existing resolvers and `ActionGate`.
+---
 
 # The endpoints
 
-| # | Method and endpoint | What it is for | Who |
+**The numbers are #1 to #18 and they are not renumbered**, because the code and the Postman collection
+quote them.
+
+**What the marker in the `#` column means:**
+
+| Marker | Meaning |
+|---|---|
+| **built** | It exists and answers. 1 of them. |
+| planned | Designed here and not started. A request to it returns a 404. |
+
+## 1. Sign up and sign in · [Build order ↓](#build-order)
+
+A person and their login. No school is needed for any of these, which is why they are under `/auth` and not
+`/schools`.
+
+| # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
-| <a id="t1"></a>#1 | `POST /auth/sign-up` | **Sign up** — name, email, optional phone, password. The account starts `PENDING_VERIFICATION`, and a code is emailed. | Anyone |
-| <a id="t2"></a>#2 | `POST /auth/verify-email` | The emailed code. `PENDING_VERIFICATION` → `ACTIVE`, and **signed in** (no school yet). | Anyone with a code |
-| <a id="t3"></a>#3 | `POST /auth/resend-code` | A new code, for sign-up or a password reset. Once a minute at most. | Anyone |
-| <a id="t4"></a>#4 | `POST /auth/sign-in` | **Sign in** — email or phone, and password. Sets both cookies. | Anyone |
-| <a id="t5"></a>#5 | `GET /auth/me` | Who am I — name, email, the open school (or none) and roles, every school they belong to, and **`needsSchoolSetup`**, which tells the app to show the setup screen. | Signed in |
-| <a id="t6"></a>#6 | `POST /auth/sign-out` | **Sign out** — ends this device's session, clears both cookies. | Signed in |
-| <a id="t7"></a>#7 | `POST /auth/refresh` | A new `idtoken` and `refreshtoken`. The app calls it quietly every 15 minutes. | A signed-in device |
-| <a id="t8"></a>#8 | `POST /auth/school-setup` | **Set up my school** — the school's details and the owner's own. Makes the school, its roles, a trial, the owner's Staff record and their membership. A new `idtoken` with the `schoolId`. | Signed in, no school yet |
-| <a id="t9"></a>#9 | `POST /auth/forgot-password` | Email a reset code. **Always the same answer**, whether or not the email has an account. | Anyone |
-| <a id="t10"></a>#10 | `POST /auth/reset-password` | The code and a new password. Every device signed out, then signed in here. | Anyone with a code |
-| <a id="t11"></a>#11 | `POST /auth/change-password` | Current password and a new one. Every **other** device signed out. | Signed in |
-| <a id="t12"></a>#12 | `POST /schools/current/staff/{staffId}/user-account` | **Invite a staff member** — their roles. An `INVITED` membership, a login if they have none, and a 7-day code by email. | School admin |
-| <a id="t13"></a>#13 | `POST /auth/accept-invite` | The invite code and a password: a new one for a new login, their own for somebody who already has one. The membership becomes `ACTIVE`, and they are signed in. | Anyone with a code |
-| <a id="t14"></a>#14 | `POST /schools/current/memberships/{membershipId}/password-code` | **A reset code for somebody with no email**, shown once to the admin to pass on; used with #10. Refused if they have an email or another school. | School admin |
-| <a id="t15"></a>#15 | `GET /schools/current/memberships?status=&roleKey=` | Who has access to this school, their roles and status. | School admin |
-| <a id="t16"></a>#16 | `POST /schools/current/memberships/{membershipId}/suspend`, `/resume` and `/end` | Stop someone using **this** school. Sessions open in it are ended; their other schools are not touched. | School admin |
-| <a id="t17"></a>#17 | `POST /auth/switch-school` | Open another of my schools, or my parent view of the same one. A new `idtoken`. | Signed in, with more than one membership |
+| <a id="t1"></a>#1 — **built** | [`POST /auth/sign-up`](#e1) | **Sign up.** A school owner makes their own login: name, email, optional phone and a password. It has no school yet. A 6-digit code is emailed. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
+| <a id="t2"></a>#2 — planned | [`POST /auth/verify-email`](#e2) | **Enter the emailed code.** The account becomes `ACTIVE` and the person is signed in, still with no school. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t3"></a>#3 — planned | [`POST /auth/resend-code`](#e3) | **Send a new code**, for sign-up or a password reset. At most one a minute and five an hour. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
+| <a id="t4"></a>#4 — planned | [`POST /auth/sign-in`](#e4) | **Sign in** with an email or phone, and a password. Opens the school used most recently. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t5"></a>#5 — planned | [`GET /auth/me`](#e5) | **Who am I.** Name, the open school, every school they belong to, and `needsSchoolSetup`, which tells the app to show "Set up your school". | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`schools`](../../models/core/School.java) |
+| <a id="t6"></a>#6 — planned | [`POST /auth/sign-out`](#e6) | **Sign out** on this device. Other devices stay signed in. | [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t7"></a>#7 — planned | [`POST /auth/refresh`](#e7) | **Stay signed in.** Swaps both cookies for new ones. The app calls it quietly about every 15 minutes. | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java) |
 
-## The request bodies
+## 2. Set up the school · [Build order ↓](#build-order)
 
-```text
-#1  POST /auth/sign-up
-    { "fullName": "Sunita Rao", "emailAddress": "sunita@gmail.com",
-      "phoneNumber": "9876543210",          // optional
-      "password": "…" }
-    -> 201 { "userAccountDocsId": "…", "status": "PENDING_VERIFICATION",
-             "nextStep": "We sent a 6-digit code to sunita@gmail.com. It works for 15 minutes." }
+The step between having a login and having a school.
 
-#2  POST /auth/verify-email      { "emailAddress": "…", "code": "482913" }      -> 200 #5's body, cookies set
-#3  POST /auth/resend-code       { "emailAddress": "…", "purpose": "VERIFY_EMAIL" | "RESET_PASSWORD" }
-#4  POST /auth/sign-in           { "login": "sunita@gmail.com or 9876543210", "password": "…" }
-                                                                                -> 200 #5's body, cookies set
-#5  GET  /auth/me
-    -> 200 { "userAccountDocsId", "fullName", "emailAddress", "phoneNumber", "status",
-             "current": null, "memberships": [], "needsSchoolSetup": true, "mustChangePassword": false }
-    // with a school, "current" is the open one and "memberships" lists all of them, each:
-    // { "schoolMembershipDocsId", "schoolId", "schoolName", "subdomain", "personType",
-    //   "personDocsId", "roleKeys": ["SCHOOL_ADMIN"], "status": "ACTIVE" }
-#6  POST /auth/sign-out          no body
-#7  POST /auth/refresh           no body                                        -> 200 { "expiresAt": "…" }
+| # | Method and endpoint | What this API is for | Collections it touches |
+|---|---|---|---|
+| <a id="t8"></a>#8 — planned | [`POST /auth/school-setup`](#e8) | **Set up my school.** Makes the school, its roles and number sequences, a free trial, the owner's Staff record and their first membership, all together. | [`schools`](../../models/core/School.java), [`roles`](../../models/identity/Role.java), [`number_sequences`](../../models/institution/NumberSequence.java), [`plan_definitions`](../../models/plans/PlanDefinition.java), [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`staff`](../../models/people/staff/Staff.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 
-#8  POST /auth/school-setup
-    { "school": { "schoolName", "subdomain", "defaultLocale", "defaultTimeZone", "countryCode",
-                  "phoneNumber", "emailAddress", "addressLine", "city", "stateOrProvince", "postalCode" },
-      "you":    { "dateOfBirth": "1980-04-12", "gender": "FEMALE", "phoneNumber": "…" } }
-    // the school fields are SchoolCreateRequest's; accountHolderName is the account's fullName.
-    // "you" is what a Staff record needs that sign-up did not ask for.
-    -> 200 #5's body with the school filled in, needsSchoolSetup false, a new idtoken
+## 3. Forgot and change password · [Build order ↓](#build-order)
 
-#9  POST /auth/forgot-password   { "emailAddress": "…" }
-    -> 200 { "nextStep": "If that email has an account, a code is on its way." }   // always
-#10 POST /auth/reset-password    { "login": "…", "code": "…", "newPassword": "…" }
-#11 POST /auth/change-password   { "currentPassword": "…", "newPassword": "…" }
+All by email, because SMS costs money.
 
-#12 POST /schools/current/staff/{staffId}/user-account   { "roleKeys": ["TEACHER"] }
-    // the email and phone come from the Staff record
-    -> 200 { "schoolMembershipDocsId", "status": "INVITED", "inviteExpiresAt", "emailed": true,
-             "inviteCode": null }           // the code itself only when there is no email and no other school
-#13 POST /auth/accept-invite     { "login": "…", "code": "…", "password": "…" }
-#14 POST /schools/current/memberships/{id}/password-code   no body  -> 200 { "code": "482913", "expiresAt" }
-#16 POST /schools/current/memberships/{id}/suspend         { "reason": "…", "version": n }
-#17 POST /auth/switch-school     { "schoolMembershipDocsId": "…" }  -> 200 #5's body, a new idtoken
-```
+| # | Method and endpoint | What this API is for | Collections it touches |
+|---|---|---|---|
+| <a id="t9"></a>#9 — planned | [`POST /auth/forgot-password`](#e9) | **Forgot password.** Emails a reset code. The answer is always the same, whether or not the email has an account. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
+| <a id="t10"></a>#10 — planned | [`POST /auth/reset-password`](#e10) | **Choose a new password** with the code. Every device is signed out, then this one is signed in. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t11"></a>#11 — planned | [`POST /auth/change-password`](#e11) | **Change password** while signed in. Every **other** device is signed out. | [`user_accounts`](../../models/identity/UserAccount.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 
-## When it is refused
+## 4. Staff access · [Build order ↓](#build-order)
 
-| Status | Code | When |
-|---|---|---|
-| 401 | `INVALID_CREDENTIALS` | Unknown email/phone, or wrong password. **One message for both**, so nobody can test which emails exist. |
-| 403 | `EMAIL_NOT_VERIFIED` | The right password, but the sign-up code was never entered. The message says to enter it, or ask for a new one. |
-| 409 | `ACCOUNT_LOCKED` | Five wrong passwords. The message says when it opens again. |
-| 403 | `ACCOUNT_NOT_ACTIVE` | The account is `SUSPENDED` or `DISABLED`. Said only after the right password. |
-| 403 | `MEMBERSHIP_NOT_ACTIVE` | #17 to a school where they are `INVITED`, `SUSPENDED` or `ENDED`. |
-| 409 | `LOGIN_TAKEN` | Sign-up with an email or phone that another account already uses. |
-| 400 | `CODE_INVALID` | Wrong, used, expired, made for something else, or out of tries. **One message for all of them.** |
-| 429 | `CODE_REQUESTED_TOO_OFTEN` | A new code asked for within a minute of the last one, or a sixth in an hour. |
-| 409 | `CODE_GOES_TO_EMAIL` | #14 for somebody who has an email; they use #9. |
-| 409 | `BELONGS_TO_ANOTHER_SCHOOL` | #14 for somebody with a membership in another school. |
-| 409 | `LAST_ADMIN` | #16 on the only person who can manage access to the school. |
-| 400 | `PASSWORD_TOO_WEAK` | Under 8 characters, or the same as the email or phone. |
-| 409 | `SCHOOL_ALREADY_SET_UP` | School setup by an account that already has a membership. A second school for one owner is made by the platform for now. |
-| 409 | `SUBDOMAIN_TAKEN` | School setup with a subdomain another school has (the rules `POST /platform/schools` already applies). |
-| 409 | `TRIAL_PLAN_NOT_SET` | School setup while the server has no trial plan configured (see "To settle", 2). |
-| 401 | `NOT_SIGNED_IN` | No valid `idtoken` where one is needed — expired, missing or forged. |
-| 401 | `SESSION_ENDED` | `/auth/refresh` with a session that was signed out, expired or replaced. |
-| 409 | `ALREADY_HAS_LOGIN` | #12 for a staff member who already has one. |
-| 403 | `NOT_ALLOWED` | #12–#16 by someone without the `SCHOOL_ADMIN` role. |
+A school inviting its people and managing who can use it. The `/schools/current` ones are for a
+`SCHOOL_ADMIN`; the `/auth` ones are for the person being invited.
 
+| # | Method and endpoint | What this API is for | Collections it touches |
+|---|---|---|---|
+| <a id="t12"></a>#12 — planned | [`POST /schools/current/staff/{staffId}/user-account`](#e12) | **Invite a staff member** and choose their roles. A code that works for 7 days goes to their email. | [`staff`](../../models/people/staff/Staff.java), [`roles`](../../models/identity/Role.java), [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
+| <a id="t13"></a>#13 — planned | [`POST /auth/accept-invite`](#e13) | **Accept an invite** with the code. A new person chooses a password; somebody who already has a login uses their own. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t14"></a>#14 — planned | [`POST /schools/current/memberships/{membershipId}/password-code`](#e14) | **A reset code for somebody with no email**, shown once to the admin to pass on. They use it with [#10](#e10). | [`school_memberships`](../../models/identity/SchoolMembership.java), [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
+| <a id="t15"></a>#15 — planned | [`GET /schools/current/memberships?status=&roleKey=`](#e15) | **Who can use this school**, with their roles and status. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`user_accounts`](../../models/identity/UserAccount.java) |
+| <a id="t16"></a>#16 — planned | [`POST /schools/current/memberships/{membershipId}/suspend`](#e16)<br>[`POST /schools/current/memberships/{membershipId}/resume`](#e16)<br>[`POST /schools/current/memberships/{membershipId}/end`](#e16) | **Stop, restart or finish** somebody's use of **this** school. Their other schools are not touched. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t17"></a>#17 — planned | [`POST /auth/switch-school`](#e17) | **Open another of my schools**, or my parent view of the same one. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+
+## 5. Platform sign-in · [Build order ↓](#build-order)
+
+| # | Method and endpoint | What this API is for | Collections it touches |
+|---|---|---|---|
+| <a id="t18"></a>#18 — planned | [`POST /platform/auth/sign-in`](#e18) | **Your own sign-in**, as the owner of the platform, so `/platform/**` is protected too. | none |
+
+---
+
+<a id="build-order"></a>
 # Build order
 
-| Phase | What you get at the end | Endpoints |
+| Phase | What it gives you | Endpoints | |
+|---|---|---|---|
+| **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1 built; #2–#7 | part |
+| **2** | The owner sets up their school, starts a trial and has full access | #8 | |
+| **3** | Forgot and change password | #9, #10, #11 | |
+| **4** | Staff join by invite, and the admin manages access | #12–#17 | |
+| **5** | Every school endpoint needs a sign-in | no new endpoint: the guard is switched on, `/local-user` becomes development-only, and the API tester's Sign in uses #4 | |
+| **6** | Your own platform sign-in | #18 | |
+
+**Why this order.** The guard comes after phases 1 to 4 on purpose. Switching it on first would lock
+everybody out of the API tester before there is a way back in.
+
+---
+
+# The rules that outrank everything else
+
+### The account comes before the school
+
+[`UserAccount`](../../models/identity/UserAccount.java) has no `schoolId`. The school is in
+[`SchoolMembership`](../../models/identity/SchoolMembership.java), and after sign-up there is none. Email and phone are
+**unique across the whole platform**, so sign-in never asks for a school: the email alone finds the
+person.
+
+### One person, one login, many schools
+
+A parent with children at two schools, or a teacher who is also a parent, has one password and several
+memberships. **One is open at a time.** Sign-in opens the one used most recently and [#17](#e17) switches.
+
+### A school can never take over a login
+
+Its admin changes only their own school's memberships, never the account. Codes go to the person's
+email. An admin sees a code only when the account has **no email and no other school**. Otherwise one
+school's admin could get into another school.
+
+### Two cookies, and how long they last
+
+Both are `HttpOnly` (scripts on the page cannot read them), `SameSite=Lax`, and `Secure` in production.
+
+| Cookie | What it holds | Lives |
 |---|---|---|
-| **1** | **Sign up, prove the email, sign in, sign out** — an owner with no school yet | #1, #2, #3, #4, #5, #6, #7 |
-| **2** | **Set up the school** — the owner gets their school, a trial, and full access | #8 |
-| **3** | **Forgot and change password** | #9, #10, #11 |
-| **4** | **Staff join by invite**, and the admin manages access | #12, #13, #14, #15, #16, #17 |
-| **5** | **Every school endpoint needs a sign-in** — the guard switched on, `/local-user` dev-only, the API tester's Sign in screen moved to #4 | the filter |
-| **6** | **Your own platform sign-in**, so `/platform/**` is protected too — one owner, credentials from server settings | `POST /platform/auth/sign-in` |
+| `idtoken` | The signed token every endpoint already reads, made by [`IdTokenCookie`](../../common/current/IdTokenCookie.java): `accountDocsId`, `sessionDocsId`, and once a school is open `membershipDocsId`, `schoolId` and, for staff, `staffDocsId` | **15 minutes**, so a stolen copy stops working soon |
+| `refreshtoken` | A long random value. Only its hash is saved. Swapped for a new one on every refresh, and sent only to `/auth/*` | **30 days** |
 
-The guard (phase 5) comes after 1–4 on purpose: switching it on first would lock everybody out of the
-API tester before there is a way back in.
+### Passwords
 
-**Permissions by role** (may a teacher publish report cards?) are **not** in this plan. They come
-after phase 6, reading the `roles` document that school setup writes.
+Stored with BCrypt, never as text, never logged and never sent back. 8 characters to 72 bytes, and not
+the person's own email or phone. **Five wrong ones lock the account for 15 minutes.**
 
-# Model changes — made 2026-12-17
+### Codes
 
-| Where | Change |
+6 random digits, one row per purpose, so a password reset cannot wipe out a waiting invite. Only a hash
+is saved, made with a secret kept on the server. Email and reset codes last **15 minutes**, invite codes
+**7 days**. **Five wrong tries and a code stops working.** A new one replaces the old one, and is
+refused within a minute of the last or after five in an hour.
+
+### Never say which part was wrong
+
+`INVALID_CREDENTIALS` covers an unknown email and a wrong password. `CODE_INVALID` covers wrong, used,
+expired and out of tries. [#9](#e9) always gives the same answer. Sign-up is the one exception: it has
+to say that an email is taken.
+
+### Email in development costs nothing
+
+With `app.mail.enabled=false` the email is written to the server log instead of sent.
+
+---
+
+# Things this module deliberately will not have
+
+- **Codes by SMS.** Every SMS in India costs money. `phoneVerifiedAt` is on the model for when there are paying schools.
+- **Full Spring Security.** One small filter and the BCrypt library do what is needed, and fit the resolvers and `ActionGate` that already exist.
+- **A `schoolId` on the account.** One login would then be one school only.
+- **A shared office login.** Every account is one named person, or "who approved this" has no answer.
+- **An admin choosing somebody's password.** They can pass on a code; the person chooses the password.
+- **Permissions by role**, such as "may a teacher publish report cards". They come after phase 6, reading the `roles` document that school setup writes.
+
+---
+
+# Debts and open questions
+
+### Settled on 2026-12-17
+
+| Question | Decision |
 |---|---|
-| [`SchoolMembership`](../../models/identity/SchoolMembership.java) | **New.** `schoolId`, `personType`, `personDocsId`, `roleKeys` and a status for one school, moved off the account. |
-| [`OneTimeCode`](../../models/identity/OneTimeCode.java) | **New.** One row per account and purpose, moved off the account. |
-| [`UserAccount`](../../models/identity/UserAccount.java) | Only the login now. `phoneVerifiedAt` added; language and time zone use `SchoolLocale` and `SchoolTimeZone`. |
-| [`AuthSession`](../../models/identity/AuthSession.java) | `schoolMembershipDocsId` added — what is open in this session. |
-| [`UserAccountStatus`](../../models/identity/enums/UserAccountStatus.java) | `LOCKED` removed; `lockedUntil` already says it. |
-| [`MembershipStatus`](../../models/identity/enums/MembershipStatus.java) | **New:** `INVITED`, `ACTIVE`, `SUSPENDED`, `ENDED`. |
+| How long sign-in lasts | 15 minutes for `idtoken`, 30 days for `refreshtoken` |
+| Which plan the trial uses | The one in `app.signup.trial-plan-code`. You make it with `POST /platform/plans/drafts` and publish it. Until it is set, [#8](#e8) answers `409 TRIAL_PLAN_NOT_SET` |
+| Is a new school live straight away | Yes |
+| Too many wrong passwords | Five, then 15 minutes |
+| What sign-up needs | An email. The phone is optional |
 
-The collections were empty when this was changed, so nothing had to be moved.
+### There is still no protection on the rest of the API
 
-# New server settings
+Until phase 5, `POST /local-user` gives anybody a token for any school. Signing up works, but nothing
+asks for it yet. **Do not put the API on the internet before phases 5 and 6.**
+
+### Nothing limits sign-ups from one computer
+
+The limits are per email. Somebody could sign up with hundreds of different emails and use up the day's
+free emails (about 300). It needs a limit per internet address before launch.
+
+### The unique indexes are not built automatically
+
+They are what stops two accounts sharing an email when two people press the button at the same moment.
+Those of `user_accounts` and `one_time_codes` were built in the development database on 2026-12-17. **A
+new database needs `app.mongo.sync-indexes=true` once.**
+
+### A second school for one owner
+
+[#8](#e8) refuses an account that already belongs to a school, so for now you make the second one.
+
+### The server settings
 
 | Setting | Development | Production |
 |---|---|---|
-| `app.mail.enabled` | `false` — codes go to the server log | `true` |
-| `spring.mail.host` / `port` / `username` / `password` | — | The free sending service's SMTP details (Brevo: `smtp-relay.brevo.com`, 587) |
-| `app.mail.from` | — | e.g. `no-reply@<your-domain>` |
-| `app.signup.trial-plan-code` | a plan you made | **The plan new schools trial on** |
-| `app.signup.trial-days` | `30` | `30` |
-| `app.auth.code-secret` | a built-in one (logs a warning) | **A long random value — required**, and different from the one below |
-| `app.local-user.jwt-secret` | the built-in one (logs a warning) | **A long random value — required.** Phase 5 refuses to start in production without it, because the built-in one would let anyone forge a sign-in. |
+| `app.mail.enabled` | `false`: codes go to the server log | `true` |
+| `app.mail.from` | not needed | such as `no-reply@<your-domain>` |
+| `spring.mail.host` `port` `username` `password` | not needed | from the free sending service (Brevo: `smtp-relay.brevo.com`, 587) |
+| `app.auth.code-secret` | a built-in one, with a warning | **a long random value**, different from the one below |
+| `app.local-user.jwt-secret` | a built-in one, with a warning | **a long random value.** The built-in one would let anybody forge a sign-in. Phase 5 will refuse to start without it |
+| `app.signup.trial-plan-code` | a plan you made | the plan new schools try. Read from phase 2 |
+| `app.signup.trial-days` | `30` | `30`. Read from phase 2 |
 
-# To settle before building
+---
 
-1. **15 minutes / 30 days** for the two cookies — fine for shared office computers?
-2. **The trial plan.** Setup needs a plan to start the trial on. The plan says: you create a normal
-   plan (`POST /platform/plans/drafts`, then publish it), and put its code in `app.signup.trial-plan-code`. Until that is
-   set, setup is refused with `TRIAL_PLAN_NOT_SET` rather than making a school nobody can use.
-3. **Is the school live straight after setup?** The plan says **yes** — setup also takes the school
-   to `ACTIVE`, so gate 1 lets the owner work at once. The alternative is you approving each school.
-4. **Lock for 15 minutes after 5 wrong passwords** — or longer?
-5. **Sign-up needs an email** (the code goes there), and the phone is optional. Adding staff already
-   asks for an email today, so #14 matters only for people saved without one — they sign in by phone, and the
-   admin passes the code on.
+# Appendix — what every API touches, field by field
+
+The same endpoints, with the fields each one reads and writes.
+
+Read **updates** as "changes an existing document", **insert** as "writes a new one", and **reads** as
+"looks at it but does not change it". The audit fields (`createdAt`, `updatedAt`, `createdByDocsId`,
+`updatedByDocsId`, `version`) are left out, because Spring Data fills them in on every write.
+
+**Only [#1](#e1) describes running code.** The others are the plan, and small details may change when
+they are built.
+
+## What each field can hold
+
+### `user_accounts` — [UserAccount](../../models/identity/UserAccount.java)
+
+| Field | Type | What can be in it |
+|---|---|---|
+| `fullName` | String, required | **Open** — up to 120 characters, trimmed. |
+| `normalizedEmail` | String, unique | Trimmed and in lower case. Empty for somebody with only a phone. Used by a finished account → `409 LOGIN_TAKEN`. |
+| `normalizedPhone` | String, unique | Always with the country code: `+919876543210`. Not a mobile number → `400 PHONE_NUMBER_INVALID`. At least one of email and phone must be there. |
+| `emailVerifiedAt` | Instant, optional | When the code was entered. |
+| `phoneVerifiedAt` | Instant, optional | **Nothing writes it.** It waits for SMS. |
+| `passwordHash` | String, optional | BCrypt. Empty while `INVITED`. Never on a response. |
+| `passwordChangedAt` | Instant, optional | A session that started before this is over. |
+| `status` | [UserAccountStatus](../../models/identity/enums/UserAccountStatus.java), required | `PENDING_VERIFICATION` from #1, `INVITED` from #12, then `ACTIVE` from #2 or #13. `SUSPENDED` and `DISABLED` are for the platform, and **no endpoint sets them yet**. |
+| `failedLoginCount` `lockedUntil` | Integer, Instant | Wrong passwords in a row, and until when sign-in is refused. Both cleared by a good sign-in. |
+| `mustChangePassword` `twoFactorRequired` | Boolean | `false`. **Nothing sets either to `true` yet.** |
+| `lastLoginAt` | Instant, optional | Last good sign-in. |
+| `preferredLanguage` `timeZone` | enums, optional | **Nothing writes them yet.** |
+| `statusChangedByDocsId` `statusChangedAt` `statusReason` | optional | Who turned the account off, when and why. **Nothing writes them yet.** |
+
+### `school_memberships` — [SchoolMembership](../../models/identity/SchoolMembership.java)
+
+| Field | Type | What can be in it |
+|---|---|---|
+| `userAccountDocsId` | String, required | The login. |
+| `personType` | [PersonType](../../models/identity/enums/PersonType.java), required | `STAFF`, `GUARDIAN` or `STUDENT`. **Only `STAFF` has an endpoint in this plan.** |
+| `personDocsId` | String, required | Their Staff, Guardian or Student record. One person has at most one login. |
+| `roleKeys` | List | Keys of active roles of **this** school. Empty means they can open the school and do nothing. |
+| `status` | [MembershipStatus](../../models/identity/enums/MembershipStatus.java), required | `INVITED` (#12) → `ACTIVE` (#13) → `SUSPENDED` or `ENDED` (#16). #8 starts at `ACTIVE`. |
+| `joinedAt` `lastUsedAt` | Instant, optional | When they joined, and when they last opened this school. |
+| `statusChangedByDocsId` `statusChangedAt` `statusReason` | optional | Who changed it, when and why. |
+
+### `one_time_codes` — [OneTimeCode](../../models/identity/OneTimeCode.java)
+
+| Field | Type | What can be in it |
+|---|---|---|
+| `userAccountDocsId` | String, required | Whose code it is. |
+| `purpose` | [OneTimeCodePurpose](../../models/identity/enums/OneTimeCodePurpose.java), required | `VERIFY_EMAIL`, `RESET_PASSWORD` or `INVITE`. A code for one is refused for another. |
+| `schoolMembershipDocsId` | String, optional | Only for `INVITE`. |
+| `codeHash` | String, required | HMAC-SHA256 with the server's secret. The code itself is never saved. |
+| `expiresAt` | Instant, required | 15 minutes, or 7 days for an invite. MongoDB removes the row about a day later. |
+| `wrongTries` | Integer, required | 0 to 5. At five the code stops working. |
+| `lastRequestedAt` `requestCount` `requestCountStartedAt` | required | What the "one a minute, five an hour" limit reads. |
+
+### `auth_sessions` — [AuthSession](../../models/identity/AuthSession.java)
+
+| Field | Type | What can be in it |
+|---|---|---|
+| `userAccountDocsId` | String, required | Who is signed in. |
+| `schoolId` `schoolMembershipDocsId` | String, optional | What is open. Both empty before school setup. |
+| `refreshTokenHash` | String, required, unique | Only the hash. Changes on every refresh. |
+| `deviceName` `userAgent` `ipAddress` | String, optional | Where the sign-in came from. |
+| `authenticatedAt` `lastSeenAt` `expiresAt` | Instant, required | When it began, was last used, and ends. |
+| `active` `endedAt` | Boolean, Instant | Open or closed, and since when. |
+| `endReason` | [SessionEndReason](../../models/identity/enums/SessionEndReason.java), optional | `SIGNED_OUT`, `EXPIRED`, `ENDED_BY_ADMIN`, `PASSWORD_CHANGED` or `ACCOUNT_CLOSED`. |
+| `endedByDocsId` | String, optional | Who closed it, when it was not the person. |
+
+## Every refusal
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_FAILED` | A needed field is missing, or is the wrong shape. `fieldErrors` names each one. |
+| 400 | `PHONE_NUMBER_INVALID` | The phone is not a mobile number. |
+| 400 | `PASSWORD_TOO_WEAK` | Under 8 characters, or the same as the email or phone. |
+| 400 | `PASSWORD_TOO_LONG` | Over 72 bytes, which is all BCrypt reads. |
+| 400 | `CODE_INVALID` | Wrong, used, expired, made for something else, or out of tries. |
+| 401 | `INVALID_CREDENTIALS` | Unknown email or phone, or wrong password. |
+| 401 | `NOT_SIGNED_IN` | No good `idtoken` where one is needed. |
+| 401 | `SESSION_ENDED` | [#7](#e7) with a session that was signed out, expired or replaced. |
+| 403 | `EMAIL_NOT_VERIFIED` | The right password, but the sign-up code was never entered. |
+| 403 | `ACCOUNT_NOT_ACTIVE` | The account is `SUSPENDED` or `DISABLED`. |
+| 403 | `MEMBERSHIP_NOT_ACTIVE` | [#17](#e17) to a school where they are not `ACTIVE`. |
+| 403 | `NOT_ALLOWED` | [#12](#e12) and [#14](#e14) to [#16](#e16) by somebody without `SCHOOL_ADMIN`. |
+| 409 | `LOGIN_TAKEN` | Sign-up with an email or phone a finished account has. |
+| 409 | `CONCURRENT_MODIFICATION` | Two changes at the same moment. Try again. |
+| 409 | `ACCOUNT_LOCKED` | Five wrong passwords. The message says when it opens again. |
+| 409 | `SCHOOL_ALREADY_SET_UP` | [#8](#e8) by an account that already belongs to a school. |
+| 409 | `SUBDOMAIN_TAKEN` | [#8](#e8) with a subdomain another school has. |
+| 409 | `TRIAL_PLAN_NOT_SET` | [#8](#e8) while the server has no trial plan. |
+| 409 | `ALREADY_HAS_LOGIN` | [#12](#e12) for somebody who already has one here. |
+| 409 | `CODE_GOES_TO_EMAIL` | [#14](#e14) for somebody who has an email. |
+| 409 | `BELONGS_TO_ANOTHER_SCHOOL` | [#14](#e14) for somebody with another school. |
+| 409 | `LAST_ADMIN` | [#16](#e16) on the only person who can manage access. |
+| 429 | `CODE_REQUESTED_TOO_OFTEN` | A new code within a minute of the last, or a sixth in an hour. |
+
+## Sign up and sign in  ·  #1–#7
+
+<a id="e1"></a>
+**[#1](#t1) · `POST /auth/sign-up`** — built
+
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail`, `normalizedPhone`, `status` — is the email or phone already used, and by a finished account or an unfinished one
+- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *reads*: `lastRequestedAt`, `requestCount`, `requestCountStartedAt` — only when the email has an unfinished account
+- [`user_accounts`](../../models/identity/UserAccount.java) — *updates*: `normalizedPhone` = empty, on **another** unfinished account that was holding the same phone
+- [`user_accounts`](../../models/identity/UserAccount.java) — *insert or updates*: `fullName`, `normalizedEmail`, `normalizedPhone`, `passwordHash`, `passwordChangedAt`, `status` = `PENDING_VERIFICATION`
+- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *insert or updates*: `userAccountDocsId`, `purpose` = `VERIFY_EMAIL`, `codeHash`, `expiresAt`, `wrongTries` = 0, `lastRequestedAt`, `requestCount`, `requestCountStartedAt`
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+{
+  "fullName": "Sunita Rao",            // REQUIRED, max 120
+  "emailAddress": "sunita@gmail.com",  // REQUIRED, max 254
+  "password": "Blue-Mango-42",         // REQUIRED, 8 to 72
+
+  "phoneNumber": "98765 43210"         // optional, max 30
+}
+</pre></td>
+<td><pre>
+201 Created
+
+{
+  "userAccountDocsId": "6b23c24fc583b4b9a6ef3c6b",
+  "status": "PENDING_VERIFICATION",
+  "codeEmailed": true,
+  "nextStep": "We sent a 6-digit code to sunita@gmail.com. It works for 15 minutes."
+}
+
+400 VALIDATION_FAILED        — a field is missing
+400 PHONE_NUMBER_INVALID     — not a mobile number
+400 PASSWORD_TOO_WEAK        — under 8, or it is the
+                               email or phone
+400 PASSWORD_TOO_LONG        — over 72 bytes
+409 LOGIN_TAKEN              — a finished account has
+                               that email or phone
+409 CONCURRENT_MODIFICATION  — sent twice at the same
+                               moment; one worked
+429 CODE_REQUESTED_TOO_OFTEN — within a minute, or a
+                               sixth in an hour
+</pre></td>
+</tr>
+</table>
+
+**Every field on the request**
+
+| Field | Required | What it accepts, and what its absence means |
+|---|---|---|
+| `fullName` | **yes** | Max 120. The person's own name, not the school's. |
+| `emailAddress` | **yes** | Saved trimmed and in lower case, so `Sunita@Gmail.com` and `sunita@gmail.com` are one login. The code goes here. |
+| `password` | **yes** | At least 8 characters, at most 72 bytes, and not the email or phone. Only its BCrypt hash is saved. It is never logged and never sent back. |
+| `phoneNumber` | no | `98765 43210` is saved as `+919876543210`. A 10-digit number is read as Indian; any other country needs its `+` code. Left out means they sign in by email only. |
+
+**Signing up again before entering the code is allowed.** It changes the unfinished account: new name,
+phone and password, and a new code. The id stays the same. Nobody has proved the email is theirs yet,
+so refusing would let anybody block somebody else's email by typing it first.
+
+**An unfinished account does not keep its phone.** Somebody who mistyped their email can start again
+with the same number.
+
+**`codeEmailed` is `false` in two cases**, and `nextStep` says which: the mail server could not be
+reached, or email is switched off and the code is in the server log. The account is saved either way.
+
+**No `Location` header.** There is no address that reads an account by its id, only [#5](#e5).
+
+**Tests.** 20 cases were run against the running app on 2026-12-17, including five sign-ups with one
+email at the same moment (one account was made). Email was sent to a test mail server on the same
+machine, not yet through the real sending service. There are no automated tests.
+
+<a id="e2"></a>
+**[#2](#t2) · `POST /auth/verify-email`** — planned
+
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail`, `status`, `passwordHash`
+- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *reads*: `codeHash`, `expiresAt`, `wrongTries`
+- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *updates*: `wrongTries` + 1 on a wrong code. *Deleted* on the right one, so it works once
+- [`user_accounts`](../../models/identity/UserAccount.java) — *updates*: `status` = `ACTIVE`, `emailVerifiedAt`, `lastLoginAt`
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *insert*: the new session, with no `schoolId`
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+{
+  "emailAddress": "sunita@gmail.com",  // REQUIRED
+  "code": "482913",                    // REQUIRED, 6 digits
+  "password": "Blue-Mango-42"          // REQUIRED
+}
+</pre></td>
+<td><pre>
+200 OK — the same body as #5
+Sets the idtoken and refreshtoken cookies.
+
+{
+  "userAccountDocsId": "6b23c24fc583b4b9a6ef3c6b",
+  "fullName": "Sunita Rao",
+  "emailAddress": "sunita@gmail.com",
+  "phoneNumber": "+919876543210",
+  "status": "ACTIVE",
+  "current": null,
+  "memberships": [],
+  "needsSchoolSetup": true,
+  "mustChangePassword": false
+}
+
+400 CODE_INVALID — wrong, used, expired, or
+                   out of tries
+</pre></td>
+</tr>
+</table>
+
+**Every field on the request**
+
+| Field | Required | What it accepts, and what its absence means |
+|---|---|---|
+| `emailAddress` | **yes** | The one used at sign-up. |
+| `code` | **yes** | Text, not a number, so `048213` keeps its zero. |
+| `password` | **yes** | The password chosen at sign-up. See below. |
+
+**It asks for the password as well as the code.** Without it, somebody could sign up with your email and
+their own password, and you would open the account for them by entering the code. This changed on
+2026-12-17; the first plan asked for the code only.
+
+<a id="e3"></a>
+**[#3](#t3) · `POST /auth/resend-code`** — planned
+
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail`, `status`
+- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *reads*: `lastRequestedAt`, `requestCount`, `requestCountStartedAt`
+- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *insert or updates*: new `codeHash` and `expiresAt`, `wrongTries` = 0, and the count
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+{
+  "emailAddress": "sunita@gmail.com",  // REQUIRED
+  "purpose": "VERIFY_EMAIL"            // REQUIRED
+}
+</pre></td>
+<td><pre>
+200 OK
+
+{
+  "nextStep": "If that email is waiting for a code, a new one is on its way."
+}
+
+429 CODE_REQUESTED_TOO_OFTEN
+</pre></td>
+</tr>
+</table>
+
+**Every field on the request**
+
+| Field | Required | What it accepts, and what its absence means |
+|---|---|---|
+| `emailAddress` | **yes** | Where the code goes. |
+| `purpose` | **yes** | `VERIFY_EMAIL` or `RESET_PASSWORD`. `INVITE` is refused: an invite is sent again by the school, with [#12](#e12). |
+
+**The old code stops working** as soon as a new one is made.
+
+**To settle when it is built:** the `429` shows that an email has an account, which [#9](#e9) takes care not to show. Either both hide it or neither does.
+
+<a id="e4"></a>
+**[#4](#t4) · `POST /auth/sign-in`** — planned
+
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail` or `normalizedPhone`, `passwordHash`, `status`, `lockedUntil`
+- [`user_accounts`](../../models/identity/UserAccount.java) — *updates*: `failedLoginCount` + 1 on a wrong password, and `lockedUntil` on the fifth. On the right one, the count goes back to 0 and `lastLoginAt` is set
+- [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: every row of this account; *updates*: `lastUsedAt` on the one that is opened
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *insert*: `userAccountDocsId`, `schoolId`, `schoolMembershipDocsId`, `refreshTokenHash`, `deviceName`, `userAgent`, `ipAddress`, `authenticatedAt`, `lastSeenAt`, `expiresAt`
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+{
+  "login": "sunita@gmail.com",   // REQUIRED, email or phone
+  "password": "Blue-Mango-42"    // REQUIRED
+}
+</pre></td>
+<td><pre>
+200 OK — the same body as #5
+Sets the idtoken and refreshtoken cookies.
+
+401 INVALID_CREDENTIALS — unknown login, or wrong
+                          password
+403 EMAIL_NOT_VERIFIED  — the code was never entered
+403 ACCOUNT_NOT_ACTIVE  — SUSPENDED or DISABLED
+409 ACCOUNT_LOCKED      — five wrong passwords
+</pre></td>
+</tr>
+</table>
+
+**Every field on the request**
+
+| Field | Required | What it accepts, and what its absence means |
+|---|---|---|
+| `login` | **yes** | One box for both. `98765 43210` and `+919876543210` find the same account. |
+| `password` | **yes** | Compared with the BCrypt hash. |
+
+**One message for an unknown email and a wrong password**, so nobody can test which emails exist here.
+`EMAIL_NOT_VERIFIED` and `ACCOUNT_NOT_ACTIVE` are said only after the right password.
+
+<a id="e5"></a>
+**[#5](#t5) · `GET /auth/me`** — planned
+
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `fullName`, `normalizedEmail`, `normalizedPhone`, `status`, `mustChangePassword`
+- [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: every row of this account
+- [`schools`](../../models/core/School.java) — *reads*: `schoolName`, `subdomain` of each of those schools
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+Cookie:  idtoken=…
+
+No body — GET.
+</pre></td>
+<td><pre>
+200 OK
+
+{
+  "userAccountDocsId": "6b23c24fc583b4b9a6ef3c6b",
+  "fullName": "Sunita Rao",
+  "emailAddress": "sunita@gmail.com",
+  "phoneNumber": "+919876543210",
+  "status": "ACTIVE",
+  "current": null,
+  "memberships": [],
+  "needsSchoolSetup": true,
+  "mustChangePassword": false
+}
+
+With a school, "current" is the open one, and
+"memberships" lists all of them, each like this:
+
+{
+  "schoolMembershipDocsId": "67b11223dc3f7d0099887766",
+  "schoolId": "6a9e598382db56ca8afb6086",
+  "schoolName": "Green Valley School",
+  "subdomain": "green-valley",
+  "personType": "STAFF",
+  "personDocsId": "67aa15d9dc3f7d0044444444",
+  "roleKeys": ["SCHOOL_ADMIN"],
+  "status": "ACTIVE"
+}
+
+401 NOT_SIGNED_IN
+</pre></td>
+</tr>
+</table>
+
+**No request fields.** The two answers that decide what the app shows:
+
+| Field | What it answers |
+|---|---|
+| `needsSchoolSetup` | `true` when they belong to no school at all. The app shows the setup form ([#8](#e8)). |
+| `current` | The school that is open now, or `null`. |
+| `mustChangePassword` | `true` means ask for a new password ([#11](#e11)) before anything else. |
+
+<a id="e6"></a>
+**[#6](#t6) · `POST /auth/sign-out`** — planned
+
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *updates*: `active` = false, `endedAt`, `endReason` = `SIGNED_OUT`
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+Cookie:  refreshtoken=…
+
+No body — POST with nothing.
+</pre></td>
+<td><pre>
+204 No Content
+Clears the idtoken and refreshtoken cookies.
+</pre></td>
+</tr>
+</table>
+
+**No request fields.** Signing out twice is not an error: the cookies are cleared again.
+
+<a id="e7"></a>
+**[#7](#t7) · `POST /auth/refresh`** — planned
+
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *reads*: `refreshTokenHash`, `active`, `expiresAt`, `authenticatedAt`
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `status`, `passwordChangedAt` — a session older than the last password change is refused
+- [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: `status` — is the open school still allowed
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *updates*: `refreshTokenHash`, `lastSeenAt`
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+Cookie:  refreshtoken=…
+
+No body — POST with nothing.
+</pre></td>
+<td><pre>
+200 OK
+Sets the idtoken and refreshtoken cookies.
+
+{ "expiresAt": "2026-12-17T11:21:56Z" }
+
+401 SESSION_ENDED — signed out, expired or replaced
+</pre></td>
+</tr>
+</table>
+
+**No request fields.** This is the moment a suspension or a new password reaches a device that is already signed in.
+
+## Set up the school  ·  #8
+
+<a id="e8"></a>
+**[#8](#t8) · `POST /auth/school-setup`** — planned
+
+- [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: does this account already belong to a school
+- [`schools`](../../models/core/School.java) — *reads*: `subdomain` — is it free; *insert*: the school, then `status` = `ACTIVE` and `activatedAt`
+- [`number_sequences`](../../models/institution/NumberSequence.java), [`roles`](../../models/identity/Role.java) — *insert*: what [core #2](../core/README.md#e2) makes
+- [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: the plan named in `app.signup.trial-plan-code`
+- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *insert*: a trial of `app.signup.trial-days`
+- [`staff`](../../models/people/staff/Staff.java) — *insert*: the owner, from the account's `fullName`, email and phone, and the `you` part
+- [`school_memberships`](../../models/identity/SchoolMembership.java) — *insert*: `personType` = `STAFF`, `personDocsId`, `roleKeys` = `["SCHOOL_ADMIN"]`, `status` = `ACTIVE`, `joinedAt`, `lastUsedAt`
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *updates*: `schoolId`, `schoolMembershipDocsId`
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+{
+  "school": {
+    "schoolName": "Green Valley School",  // REQUIRED, max 200
+    "subdomain": "green-valley",          // REQUIRED, max 63
+    "defaultLocale": "en-IN",             // REQUIRED
+    "defaultTimeZone": "Asia/Kolkata",    // REQUIRED
+    "countryCode": "IN",                  // REQUIRED
+
+    "phoneNumber": "+91 98765 43210",     // optional
+    "emailAddress": "office@gvs.edu.in",  // optional
+    "addressLine": "12 Mill Road",        // optional
+    "city": "Pune",                       // optional
+    "stateOrProvince": "Maharashtra",     // optional
+    "postalCode": "411001"                // optional
+  },
+  "you": {
+    "dateOfBirth": "1980-04-12",          // REQUIRED
+    "gender": "FEMALE",                   // REQUIRED
+    "phoneNumber": "98765 43210"          // if sign-up had none
+  }
+}
+</pre></td>
+<td><pre>
+200 OK — the same body as #5, with the school
+filled in and "needsSchoolSetup": false
+A new idtoken that carries the schoolId.
+
+409 SCHOOL_ALREADY_SET_UP — they already belong to a
+                            school
+409 SUBDOMAIN_TAKEN       — another school has it
+409 TRIAL_PLAN_NOT_SET    — no trial plan in the
+                            server settings
+401 NOT_SIGNED_IN
+</pre></td>
+</tr>
+</table>
+
+**Every field on the request**
+
+| Field | Required | What it accepts, and what its absence means |
+|---|---|---|
+| `school` | **yes** | The same fields and rules as [core #1](../core/README.md#e1), without `accountHolderName`: that is the account's `fullName`. |
+| `you.dateOfBirth`, `you.gender` | **yes** | A Staff record needs both, and sign-up did not ask. |
+| `you.phoneNumber` | only if sign-up had none | A Staff record needs a phone. |
+
+**All or nothing.** If one part fails, no school is left half made.
+
+**The school is live straight away**, so the owner can work at once. Nobody approves it first.
+
+## Forgot and change password  ·  #9–#11
+
+<a id="e9"></a>
+**[#9](#t9) · `POST /auth/forgot-password`** — planned
+
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail`, `status` — a code is made only for an `ACTIVE` account
+- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *insert or updates*: `purpose` = `RESET_PASSWORD`, `codeHash`, `expiresAt` and the count
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+{
+  "emailAddress": "sunita@gmail.com"   // REQUIRED
+}
+</pre></td>
+<td><pre>
+200 OK — always
+
+{
+  "nextStep": "If that email has an account, a code is on its way."
+}
+</pre></td>
+</tr>
+</table>
+
+**Every field on the request**
+
+| Field | Required | What it accepts, and what its absence means |
+|---|---|---|
+| `emailAddress` | **yes** | Where the code goes. Somebody with no email asks their school for a code, [#14](#e14). |
+
+**No phone, because SMS costs money in India.** It comes later, when there are paying schools.
+
+<a id="e10"></a>
+**[#10](#t10) · `POST /auth/reset-password`** — planned
+
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail` or `normalizedPhone`, `status`
+- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *reads*: `codeHash`, `expiresAt`, `wrongTries`; *deleted* once used
+- [`user_accounts`](../../models/identity/UserAccount.java) — *updates*: `passwordHash`, `passwordChangedAt`, `failedLoginCount` = 0, `lockedUntil` = empty, `mustChangePassword` = false
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *updates*: every open session ended, `endReason` = `PASSWORD_CHANGED`; *insert*: one for this device
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+{
+  "login": "sunita@gmail.com",      // REQUIRED, email or phone
+  "code": "482913",                 // REQUIRED
+  "newPassword": "Green-Apple-77"   // REQUIRED
+}
+</pre></td>
+<td><pre>
+200 OK — the same body as #5
+Sets the idtoken and refreshtoken cookies.
+
+400 CODE_INVALID
+400 PASSWORD_TOO_WEAK
+400 PASSWORD_TOO_LONG
+</pre></td>
+</tr>
+</table>
+
+**Every field on the request**
+
+| Field | Required | What it accepts, and what its absence means |
+|---|---|---|
+| `login` | **yes** | A phone works too, for somebody whose code came from their school. |
+| `code` | **yes** | From the email, or from the school ([#14](#e14)). |
+| `newPassword` | **yes** | The same rules as [#1](#e1). |
+
+<a id="e11"></a>
+**[#11](#t11) · `POST /auth/change-password`** — planned
+
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `passwordHash`; *updates*: `passwordHash`, `passwordChangedAt`, `mustChangePassword` = false
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *updates*: every other open session ended, `endReason` = `PASSWORD_CHANGED`
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+{
+  "currentPassword": "Blue-Mango-42",  // REQUIRED
+  "newPassword": "Green-Apple-77"      // REQUIRED
+}
+</pre></td>
+<td><pre>
+204 No Content
+
+401 INVALID_CREDENTIALS — the current one is wrong
+400 PASSWORD_TOO_WEAK
+401 NOT_SIGNED_IN
+</pre></td>
+</tr>
+</table>
+
+**Every field on the request**
+
+| Field | Required | What it accepts, and what its absence means |
+|---|---|---|
+| `currentPassword` | **yes** | So somebody who finds an open laptop cannot take the account. |
+| `newPassword` | **yes** | The same rules as [#1](#e1). |
+
+## Staff access  ·  #12–#17
+
+<a id="e12"></a>
+**[#12](#t12) · `POST /schools/current/staff/{staffId}/user-account`** — planned
+
+- [`staff`](../../models/people/staff/Staff.java) — *reads*: `fullName`, `emailAddress`, `phoneNumber`
+- [`roles`](../../models/identity/Role.java) — *reads*: every `roleKey` must be an active role of this school
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: does this email or phone already have a login; *insert*: one with `status` = `INVITED` when it does not
+- [`school_memberships`](../../models/identity/SchoolMembership.java) — *insert*: `personType` = `STAFF`, `personDocsId`, `roleKeys`, `status` = `INVITED`
+- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *insert*: `purpose` = `INVITE`, `schoolMembershipDocsId`, `codeHash`, `expiresAt`
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+Path:  {staffId}
+
+{
+  "roleKeys": ["TEACHER"]   // REQUIRED
+}
+</pre></td>
+<td><pre>
+200 OK
+
+{
+  "schoolMembershipDocsId": "67b11223dc3f7d0099887766",
+  "status": "INVITED",
+  "inviteExpiresAt": "2026-12-24T11:06:56Z",
+  "emailed": true,
+  "inviteCode": null
+}
+
+409 ALREADY_HAS_LOGIN — this person already has one
+403 NOT_ALLOWED       — not a SCHOOL_ADMIN
+</pre></td>
+</tr>
+</table>
+
+**Every field on the request**
+
+| Field | Required | What it accepts, and what its absence means |
+|---|---|---|
+| `roleKeys` | **yes** | What they may do in this school. The email and phone are not asked: they come from the Staff record. |
+
+**`inviteCode` is filled in only when there is no email and no other school.** In every other case the admin never sees the code.
+
+<a id="e13"></a>
+**[#13](#t13) · `POST /auth/accept-invite`** — planned
+
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail` or `normalizedPhone`, `status`, `passwordHash`
+- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *reads*: `codeHash`, `expiresAt`, `wrongTries`; *deleted* once used
+- [`user_accounts`](../../models/identity/UserAccount.java) — *updates*, for a new login: `passwordHash`, `passwordChangedAt`, `status` = `ACTIVE`, and `emailVerifiedAt` when the code was emailed
+- [`school_memberships`](../../models/identity/SchoolMembership.java) — *updates*: `status` = `ACTIVE`, `joinedAt`, `lastUsedAt`
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *insert*: a session with this school open
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+{
+  "login": "priya@school.in",    // REQUIRED, email or phone
+  "code": "482913",              // REQUIRED
+  "password": "Green-Apple-77"   // REQUIRED
+}
+</pre></td>
+<td><pre>
+200 OK — the same body as #5
+Sets the idtoken and refreshtoken cookies.
+
+400 CODE_INVALID
+400 PASSWORD_TOO_WEAK   — a new login
+401 INVALID_CREDENTIALS — an existing login, wrong
+                          password
+</pre></td>
+</tr>
+</table>
+
+**Every field on the request**
+
+| Field | Required | What it accepts, and what its absence means |
+|---|---|---|
+| `login` | **yes** | The email or phone the school invited. |
+| `code` | **yes** | From the invite. |
+| `password` | **yes** | A **new** one for a new login. **Their own** for somebody who already has one, so an invite can never change it. |
+
+<a id="e14"></a>
+**[#14](#t14) · `POST /schools/current/memberships/{membershipId}/password-code`** — planned
+
+- [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: the row must be in this school, and the account must have no other school
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail` — must be empty
+- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *insert or updates*: `purpose` = `RESET_PASSWORD`, `codeHash`, `expiresAt` and the count
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+Path:  {membershipId}
+
+No body — POST with nothing.
+</pre></td>
+<td><pre>
+200 OK
+
+{
+  "code": "482913",
+  "expiresAt": "2026-12-17T11:21:56Z"
+}
+
+409 CODE_GOES_TO_EMAIL        — they have an email, so
+                                they use #9
+409 BELONGS_TO_ANOTHER_SCHOOL — this school may not
+                                open that login
+403 NOT_ALLOWED
+</pre></td>
+</tr>
+</table>
+
+**No request fields.** Adding staff already asks for an email today, so this is only for people saved
+without one.
+
+<a id="e15"></a>
+**[#15](#t15) · `GET /schools/current/memberships?status=&roleKey=`** — planned
+
+- [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: every row of this school, filtered by `status` and `roleKeys`
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `fullName` and `lastLoginAt` of each
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+Query:  status   optional, one MembershipStatus
+        roleKey  optional, such as TEACHER
+
+No body — GET.
+</pre></td>
+<td><pre>
+200 OK — the exact row is settled when it is built
+
+[
+  {
+    "schoolMembershipDocsId": "67b11223dc3f7d0099887766",
+    "fullName": "Priya Sharma",
+    "personType": "STAFF",
+    "personDocsId": "67aa15d9dc3f7d0044444444",
+    "roleKeys": ["TEACHER"],
+    "status": "ACTIVE",
+    "version": 3
+  }
+]
+
+403 NOT_ALLOWED
+</pre></td>
+</tr>
+</table>
+
+**No request body.** `version` is on every row because [#16](#e16) needs it.
+
+<a id="e16"></a>
+**[#16](#t16) · `POST /schools/current/memberships/{membershipId}/suspend` · `POST /schools/current/memberships/{membershipId}/resume` · `POST /schools/current/memberships/{membershipId}/end`** — planned
+
+- [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: `status`, `roleKeys`, and whether anybody else can still manage access
+- [`school_memberships`](../../models/identity/SchoolMembership.java) — *updates*: `status` = `SUSPENDED`, `ACTIVE` or `ENDED`, `statusChangedByDocsId`, `statusChangedAt`, `statusReason`
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *updates*, on suspend and end: the sessions open in this school, `endReason` = `ACCOUNT_CLOSED`
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+Path:  {membershipId}
+
+{
+  "reason": "Left in December.",  // REQUIRED to suspend or end
+  "version": 3                    // REQUIRED
+}
+</pre></td>
+<td><pre>
+200 OK — the row, as in #15
+
+409 LAST_ADMIN  — nobody else could manage access
+409 CONCURRENT_MODIFICATION — version is out of date
+403 NOT_ALLOWED
+</pre></td>
+</tr>
+</table>
+
+**Every field on the request**
+
+| Field | Required | What it accepts, and what its absence means |
+|---|---|---|
+| `reason` | to suspend or end | Why. Kept on the row as `statusReason`. |
+| `version` | **yes** | From [#15](#e15). |
+
+**It can take up to 15 minutes to reach them.** Their sessions end at once, but an `idtoken` already given out works until it runs out.
+
+<a id="e17"></a>
+**[#17](#t17) · `POST /auth/switch-school`** — planned
+
+- [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: the row must be this account's and `ACTIVE`; *updates*: `lastUsedAt`
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *updates*: `schoolId`, `schoolMembershipDocsId`
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+{
+  "schoolMembershipDocsId": "67b11223dc3f7d0099887766"  // REQUIRED
+}
+</pre></td>
+<td><pre>
+200 OK — the same body as #5
+A new idtoken for the school just opened.
+
+403 MEMBERSHIP_NOT_ACTIVE — INVITED, SUSPENDED or
+                            ENDED
+401 NOT_SIGNED_IN
+</pre></td>
+</tr>
+</table>
+
+**Every field on the request**
+
+| Field | Required | What it accepts, and what its absence means |
+|---|---|---|
+| `schoolMembershipDocsId` | **yes** | One of the rows from [#5](#e5). Not a school id, because one person can be both staff and a parent in one school. |
+
+## Platform sign-in  ·  #18
+
+<a id="e18"></a>
+**[#18](#t18) · `POST /platform/auth/sign-in`** — planned
+
+- Nothing in the database. The login comes from the server settings.
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+Settled when it is built.
+</pre></td>
+<td><pre>
+Settled when it is built.
+</pre></td>
+</tr>
+</table>
+
+**The last phase on purpose.** There is one platform owner, so it needs no collection of its own.
