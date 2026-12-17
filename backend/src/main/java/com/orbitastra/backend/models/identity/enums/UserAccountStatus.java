@@ -1,28 +1,26 @@
 package com.orbitastra.backend.models.identity.enums;
 
 /**
- * Whether a login can be used right now.
+ * Whether a login can be used at all. Whether it can be used in one particular school is
+ * MembershipStatus.
  *
- * <p>LOCKED and SUSPENDED look the same to the person trying to log in, but they
- * are not the same thing. LOCKED is the system protecting itself after too many
- * wrong passwords, and it clears on its own. SUSPENDED is a person deciding this
- * account should stop working, and only a person can undo it.
+ * <p>There is no LOCKED status. Too many wrong passwords sets {@code UserAccount.lockedUntil},
+ * which clears by itself, and keeping the same fact in two places would let them disagree.
  */
 public enum UserAccountStatus {
+
     /** Signed up, but has not yet entered the code sent to their email. */
     PENDING_VERIFICATION,
-    /** Created and sent to the person, but they have not set a password yet. */
+
+    /** Made by a school's invite. The person has not set a password yet. */
     INVITED,
 
     /** Working normally. */
     ACTIVE,
 
-    /** Turned off by an administrator, and only an administrator can turn it back on. */
+    /** Turned off by the platform for now. A school cannot do this; it suspends the membership. */
     SUSPENDED,
 
-    /** Held shut after too many wrong passwords. Opens again by itself. */
-    LOCKED,
-
-    /** Closed for good, usually because the person has left the school. */
+    /** Closed for good. */
     DISABLED
 }

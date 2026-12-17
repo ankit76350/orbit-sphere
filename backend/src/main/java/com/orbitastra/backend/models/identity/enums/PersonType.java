@@ -1,11 +1,11 @@
 package com.orbitastra.backend.models.identity.enums;
 
 /**
- * What kind of person a login belongs to.
+ * What kind of person somebody is in one school.
  *
- * <p>An account is always for a real person who already exists in the system. This
- * field says which collection {@code UserAccount.personDocsId} points at, so the
- * account can be joined back to the staff member, parent or student it belongs to.
+ * <p>A membership is always for a real person who already exists in the school. This
+ * field says which collection {@code SchoolMembership.personDocsId} points at, so the
+ * membership can be joined back to the staff member, parent or student it belongs to.
  *
  * <p>There is no type for a shared office login. Every account belongs to one
  * named person, because otherwise "who approved this" has no answer.

@@ -20,6 +20,6 @@ public enum SessionEndReason {
     /** Ended because the password was changed, which signs out every device. */
     PASSWORD_CHANGED,
 
-    /** Ended because the account was suspended or closed. */
+    /** Ended because the account, or the membership the session was using, was suspended or closed. */
     ACCOUNT_CLOSED
 }

@@ -43,7 +43,7 @@ import lombok.experimental.SuperBuilder;
  * not before. How long to keep them is a service setting, not a model one.
  *
  * <p>The service checks that a session is refused once the account is suspended
- * or closed, and that a session which started before
+ * or closed, or the membership it is using is no longer ACTIVE, and that a session which started before
  * {@code UserAccount.passwordChangedAt} is treated as closed even if its own end
  * time has not arrived.
  */
@@ -67,11 +67,17 @@ import lombok.experimental.SuperBuilder;
 @AllArgsConstructor
 public class AuthSession extends AuditedDocument {
 
-    // Links to School.id. Empty for someone who has signed up but not yet set up their school —
-    // the same as UserAccount.schoolId, which is why this no longer extends SchoolBase
-    // (2026-11-30). Example: "67aa15d9dc3f7d0033333333"
+    // Links to School.id — the school open in this session. Empty for someone who has signed up
+    // but not yet set up their school, which is why this does not extend SchoolBase.
+    // Example: "67aa15d9dc3f7d0033333333"
     @Indexed
     private String schoolId;
+
+    // Links to SchoolMembership.id — who they are in that school, and so which roles count.
+    // Changes together with schoolId when they switch. Empty when schoolId is.
+    // Example: "67b11223dc3f7d0099887766"
+    @Indexed
+    private String schoolMembershipDocsId;
 
     // Links to UserAccount.id. Example: "67b11223dc3f7d0011223344"
     @NotBlank

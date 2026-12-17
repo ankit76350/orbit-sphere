@@ -56,7 +56,7 @@ import lombok.experimental.SuperBuilder;
  * <h2>What this shape costs</h2>
  *
  * <p><b>Roles have no {@code _id} any more.</b> Nothing can hold a {@code roleDocsId}, which is
- * why {@code UserAccount.roleDocsIds} became {@code UserAccount.roleKeys} on the same day. That
+ * why people hold {@code roleKeys}, kept on SchoolMembership. That
  * is a fair trade rather than a loss: {@code roleKey} was already unique per school and reads
  * far better in a shell than an ObjectId.
  *

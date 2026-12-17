@@ -20,7 +20,7 @@ import lombok.NoArgsConstructor;
  *
  * <p><b>roleKey is the identity now, not an ObjectId.</b> An embedded entry has no {@code _id},
  * so nothing can point at one with a {@code *DocsId}. That is why
- * {@code UserAccount.roleDocsIds} became {@code UserAccount.roleKeys} on the same day. It is
+ * people hold {@code SchoolMembership.roleKeys}. It is
  * arguably the better key anyway: it was already unique per school, it is readable in a database
  * shell, and it matches how the rest of this system refers to things — an academic year by name,
  * a subscription by number.
@@ -31,11 +31,11 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class RoleDefinition {
 
-    // The stable key a UserAccount holds, and what everything else in the system means when it
+    // The stable key a SchoolMembership holds, and what everything else in the system means when it
     // says "which role". Unique within a school.
     //
-    // NEVER RENAME ONE. Accounts store this string, and nothing would fail or cascade — every
-    // account would simply stop matching a role that no longer answers to that key. Same shape
+    // NEVER RENAME ONE. Memberships store this string, and nothing would fail or cascade — every
+    // membership would simply stop matching a role that no longer answers to that key. Same shape
     // of problem as renaming an academic year.
     //
     // Example: "SCHOOL_ADMIN"
@@ -64,7 +64,7 @@ public class RoleDefinition {
     @Builder.Default
     private Boolean systemManaged = false;
 
-    // Switched off rather than removed, so accounts that hold it keep a readable history of what
+    // Switched off rather than removed, so memberships that hold it keep a readable history of what
     // they were granted.
     // Example: true
     @NotNull
