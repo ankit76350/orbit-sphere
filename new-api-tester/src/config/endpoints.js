@@ -18951,6 +18951,142 @@ Creates in \`DRAFT\`. Submitting is **#19**, which is not built, so nothing can 
   ],
 };
 
+const GROUP_IDENTITY_SIGN_IN = {
+  id: "identity-sign-in",
+  module: "Identity / Sign in",
+  endpoints: [
+    {
+      id: "sign-up",
+      name: "Sign Up",
+      method: "POST",
+      path: "/auth/sign-up",
+      status: 'live',
+      summary: "A school owner makes their own login. A 6-digit code is emailed.",
+      schoolSurface: false,
+      docs: `**POST** \`/auth/sign-up\` — endpoint #1 of the identity plan.
+
+A school owner makes their own login. **No school is asked for**; that comes later, at "set up your
+school". The account starts \`PENDING_VERIFICATION\` and a 6-digit code is emailed, good for 15 minutes.
+
+| Field | | |
+|---|---|---|
+| \`fullName\` | required | up to 120 characters |
+| \`emailAddress\` | required | saved trimmed and in lower case |
+| \`phoneNumber\` | optional | \`9876543210\` is saved as \`+919876543210\`; another country needs its \`+\` code |
+| \`password\` | required | 8 to 72 characters, and not the email or phone |
+
+**Signing up again before entering the code is allowed.** It replaces the name, phone and password and
+makes a new code. Otherwise anybody could type somebody else's email and block them.
+
+**In development no email is sent.** The code is written to the server log.
+`,
+      bodyNotes: "No school and no cookie needed. In development the code is in the server log.",
+      requiredFields: ["fullName", "emailAddress", "password"],
+      pathParams: [],
+      queryParams: [],
+      headers: [{ key: "Content-Type", value: "application/json", enabled: true }],
+      bodyAllowed: true,
+      body: `{
+  "fullName": "Sunita Rao",
+  "emailAddress": "owner.one@example.com",
+  "phoneNumber": "98765 43210",
+  "password": "Blue-Mango-42"
+}`,
+      successStatus: 201,
+      successNote: "The account is PENDING_VERIFICATION until the code is entered.",
+      responseFields: ["userAccountDocsId", "status", "codeEmailed", "nextStep"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "No name, email or password, or the email is not an email." },
+        { status: 400, code: "PHONE_NUMBER_INVALID", when: "The phone is not a mobile number." },
+        { status: 400, code: "PASSWORD_TOO_WEAK", when: "Under 8 characters, or the same as the email or phone." },
+        { status: 400, code: "PASSWORD_TOO_LONG", when: "Over 72 bytes." },
+        { status: 409, code: "LOGIN_TAKEN", when: "A finished account already uses that email or phone." },
+        { status: 409, code: "CONCURRENT_MODIFICATION", when: "The same email was signed up twice at the same moment. One worked." },
+        { status: 429, code: "CODE_REQUESTED_TOO_OFTEN", when: "Within a minute of the last code, or a sixth in an hour." },
+      ],
+      examples: [
+        { id: "01", name: "FULL", expect: "201 Created",
+          notes: `OUT: status PENDING_VERIFICATION, codeEmailed, nextStep. With email switched off
+    (development) codeEmailed is false and the code is in the server log.`,
+          body: null },
+        { id: "02", name: "NO PHONE", expect: "201 Created",
+          notes: `The phone is optional.`,
+          body: `{
+  "fullName": "Sunita Rao",
+  "emailAddress": "owner.two@example.com",
+  "password": "Blue-Mango-42"
+}` },
+        { id: "03", name: "SIGN UP AGAIN, AFTER A MINUTE", expect: "201 Created",
+          notes: `Send 01 again with another name or password. The account is not finished, so it is
+    changed, with a new code. The id stays the same and the old code stops working.`,
+          body: null },
+        { id: "04", name: "MISTYPED THE EMAIL THE FIRST TIME", expect: "201 Created",
+          notes: `Same phone as 01, another email. The unfinished account loses the phone and this one gets it.`,
+          body: `{
+  "fullName": "Sunita Rao",
+  "emailAddress": "owner.right@example.com",
+  "phoneNumber": "9876543210",
+  "password": "Blue-Mango-42"
+}` },
+        { id: "05", name: "A NUMBER FROM ANOTHER COUNTRY", expect: "201 Created",
+          notes: `Needs its + code. Only a 10-digit number is read as Indian.`,
+          body: `{
+  "fullName": "Sunita Rao",
+  "emailAddress": "owner.uk@example.com",
+  "phoneNumber": "+44 7911 123456",
+  "password": "Blue-Mango-42"
+}` },
+        { id: "06", name: "NOTHING SENT", expect: "400 VALIDATION_FAILED",
+          notes: `fieldErrors names fullName, emailAddress and password.`,
+          body: `{}` },
+        { id: "07", name: "NOT AN EMAIL", expect: "400 VALIDATION_FAILED",
+          notes: ``,
+          body: `{
+  "fullName": "Sunita Rao",
+  "emailAddress": "sunita",
+  "password": "Blue-Mango-42"
+}` },
+        { id: "08", name: "NOT A PHONE NUMBER", expect: "400 PHONE_NUMBER_INVALID",
+          notes: ``,
+          body: `{
+  "fullName": "Sunita Rao",
+  "emailAddress": "owner.three@example.com",
+  "phoneNumber": "12345",
+  "password": "Blue-Mango-42"
+}` },
+        { id: "09", name: "PASSWORD TOO SHORT", expect: "400 PASSWORD_TOO_WEAK",
+          notes: `Under 8 characters.`,
+          body: `{
+  "fullName": "Sunita Rao",
+  "emailAddress": "owner.three@example.com",
+  "password": "abc1234"
+}` },
+        { id: "10", name: "PASSWORD IS THE EMAIL", expect: "400 PASSWORD_TOO_WEAK",
+          notes: `The same goes for the phone number.`,
+          body: `{
+  "fullName": "Sunita Rao",
+  "emailAddress": "owner.three@example.com",
+  "password": "owner.three@example.com"
+}` },
+        { id: "11", name: "PASSWORD TOO LONG", expect: "400 PASSWORD_TOO_LONG",
+          notes: `Over 72 characters. BCrypt would not read the rest of it.`,
+          body: `{
+  "fullName": "Sunita Rao",
+  "emailAddress": "owner.three@example.com",
+  "password": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}` },
+        { id: "12", name: "AGAIN WITHIN A MINUTE", expect: "429 CODE_REQUESTED_TOO_OFTEN",
+          notes: `Send 01 twice. A sixth time in an hour is refused the same way.`,
+          body: null },
+        { id: "13", name: "THE EMAIL OR PHONE IS ALREADY IN USE", expect: "409 LOGIN_TAKEN",
+          notes: `By an account that has entered its code. Needs endpoint #2, which is not built yet.`,
+          body: null },
+      ],
+    },
+  ],
+};
+
 const GROUP_LOCAL_USER = {
   id: "local-user",
   module: "Local user",
@@ -26099,6 +26235,7 @@ export const API_CATALOG = [
   GROUP_CRM_OFFERS,
   GROUP_CRM_INQUIRIES,
   GROUP_STUDENT_STUDENTS,
+  GROUP_IDENTITY_SIGN_IN,
   GROUP_LOCAL_USER,
 ];
 

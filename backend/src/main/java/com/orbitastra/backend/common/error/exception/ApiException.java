@@ -40,6 +40,13 @@ public class ApiException extends RuntimeException {
         return new ApiException(HttpStatus.NOT_FOUND, code, message);
     }
 
+    /**
+     * Creates a 429 Too Many Requests error, for something asked for too often.
+     */
+    public static ApiException tooManyRequests(String code, String message) {
+        return new ApiException(HttpStatus.TOO_MANY_REQUESTS, code, message);
+    }
+
     public HttpStatus getStatus() {
         return status;
     }

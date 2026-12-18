@@ -103,3 +103,30 @@ could have disagreed about the zone.
 
 The other two ways out, for when the shared piece *is* module-specific: inline it into the one
 caller, or have the main service call it and pass the result in.
+
+## Database work stays in the main service method (added 2026-12-17)
+
+**Every read and write of the database is written in the service method itself**, under its
+`//! Step N`. It is not moved into `utils/`, even when several saves belong together.
+
+| Where | What goes there |
+|---|---|
+| main service method | every `find…`, `save`, `delete`, with its `// TODO:` marker |
+| `utils/` | checks (validation) and small jobs: tidying a phone, making a code, filling in an object |
+
+**`@Transactional` goes on the service method**, such as `signUp()`, when it writes more than one
+document. Not `TransactionTemplate`, and not a separate save method in utils.
+
+**Why:** you can read one method and see everything it does to the database.
+
+An email or anything else that cannot be undone goes last in the method, after every save.
+
+Set for `AuthService`. Older utils that read the database have not been changed.
+
+## No handwritten constructors (added 2026-12-17)
+
+Use `@RequiredArgsConstructor` with `private final` fields for other classes, and put `@Value` on top
+of the variable for a setting. Example: `common/mail/EmailSender.java`.
+
+A `@Value` variable **cannot be `final`**, and it is empty until Spring has filled it, so read it in a
+method or in `@PostConstruct`, never in a constructor.

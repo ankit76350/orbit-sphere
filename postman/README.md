@@ -165,6 +165,11 @@ class are independent documents and the `{year}` prefix is all they share. One f
 controller, so the collection and the code stay
 findable from each other.
 
+**`Identity / Sign in` arrived 2026-12-17** with one request, `Sign Up`. It needs no school and no
+`Session / Sign in`. The default body uses a new email on every run; the cases use fixed ones, because
+several are about signing up with the same email twice. In development no email is sent: the 6-digit
+code is in the server log.
+
 **`Students` arrived 2026-10-06** — four requests, and the module `CRM` had been waiting on.
 **`Correct a Guardian` is the one to be careful with** — student #8. It changes the person **for
 every child linked to them**, which is the point of the shared row, and the answer says how many it

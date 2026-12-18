@@ -1,4 +1,4 @@
-import { Baby, Building2, CreditCard, GraduationCap, Package, Settings2, UserPlus, Users } from 'lucide-react'
+import { Baby, Building2, CreditCard, GraduationCap, KeyRound, Package, Settings2, UserPlus, Users } from 'lucide-react'
 import Catalogue from './pages/platform/plans/Catalogue.jsx'
 import PlanDetail from './pages/platform/plans/PlanDetail.jsx'
 import AllSubscriptions from './pages/platform/plans/AllSubscriptions.jsx'
@@ -49,6 +49,7 @@ import InquiryDetail from './pages/school/crm/InquiryDetail.jsx'
 import StartApplicationFromLead from './pages/school/crm/StartApplicationFromLead.jsx'
 import ApplicationDetail from './pages/school/crm/ApplicationDetail.jsx'
 import ReviewDetail from './pages/school/crm/ReviewDetail.jsx'
+import SignUp from './pages/platform/identity/SignUp.jsx'
 import { moduleSlug, screenPath, tabPath } from './paths.js'
 
 /**
@@ -150,6 +151,23 @@ export const SURFACES = [
             endpoints: 1,
             group: 'Plans / All subscriptions',
             screen: AllSubscriptions,
+          },
+        ],
+      },
+      {
+        // A person's own login. It is on this side because nobody has a school yet when they sign
+        // up, and the school side needs one chosen before it can do anything.
+        id: 'identity',
+        label: 'Identity',
+        icon: KeyRound,
+        submodules: [
+          {
+            id: 'sign-up',
+            readme: 'backend/src/main/java/com/orbitastra/backend/controllers/identity/README.md',
+            label: 'Sign up',
+            endpoints: 1,
+            group: 'Identity / Sign in',
+            screen: SignUp,
           },
         ],
       },
