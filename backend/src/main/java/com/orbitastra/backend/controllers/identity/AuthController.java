@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.orbitastra.backend.common.current.IdTokenCookie;
+import com.orbitastra.backend.dto.identity.auth.request.SchoolSetupRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SignInRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SignUpRequest;
 import com.orbitastra.backend.dto.identity.auth.request.VerifyEmailRequest;
@@ -121,9 +122,23 @@ public class AuthController {
     }
 
     /**
-     * The answer to a sign-in: the idtoken and refreshtoken cookies, and who they are.
+     * Endpoint #8 — a signed-in owner sets up their school. Sets a new idtoken that carries the
+     * school; the refresh token stays as it is.
+     */
+    @PostMapping("/school-setup")
+    public ResponseEntity<MeResponse> setupSchool(@Valid @RequestBody SchoolSetupRequest request, HttpServletRequest httpRequest) {
+        String accountDocsId = idToken.claim(httpRequest, AuthService.ACCOUNT_CLAIM);
+        String sessionDocsId = idToken.claim(httpRequest, AuthService.SESSION_CLAIM);
+        SignedIn signedIn = authService.setupSchool(accountDocsId, sessionDocsId, request);
+        return withSignInCookies(signedIn, httpRequest);
+    }
+
+    /**
+     * The answer to a sign-in: the idtoken and refreshtoken cookies, and who they are. With no
+     * refresh token, only the idtoken is set.
      *
      * Used by:
+     * - setupSchool()
      * - signIn()
      * - verifyEmail()
      */
@@ -141,6 +156,12 @@ public class AuthController {
                 .sameSite("Lax")
                 .maxAge(Duration.between(now, signedIn.idTokenExpiresAt()))
                 .build();
+
+        if (signedIn.refreshToken() == null) {
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.SET_COOKIE, idCookie.toString())
+                    .body(signedIn.me());
+        }
 
         ResponseCookie refreshCookie = ResponseCookie.from(REFRESH_COOKIE_NAME, signedIn.refreshToken())
                 .path("/auth")

@@ -165,7 +165,7 @@ class are independent documents and the `{year}` prefix is all they share. One f
 controller, so the collection and the code stay
 findable from each other.
 
-**`Identity / Sign in` arrived 2026-12-17** with `Sign Up`; `Verify Email`, `Sign In`, `Who Am I` and `Sign Out` joined it on 2026-12-22.
+**`Identity / Sign in` arrived 2026-12-17** with `Sign Up`; `Verify Email`, `Sign In`, `Who Am I`, `Sign Out` and `School Setup` joined it on 2026-12-22.
 **Run Sign Up, then Verify Email, then Sign In, Who Am I or Sign Out** (2026-12-22): Sign Up remembers its email in `{{signUpEmail}}`, and you paste the
 6-digit code from the backend log. Verify Email sets the `idtoken` cookie, which **replaces** the one
 `Session / Sign in` made, so run that again before any `/schools/current` request. It needs no school and no

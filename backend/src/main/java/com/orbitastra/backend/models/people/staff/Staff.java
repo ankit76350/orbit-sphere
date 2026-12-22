@@ -16,6 +16,7 @@ import com.orbitastra.backend.models.people.staff.embedded.StaffAddress;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
@@ -113,4 +114,13 @@ public class Staff extends SchoolBase {
     // Links to the stored profile-image document.
     // Example: "67aa15d9dc3f7d0012345678"
     private String profileImageDocsId;
+
+    // True only for the person who set up the school (identity #8), its account holder. Their Staff
+    // record can never be deleted, and their employment never ended: the school would be left with
+    // nobody who owns it. The same fact is on their SchoolMembership.accountOwner, so handing the
+    // school to a new owner must change both, in one transaction.
+    // Example: true
+    @NotNull
+    @Builder.Default
+    private Boolean accountOwner = false;
 }

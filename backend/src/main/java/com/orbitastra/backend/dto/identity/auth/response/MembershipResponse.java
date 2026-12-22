@@ -14,5 +14,7 @@ public record MembershipResponse(
         PersonType personType,
         String personDocsId,
         List<String> roleKeys,
-        MembershipStatus status) {
+        MembershipStatus status,
+        /** True for the school's account holder, who set it up. */
+        Boolean accountOwner) {
 }

@@ -11,6 +11,7 @@ import com.orbitastra.backend.dto.identity.auth.response.MeResponse;
  * <p>Not sent as JSON. The tokens only ever travel in cookies, so a script on the page cannot read
  * them.
  */
+// refreshToken is null after #8 school setup: the session keeps the refresh token it has.
 public record SignedIn(
         MeResponse me,
         String idToken,

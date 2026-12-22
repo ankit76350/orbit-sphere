@@ -278,6 +278,58 @@
         "description": "**POST** `/auth/sign-out` — endpoint #6 of the identity plan.\n\nSigns out **this device**. Other devices stay signed in. **No body**: the session is found from the\n`refreshtoken` cookie, which Verify Email and Sign In set.\n\n**Always `204`**, and both cookies are cleared. No cookie, an unknown one, or signing out twice is not an\nerror.\n\n**The idtoken is not read**, because it runs out after 15 minutes and signing out must still work after\nthat. Once the session is ended, Who Am I refuses its idtoken at once with `NOT_SIGNED_IN`.\n\n**The school picker's cookie is cleared too**, since it is the same `idtoken` cookie. Pick a school again\nbefore any `/schools/current` request.\n\n### Test cases\n\nThere is no body, so the cases are here.\n\n| # | Case | Expect | How |\n|---|---|---|---|\n| 01 | SIGNED IN | `204 No Content` | Run Sign In first. The session gets active false, endReason SIGNED_OUT, and Who Am I then answers 401 NOT_SIGNED_IN. |\n| 02 | SIGN OUT AGAIN | `204 No Content` | Nothing left to end. The cookies are cleared again. |\n| 03 | NO COOKIES | `204 No Content` | Not an error either. |\n| 04 | ANOTHER DEVICE | `still signed in` | Signing out here does not touch sessions on other devices. |\n"
        },
        "response": []
+      },
+      {
+       "name": "School Setup",
+       "event": [
+        {
+         "listen": "prerequest",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.collectionVariables.set('setupSubdomain', 'school-' + Date.now());"
+          ]
+         }
+        },
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "const b = pm.response.json();",
+           "pm.test('the school is open', () => pm.expect(b.current.subdomain).to.eql(pm.collectionVariables.get('setupSubdomain')));",
+           "pm.test('no more setup needed', () => pm.expect(b.needsSchoolSetup).to.be.false);",
+           "pm.test('they are its admin', () => pm.expect(b.current.roleKeys).to.include('SCHOOL_ADMIN'));"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"school\": {\n    \"schoolName\": \"Green Valley School\",\n    \"subdomain\": \"{{setupSubdomain}}\",\n    \"defaultLocale\": \"en-IN\",\n    \"defaultTimeZone\": \"Asia/Kolkata\",\n    \"countryCode\": \"IN\",\n    \"city\": \"Pune\"\n  },\n  \"you\": {\n    \"dateOfBirth\": \"1980-04-12\",\n    \"gender\": \"FEMALE\",\n    \"phoneNumber\": \"98765 43210\",\n    \"emailAddress\": \"sunita@gmail.com\"\n  }\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /auth/school-setup\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//\n//  Run Verify Email or Sign In first. The pre-request script picks a new\n//  subdomain on every run, in {{setupSubdomain}}.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n// 01  SET UP                                           -> 200 OK\n//     OUT: current is the new school, needsSchoolSetup false. A new idtoken is set.\n//\n// ---------------------------------------------------------------------------\n// 02  AGAIN, SAME LOGIN                                -> 409 SCHOOL_ALREADY_SET_UP\n//     Send 01 twice.\n//\n// ---------------------------------------------------------------------------\n// 03  SUBDOMAIN TAKEN                                  -> 409 SUBDOMAIN_TAKEN\n//     Another school has it. Nothing is made.\n//\n// ---------------------------------------------------------------------------\n// 04  NO PHONE ANYWHERE                                -> 400 STAFF_PHONE_REQUIRED\n//     Signed up without a phone, and you.phoneNumber is left out.\n//\n// ---------------------------------------------------------------------------\n// 05  NOT SIGNED IN                                    -> 401 NOT_SIGNED_IN\n//     No idtoken, or the school picker's one.\n//\n// ---------------------------------------------------------------------------\n// 06  NO TRIAL PLAN ON THE SERVER                      -> 409 TRIAL_PLAN_NOT_SET\n//     app.signup.trial-plan-code is empty or names no published plan.\n//\n// ---------------------------------------------------------------------------\n// 07  EMPTY                                            -> 400 VALIDATION_FAILED\n// {\n//   \"school\": {},\n//   \"you\": {}\n// }\n//"
+        },
+        "url": {
+         "raw": "{{baseUrl}}/auth/school-setup",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "auth",
+          "school-setup"
+         ]
+        },
+        "description": "**POST** `/auth/school-setup` — endpoint #8 of the identity plan.\n\nA signed-in owner sets up their school. **All together, or nothing**: the school, its roles and number\nsequences, a free trial, the owner's Staff record and their membership as `SCHOOL_ADMIN`.\n\nNeeds the `idtoken` from Verify Email or Sign In. Answers with a **new `idtoken`** that carries `schoolId`\nand `staffDocsId`, so the School screens work straight away. The refresh token stays as it is.\n\n| Field | | |\n|---|---|---|\n| `school.schoolName`, `subdomain`, `defaultLocale`, `defaultTimeZone`, `countryCode` | required | as core #1 |\n| `school.addressLine`, `city`, `stateOrProvince`, `postalCode` | optional | |\n| `you.dateOfBirth`, `you.gender` | required | a Staff record needs both |\n| `you.phoneNumber` | only if the account has no phone | otherwise ignored |\n| `you.emailAddress` | only if the account has no email | otherwise ignored. Every account has one today |\n\n**From the account, not the request:** the school's `accountHolderName`, `phoneNumber` and\n`emailAddress`, and the Staff record's `fullName`, `phoneNumber` and `emailAddress`. The person setting\nup the school is its account holder.\n\n**The trial** is the newest published version of `app.signup.trial-plan-code` (`STARTER_PLAN` in dev),\nfor `app.signup.trial-days` (30), at price 0, not renewing. The subscription makes the school `ACTIVE`.\n\n**One school per login for now**: a second setup answers `SCHOOL_ALREADY_SET_UP`.\n"
+       },
+       "response": []
       }
      ]
     }
@@ -12267,6 +12319,10 @@
    "key": "signUpEmail",
    "value": "",
    "description": "Saved by Sign Up; used by Verify Email."
+  },
+  {
+   "key": "setupSubdomain",
+   "value": ""
   }
  ]
 }

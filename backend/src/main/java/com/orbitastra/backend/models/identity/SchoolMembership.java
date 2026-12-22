@@ -105,6 +105,15 @@ public class SchoolMembership extends SchoolBase {
     @Builder.Default
     private MembershipStatus status = MembershipStatus.INVITED;
 
+    // True only for the person who set up the school (identity #8), its account holder. Their
+    // membership can never be suspended or ended, nor lose SCHOOL_ADMIN, and their Staff record
+    // can never be deleted: the school would be left with nobody who owns it.
+    // personType stays STAFF: it says which collection personDocsId is in, not who they are.
+    // Example: true
+    @NotNull
+    @Builder.Default
+    private Boolean accountOwner = false;
+
     // When they accepted the invite, or finished setting up the school.
     // Example: 2026-12-17T06:20:00Z
     private Instant joinedAt;

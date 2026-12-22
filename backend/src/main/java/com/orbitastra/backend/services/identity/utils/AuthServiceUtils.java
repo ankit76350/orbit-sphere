@@ -74,6 +74,7 @@ public class AuthServiceUtils {
      * other country has to be given with its "+" code, so we never guess one. Blank gives null.
      *
      * Used by:
+     * - setupSchool()
      * - signIn()
      * - signUp()
      */
@@ -264,6 +265,7 @@ public class AuthServiceUtils {
      *
      * Used by:
      * - me()
+     * - setupSchool()
      * - signIn()
      * - verifyEmail()
      */
@@ -277,7 +279,8 @@ public class AuthServiceUtils {
                             school == null ? null : school.getSchoolName(),
                             school == null ? null : school.getSubdomain(),
                             one.getPersonType(), one.getPersonDocsId(),
-                            List.copyOf(one.getRoleKeys()), one.getStatus());
+                            List.copyOf(one.getRoleKeys()), one.getStatus(),
+                            Boolean.TRUE.equals(one.getAccountOwner()));
                 })
                 .sorted(Comparator.comparing(MembershipResponse::schoolName,
                         Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))

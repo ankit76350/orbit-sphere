@@ -19319,6 +19319,103 @@ before any \`/schools/current\` request.
       ],
     },
     {
+      id: "school-setup",
+      name: "School Setup",
+      method: "POST",
+      path: "/auth/school-setup",
+      status: 'live',
+      summary: "A signed-in owner sets up their school, with a free trial and themself as admin.",
+      schoolSurface: false,
+      docs: `**POST** \`/auth/school-setup\` — endpoint #8 of the identity plan.
+
+A signed-in owner sets up their school. **All together, or nothing**: the school, its roles and number
+sequences, a free trial, the owner's Staff record and their membership as \`SCHOOL_ADMIN\`.
+
+Needs the \`idtoken\` from Verify Email or Sign In. Answers with a **new \`idtoken\`** that carries \`schoolId\`
+and \`staffDocsId\`, so the School screens work straight away. The refresh token stays as it is.
+
+| Field | | |
+|---|---|---|
+| \`school.schoolName\`, \`subdomain\`, \`defaultLocale\`, \`defaultTimeZone\`, \`countryCode\` | required | as core #1 |
+| \`school.addressLine\`, \`city\`, \`stateOrProvince\`, \`postalCode\` | optional | |
+| \`you.dateOfBirth\`, \`you.gender\` | required | a Staff record needs both |
+| \`you.phoneNumber\` | only if the account has no phone | otherwise ignored |
+| \`you.emailAddress\` | only if the account has no email | otherwise ignored. Every account has one today |
+
+**From the account, not the request:** the school's \`accountHolderName\`, \`phoneNumber\` and
+\`emailAddress\`, and the Staff record's \`fullName\`, \`phoneNumber\` and \`emailAddress\`. The person setting
+up the school is its account holder.
+
+**The trial** is the newest published version of \`app.signup.trial-plan-code\` (\`STARTER_PLAN\` in dev),
+for \`app.signup.trial-days\` (30), at price 0, not renewing. The subscription makes the school \`ACTIVE\`.
+
+**One school per login for now**: a second setup answers \`SCHOOL_ALREADY_SET_UP\`.
+`,
+      bodyNotes: "Run Verify Email or Sign In first. Change the subdomain on every run.",
+      requiredFields: ["school.schoolName", "school.subdomain", "school.defaultLocale", "school.defaultTimeZone", "school.countryCode", "you.dateOfBirth", "you.gender"],
+      pathParams: [],
+      queryParams: [],
+      headers: [{ key: "Content-Type", value: "application/json", enabled: true }],
+      bodyAllowed: true,
+      body: `{
+  "school": {
+    "schoolName": "Green Valley School",
+    "subdomain": "green-valley",
+    "defaultLocale": "en-IN",
+    "defaultTimeZone": "Asia/Kolkata",
+    "countryCode": "IN",
+    "city": "Pune"
+  },
+  "you": {
+    "dateOfBirth": "1980-04-12",
+    "gender": "FEMALE",
+    "phoneNumber": "98765 43210",
+    "emailAddress": "sunita@gmail.com"
+  }
+}`,
+      successStatus: 200,
+      successNote: "Sets a new idtoken that carries the school.",
+      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "phoneNumber", "status", "current", "memberships", "needsSchoolSetup", "mustChangePassword"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "A required field is missing." },
+        { status: 400, code: "STAFF_PHONE_REQUIRED", when: "No phone at sign-up or here." },
+        { status: 400, code: "STAFF_EMAIL_REQUIRED", when: "The account has no email, and none here." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "No sign-in, or it has ended." },
+        { status: 403, code: "ACCOUNT_NOT_ACTIVE", when: "The login was turned off." },
+        { status: 409, code: "SCHOOL_ALREADY_SET_UP", when: "This login already has a school." },
+        { status: 409, code: "SUBDOMAIN_TAKEN", when: "Another school has the subdomain." },
+        { status: 409, code: "TRIAL_PLAN_NOT_SET", when: "The server has no trial plan." },
+        { status: 409, code: "CONCURRENT_MODIFICATION", when: "Sent twice at the same moment. One worked; the other left nothing." },
+      ],
+      examples: [
+        { id: "01", name: "SET UP", expect: "200 OK",
+          notes: `OUT: current is the new school, needsSchoolSetup false. A new idtoken is set.`,
+          body: null },
+        { id: "02", name: "AGAIN, SAME LOGIN", expect: "409 SCHOOL_ALREADY_SET_UP",
+          notes: `Send 01 twice.`,
+          body: null },
+        { id: "03", name: "SUBDOMAIN TAKEN", expect: "409 SUBDOMAIN_TAKEN",
+          notes: `Another school has it. Nothing is made.`,
+          body: null },
+        { id: "04", name: "NO PHONE ANYWHERE", expect: "400 STAFF_PHONE_REQUIRED",
+          notes: `Signed up without a phone, and you.phoneNumber is left out.`,
+          body: null },
+        { id: "05", name: "NOT SIGNED IN", expect: "401 NOT_SIGNED_IN",
+          notes: `No idtoken, or the school picker's one.`,
+          body: null },
+        { id: "06", name: "NO TRIAL PLAN ON THE SERVER", expect: "409 TRIAL_PLAN_NOT_SET",
+          notes: `app.signup.trial-plan-code is empty or names no published plan.`,
+          body: null },
+        { id: "07", name: "EMPTY", expect: "400 VALIDATION_FAILED",
+          notes: ``,
+          body: `{
+  "school": {},
+  "you": {}
+}` },
+      ],
+    },
+    {
       id: "who-am-i",
       name: "Who Am I",
       method: "GET",

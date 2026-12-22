@@ -1,7 +1,9 @@
 package com.orbitastra.backend.services.identity;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -9,6 +11,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,13 +22,21 @@ import com.orbitastra.backend.common.mail.EmailSender;
 import com.orbitastra.backend.common.text.TextHelper;
 import com.orbitastra.backend.common.current.CurrentSchoolResolver;
 import com.orbitastra.backend.common.current.CurrentUserResolver;
+import com.orbitastra.backend.dto.core.platform.request.SchoolCreateRequest;
+import com.orbitastra.backend.dto.identity.auth.request.SchoolSetupRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SignInRequest;
+import com.orbitastra.backend.dto.plans.subscription.request.SubscriptionCreateRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SignUpRequest;
 import com.orbitastra.backend.dto.identity.auth.request.VerifyEmailRequest;
 import com.orbitastra.backend.dto.identity.auth.response.MeResponse;
 import com.orbitastra.backend.dto.identity.auth.response.SignUpResponse;
 import com.orbitastra.backend.models.core.School;
 import com.orbitastra.backend.models.identity.AuthSession;
+import com.orbitastra.backend.models.institution.enums.NumberSequenceType;
+import com.orbitastra.backend.models.people.staff.Staff;
+import com.orbitastra.backend.models.plans.PlanDefinition;
+import com.orbitastra.backend.models.plans.enums.BillingCycle;
+import com.orbitastra.backend.models.plans.enums.PlanStatus;
 import com.orbitastra.backend.models.identity.OneTimeCode;
 import com.orbitastra.backend.models.identity.SchoolMembership;
 import com.orbitastra.backend.models.identity.UserAccount;
@@ -39,6 +50,11 @@ import com.orbitastra.backend.repositories.identity.authsession.AuthSessionRepos
 import com.orbitastra.backend.repositories.identity.onetimecode.OneTimeCodeRepository;
 import com.orbitastra.backend.repositories.identity.schoolmembership.SchoolMembershipRepository;
 import com.orbitastra.backend.repositories.identity.useraccount.UserAccountRepository;
+import com.orbitastra.backend.repositories.people.staff.StaffRepository;
+import com.orbitastra.backend.repositories.plans.plandefinition.PlanDefinitionRepository;
+import com.orbitastra.backend.services.core.SchoolPlatformService;
+import com.orbitastra.backend.services.institution.NumberSequenceService;
+import com.orbitastra.backend.services.plans.PlatformSubscriptionService;
 import com.orbitastra.backend.services.identity.utils.AuthServiceUtils;
 
 import lombok.RequiredArgsConstructor;
@@ -82,6 +98,18 @@ public class AuthService {
     private final IdTokenCookie idTokens;
     private final SchoolMembershipRepository memberships;
     private final SchoolRepository schools;
+    private final PlanDefinitionRepository plans;
+    private final StaffRepository staff;
+    private final SchoolPlatformService schoolPlatform;
+    private final PlatformSubscriptionService subscriptions;
+    private final NumberSequenceService numberSequences;
+
+    // The plan a new school tries, and for how long. Empty means #8 refuses with TRIAL_PLAN_NOT_SET.
+    @Value("${app.signup.trial-plan-code:}")
+    private String trialPlanCode;
+
+    @Value("${app.signup.trial-days:30}")
+    private int trialDays;
 
     // Slow on purpose: it makes guessing passwords from a stolen database take very long.
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
@@ -469,6 +497,184 @@ public class AuthService {
         session.setEndReason(SessionEndReason.SIGNED_OUT);
         // TODO: update auth session
         sessions.save(session);
+    }
+
+    /**
+     * Endpoint #8 — a signed-in owner sets up their school. Makes the school, its roles and number
+     * sequences, a free trial, the owner's Staff record and their membership, and opens that school
+     * in this session.
+     *
+     * <p><b>All or nothing.</b> One transaction: if any part fails, no school is left half made.
+     *
+     * <p><b>It reuses the platform's own steps</b> to create a school (core #1), provision it (core
+     * #2) and give it a subscription (plans #13), so a school set up here is the same as one an
+     * operator makes. The subscription is what makes the school ACTIVE. The Staff record is written
+     * here, because the staff endpoint reads the school from the cookie, and there is none yet.
+     *
+     * @param accountDocsId from the idtoken, or null when there is none
+     * @param sessionDocsId from the idtoken, or null when there is none
+     */
+    @Transactional
+    public SignedIn setupSchool(String accountDocsId, String sessionDocsId, SchoolSetupRequest request) {
+
+        //! Step 1 - there has to be a sign-in
+        log.info("[setupSchool] Step 1: Checking the sign-in for account {}", accountDocsId);
+        if (accountDocsId == null || sessionDocsId == null) {
+            throw ApiException.unauthorized("NOT_SIGNED_IN",
+                    "Nobody is signed in on this browser. Sign in first.");
+        }
+
+        //! Step 2 - the session must still be open, belong to this account, and have started after
+        //! the last password change. The same check as #5.
+        // TODO: read auth session
+        AuthSession session = sessions.findById(sessionDocsId).orElse(null);
+        Instant now = Instant.now();
+        boolean sessionOpen = session != null
+                && accountDocsId.equals(session.getUserAccountDocsId())
+                && Boolean.TRUE.equals(session.getActive())
+                && now.isBefore(session.getExpiresAt());
+
+        // TODO: read user account
+        UserAccount account = sessionOpen ? accounts.findById(accountDocsId).orElse(null) : null;
+        boolean startedBeforePasswordChange = account != null
+                && account.getPasswordChangedAt() != null
+                && session.getAuthenticatedAt().isBefore(account.getPasswordChangedAt());
+        if (account == null || startedBeforePasswordChange) {
+            throw ApiException.unauthorized("NOT_SIGNED_IN",
+                    "This sign-in has ended: you signed out, it ran out, or the password was "
+                            + "changed. Sign in again.");
+        }
+        if (account.getStatus() != UserAccountStatus.ACTIVE) {
+            throw ApiException.forbidden("ACCOUNT_NOT_ACTIVE",
+                    "This login has been turned off. Contact support.");
+        }
+
+        //! Step 3 - one school per owner for now. A membership in any status counts.
+        // TODO: read school memberships
+        if (!memberships.findByUserAccountDocsId(accountDocsId).isEmpty()) {
+            throw ApiException.conflict("SCHOOL_ALREADY_SET_UP",
+                    "This login already belongs to a school. Setting up a second one is not "
+                            + "possible yet.");
+        }
+
+        //! Step 4 - the trial plan from the server settings: its newest published version
+        log.info("[setupSchool] Step 2: Finding the trial plan '{}'", trialPlanCode);
+        if (trialPlanCode == null || trialPlanCode.isBlank()) {
+            throw ApiException.conflict("TRIAL_PLAN_NOT_SET",
+                    "New schools cannot be set up yet: the server has no trial plan. Set "
+                            + "app.signup.trial-plan-code to a published plan.");
+        }
+        // TODO: read plan definitions
+        PlanDefinition trialPlan = plans.findByPlanCodeOrderByPlanVersionDesc(trialPlanCode.trim()).stream()
+                .filter(plan -> plan.getStatus() == PlanStatus.ACTIVE)
+                .findFirst()
+                .orElseThrow(() -> ApiException.conflict("TRIAL_PLAN_NOT_SET",
+                        "New schools cannot be set up yet: the trial plan '" + trialPlanCode
+                                + "' has no published version."));
+
+        //! Step 5 - the owner's phone, for the school and their Staff record: the account's, or the
+        //! one given here when the account has none
+        String ownerPhone = account.getNormalizedPhone() != null
+                ? account.getNormalizedPhone()
+                : utils.normalisePhone(request.you().phoneNumber());
+        if (ownerPhone == null) {
+            throw ApiException.badRequest("STAFF_PHONE_REQUIRED",
+                    "Your staff record needs a phone number, and you did not give one at sign-up. "
+                            + "Send it as you.phoneNumber.");
+        }
+
+        //! Step 5b - the owner's email, the same way: the account's, or the one given here
+        String ownerEmail = account.getNormalizedEmail() != null
+                ? account.getNormalizedEmail()
+                : TextHelper.lowercaseOrNull(request.you().emailAddress());
+        if (ownerEmail == null) {
+            throw ApiException.badRequest("STAFF_EMAIL_REQUIRED",
+                    "Your staff record needs an email address, and your account has none. Send it "
+                            + "as you.emailAddress.");
+        }
+
+        //! Step 6 - the school, made the same way as core #1. It starts PROVISIONING. The account
+        //! holder, phone and email are the owner's own, from their account.
+        log.info("[setupSchool] Step 3: Creating the school '{}'", request.school().subdomain());
+        SchoolSetupRequest.SchoolDetails details = request.school();
+        String schoolId = schoolPlatform.createNewSchool(new SchoolCreateRequest(
+                details.schoolName(), account.getFullName(), details.subdomain(),
+                ownerPhone, ownerEmail, details.defaultLocale(),
+                details.defaultTimeZone(), details.countryCode(), details.addressLine(),
+                details.city(), details.stateOrProvince(), details.postalCode())).schoolId();
+
+        //! Step 7 - its roles and number sequences, the same as core #2
+        log.info("[setupSchool] Step 4: Adding roles and number sequences to school {}", schoolId);
+        schoolPlatform.completeProvisioning(schoolId);
+
+        //! Step 8 - a free trial, the same as plans #13. With setup complete, this makes the school
+        //! ACTIVE, so the owner can work at once.
+        log.info("[setupSchool] Step 5: Starting a {}-day trial of {} v{}", trialDays,
+                trialPlan.getPlanCode(), trialPlan.getPlanVersion());
+        subscriptions.createSubscription(schoolId, new SubscriptionCreateRequest(
+                trialPlan.getPlanCode(), trialPlan.getPlanVersion(), true, BillingCycle.CUSTOM,
+                now, now.plus(Duration.ofDays(trialDays)), false, BigDecimal.ZERO, null, null,
+                null, "Free trial from school setup"));
+
+        //! Step 9 - the owner's Staff record: name, phone and email from their account. The template
+        //! must match StaffService #1: the first number taken fixes the shape for the school.
+        log.info("[setupSchool] Step 6: Adding the owner as staff of school {}", schoolId);
+        String employeeNo = numberSequences.next(schoolId, NumberSequenceType.EMPLOYEE_NUMBER, "EMP/{YYYY}/{MM}/");
+        Staff owner = Staff.builder()
+                .schoolId(schoolId)
+                .employeeNo(employeeNo)
+                .fullName(account.getFullName())
+                .dateOfBirth(request.you().dateOfBirth())
+                .gender(request.you().gender())
+                .preferredLanguage(details.defaultLocale())
+                .phoneNumber(ownerPhone)
+                .emailAddress(ownerEmail)
+                .accountOwner(true)
+                .build();
+        // TODO: insert staff
+        Staff savedOwner = staff.save(owner);
+
+        //! Step 10 - the owner's membership, as the school's admin and its account owner, who can
+        //! never be removed
+        SchoolMembership membership = SchoolMembership.builder()
+                .schoolId(schoolId)
+                .userAccountDocsId(accountDocsId)
+                .personType(PersonType.STAFF)
+                .personDocsId(savedOwner.getId())
+                .roleKeys(new ArrayList<>(List.of("SCHOOL_ADMIN")))
+                .status(MembershipStatus.ACTIVE)
+                .accountOwner(true)
+                .joinedAt(now)
+                .lastUsedAt(now)
+                .build();
+        // TODO: insert school membership
+        SchoolMembership savedMembership = memberships.save(membership);
+
+        //! Step 11 - open the school in this session. Saving the session also stops a second setup
+        //! running at the same moment: its save fails on the version, and all of it is undone.
+        session.setSchoolId(schoolId);
+        session.setSchoolMembershipDocsId(savedMembership.getId());
+        // TODO: update auth session
+        sessions.save(session);
+
+        //! Step 12 - a new idtoken that carries the school and the owner's staff id
+        Map<String, String> claims = new HashMap<>();
+        claims.put(ACCOUNT_CLAIM, accountDocsId);
+        claims.put(SESSION_CLAIM, sessionDocsId);
+        claims.put(CurrentSchoolResolver.SCHOOL_CLAIM, schoolId);
+        claims.put(CurrentUserResolver.STAFF_CLAIM, savedOwner.getId());
+        Instant idTokenEnds = now.plus(ID_TOKEN_LASTS);
+        String idToken = idTokens.sign(claims, now, idTokenEnds);
+
+        //! Step 13 - who they are, now with their school
+        // TODO: read school
+        School school = schools.findById(schoolId).orElseThrow();
+        MeResponse me = utils.buildMe(account, List.of(savedMembership), Map.of(schoolId, school),
+                savedMembership.getId());
+
+        log.info("[setupSchool] Done: school {} is set up for account {}", schoolId, accountDocsId);
+        // The refresh token does not change, so none is passed back.
+        return new SignedIn(me, idToken, idTokenEnds, null, null);
     }
 
     /**

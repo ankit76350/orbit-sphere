@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApi } from '../../../api/apiContext.js'
 import EndpointTag from '../../../components/EndpointTag.jsx'
 import { Button, Card, Field, Input } from '../../../components/ui/Kit.jsx'
@@ -24,6 +24,14 @@ export default function SignUp() {
   const [answer, setAnswer] = useState(null)
   const [sending, setSending] = useState(false)
   const [codeEmail, setCodeEmail] = useState('')
+  // Who is signed in, so Set up your school can fill in their email and phone.
+  const [signedInAs, setSignedInAs] = useState(null)
+
+  // Asked once when the screen opens, for a login signed in earlier. A refusal just means nobody is.
+  useEffect(() => {
+    call('who-am-i', { label: 'Who am I (to fill the setup form)' })
+      .then((result) => { if (result.ok) setSignedInAs(result.bodyJson) })
+  }, [call])
 
   const set = (key) => (event) => setForm({ ...form, [key]: event.target.value })
 
@@ -95,9 +103,11 @@ export default function SignUp() {
         </form>
       </Card>
 
-      <EnterCode key={codeEmail} email={codeEmail} />
+      <EnterCode key={codeEmail} email={codeEmail} onSignedIn={setSignedInAs} />
 
-      <SignIn />
+      <SignIn onSignedIn={setSignedInAs} />
+
+      <SchoolSetup key={signedInAs?.userAccountDocsId || 'nobody'} signedInAs={signedInAs} />
 
       <WhoAmI />
     </div>
@@ -110,7 +120,7 @@ export default function SignUp() {
  * Sign in with an email or phone, and a password. It sets the idtoken cookie, which replaces the one
  * the school picker made. With a school open, that cookie also works on the School screens.
  */
-function SignIn() {
+function SignIn({ onSignedIn }) {
   const { call } = useApi()
   const [form, setForm] = useState(EMPTY_SIGN_IN)
   const [errors, setErrors] = useState({})
@@ -136,6 +146,7 @@ function SignIn() {
       return
     }
     const me = result.bodyJson
+    if (result.ok) onSignedIn(me)
     setAnswer({
       ok: result.ok,
       title: result.ok ? `Signed in · ${me?.fullName}` : me?.code || 'No answer',
@@ -177,6 +188,135 @@ function SignIn() {
         <div className="toolbar">
           <span className="toolbar-spacer" />
           <Button look="primary" type="submit" busy={sending}>Sign in</Button>
+        </div>
+      </form>
+    </Card>
+  )
+}
+
+/* ------------------------------------------------------------------- #8 school setup */
+
+const EMPTY_SETUP = {
+  schoolName: '', subdomain: '', defaultLocale: 'en-IN', defaultTimeZone: 'Asia/Kolkata', countryCode: 'IN',
+  city: '', dateOfBirth: '', gender: 'FEMALE', phoneNumber: '', emailAddress: '',
+}
+
+/**
+ * A signed-in owner sets up their school. Needs the cookie from Enter the code or Sign in, and
+ * sets a new one that carries the school.
+ *
+ * The school's account holder, email and phone, and the owner's Staff record, all come from the
+ * signed-in login, so they are shown, not asked. "Your phone" is asked only when the login has none.
+ * The card is remade when somebody else signs in, so it always shows that person's.
+ */
+function SchoolSetup({ signedInAs }) {
+  const { call } = useApi()
+  const [form, setForm] = useState({
+    ...EMPTY_SETUP,
+    phoneNumber: signedInAs?.phoneNumber || '',
+    emailAddress: signedInAs?.emailAddress || '',
+  })
+  const [errors, setErrors] = useState({})
+  const [answer, setAnswer] = useState(null)
+  const [sending, setSending] = useState(false)
+
+  const set = (key) => (event) => setForm({ ...form, [key]: event.target.value })
+  const orNothing = (value) => (value === '' ? undefined : value)
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setErrors({})
+    setAnswer(null)
+    setSending(true)
+    const body = {
+      school: {
+        schoolName: orNothing(form.schoolName), subdomain: orNothing(form.subdomain),
+        defaultLocale: orNothing(form.defaultLocale), defaultTimeZone: orNothing(form.defaultTimeZone),
+        countryCode: orNothing(form.countryCode), city: orNothing(form.city),
+      },
+      you: {
+        dateOfBirth: orNothing(form.dateOfBirth), gender: orNothing(form.gender),
+        phoneNumber: orNothing(form.phoneNumber), emailAddress: orNothing(form.emailAddress),
+      },
+    }
+    const result = await call('school-setup', { label: 'Set up school', body })
+    setSending(false)
+
+    const fieldErrors = result.bodyJson?.fieldErrors
+    if (fieldErrors) {
+      // "school.schoolName" -> "schoolName", so the error lands under its box.
+      setErrors(Object.fromEntries(
+        Object.entries(fieldErrors).map(([field, messages]) => [
+          field.split('.').pop(),
+          [].concat(messages)[0],
+        ]),
+      ))
+      return
+    }
+    const me = result.bodyJson
+    setAnswer({
+      ok: result.ok,
+      title: result.ok ? `School set up · ${me?.current?.schoolName}` : me?.code || 'No answer',
+      text: result.ok
+        ? `${me.current.subdomain} · ${me.current.roleKeys.join(', ')}\nThe School screens now work for this school.`
+        : me?.message || 'Nothing came back. Is the backend running on 3456?',
+    })
+  }
+
+  return (
+    <Card
+      title="Set up your school"
+      description={signedInAs
+        ? `Signed in as ${signedInAs.fullName} · ${signedInAs.emailAddress}${signedInAs.phoneNumber ? ` · ${signedInAs.phoneNumber}` : ''}. These become the school's account holder, email and phone, and your staff record.`
+        : 'Nobody is signed in: use Enter the code or Sign in first. Makes the school, a free trial, and you as its admin.'}
+      action={<EndpointTag id="school-setup" name="Set up school" look="primary" />}
+    >
+      <form className="stack" onSubmit={submit} noValidate>
+        <div className="field-grid">
+          <Field label="School name" required error={errors.schoolName}>
+            <Input value={form.schoolName} error={errors.schoolName} onChange={set('schoolName')} />
+          </Field>
+          <Field label="Subdomain" required hint="Lower case, digits and hyphens." error={errors.subdomain}>
+            <Input value={form.subdomain} error={errors.subdomain} onChange={set('subdomain')} />
+          </Field>
+          <Field label="Language" required error={errors.defaultLocale}>
+            <Input value={form.defaultLocale} error={errors.defaultLocale} onChange={set('defaultLocale')} />
+          </Field>
+          <Field label="Time zone" required error={errors.defaultTimeZone}>
+            <Input value={form.defaultTimeZone} error={errors.defaultTimeZone} onChange={set('defaultTimeZone')} />
+          </Field>
+          <Field label="Country" required error={errors.countryCode}>
+            <Input value={form.countryCode} error={errors.countryCode} onChange={set('countryCode')} />
+          </Field>
+          <Field label="City" error={errors.city}>
+            <Input value={form.city} error={errors.city} onChange={set('city')} />
+          </Field>
+          <Field label="Your date of birth" required hint="YYYY-MM-DD" error={errors.dateOfBirth}>
+            <Input value={form.dateOfBirth} error={errors.dateOfBirth} onChange={set('dateOfBirth')} />
+          </Field>
+          <Field label="Your gender" required hint="MALE, FEMALE or OTHER" error={errors.gender}>
+            <Input value={form.gender} error={errors.gender} onChange={set('gender')} />
+          </Field>
+          <Field label="Your email" hint={signedInAs?.emailAddress ? 'Your login has one, so this is not used.' : 'Your login has no email, so this is needed.'} error={errors.emailAddress}>
+            <Input value={form.emailAddress} error={errors.emailAddress} onChange={set('emailAddress')} />
+          </Field>
+          <Field label="Your phone" hint={signedInAs?.phoneNumber ? 'Your login has one, so this is not used.' : 'Your login has no phone, so this is needed.'} error={errors.phoneNumber}>
+            <Input value={form.phoneNumber} error={errors.phoneNumber} onChange={set('phoneNumber')} />
+          </Field>
+        </div>
+
+        {answer ? (
+          <div className="resp" role="status">
+            <div className="resp-head">
+              <span className="resp-status" data-ok={answer.ok}>{answer.title}</span>
+            </div>
+            <pre className="resp-body">{answer.text}</pre>
+          </div>
+        ) : null}
+
+        <div className="toolbar">
+          <span className="toolbar-spacer" />
+          <Button look="primary" type="submit" busy={sending}>Set up school</Button>
         </div>
       </form>
     </Card>
@@ -257,7 +397,7 @@ function WhoAmI() {
  * It sets the idtoken cookie, which REPLACES the one the school picker made. The School screens then
  * answer TENANT_NOT_RESOLVED until a school is picked again, because a new owner has no school yet.
  */
-function EnterCode({ email }) {
+function EnterCode({ email, onSignedIn }) {
   const { call } = useApi()
   const [form, setForm] = useState({ ...EMPTY_CODE, emailAddress: email })
   const [errors, setErrors] = useState({})
@@ -283,6 +423,7 @@ function EnterCode({ email }) {
       return
     }
     const me = result.bodyJson
+    if (result.ok) onSignedIn(me)
     setAnswer({
       ok: result.ok,
       title: result.ok ? `Signed in · ${me?.status}` : me?.code || 'No answer',
