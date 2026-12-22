@@ -649,6 +649,7 @@ reached.
 | `currentAddress` · `permanentAddress` | Embedded | Replaced as a pair by [#3](#e3). |
 | `emergencyContact` | Embedded | Replaced whole by [#4](#e4). |
 | `profileImageDocsId` | String | A `DocumentRecord` id. [#5](#e5) sets or clears it. |
+| `accountOwner` | Boolean, required | `true` only for the school's account holder, made by [school setup](../identity/README.md#e8). Default `false`. Their record is never deleted and their employment never ended: `409 ACCOUNT_OWNER_PROTECTED`. Never set by a staff endpoint. |
 
 **No status, no department, no designation** — all three live on `EmploymentRecord`, deliberately.
 

@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**Five of eighteen are built: [#1 sign up](#e1), [#2 enter the code](#e2), [#4 sign in](#e4), [#5 who am I](#e5) and [#6 sign out](#e6).** The rest are planned and are built one at a time, in
+**Six of eighteen are built: [#1 sign up](#e1), [#2 enter the code](#e2), [#4 sign in](#e4), [#5 who am I](#e5), [#6 sign out](#e6) and [#8 set up the school](#e8).** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -67,7 +67,7 @@ quote them.
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 5 of them. |
+| **built** | It exists and answers. 6 of them. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -91,7 +91,7 @@ The step between having a login and having a school.
 
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
-| <a id="t8"></a>#8 — planned | [`POST /auth/school-setup`](#e8) | **Set up my school.** Makes the school, its roles and number sequences, a free trial, the owner's Staff record and their first membership, all together. | [`schools`](../../models/core/School.java), [`roles`](../../models/identity/Role.java), [`number_sequences`](../../models/institution/NumberSequence.java), [`plan_definitions`](../../models/plans/PlanDefinition.java), [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`staff`](../../models/people/staff/Staff.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t8"></a>#8 — **built** | [`POST /auth/school-setup`](#e8) | **Set up my school.** Makes the school, its roles and number sequences, a free trial, the owner's Staff record and their first membership, all together. | [`schools`](../../models/core/School.java), [`roles`](../../models/identity/Role.java), [`number_sequences`](../../models/institution/NumberSequence.java), [`plan_definitions`](../../models/plans/PlanDefinition.java), [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`staff`](../../models/people/staff/Staff.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 
 ## 3. Forgot and change password · [Build order ↓](#build-order)
 
@@ -262,8 +262,8 @@ new database needs `app.mongo.sync-indexes=true` once.**
 | `spring.mail.host` `port` `username` `password` | not needed | from the free sending service (Brevo: `smtp-relay.brevo.com`, 587) |
 | `app.auth.code-secret` | a built-in one, with a warning | **a long random value**, different from the one below |
 | `app.local-user.jwt-secret` | a built-in one, with a warning | **a long random value.** The built-in one would let anybody forge a sign-in. Phase 5 will refuse to start without it |
-| `app.signup.trial-plan-code` | a plan you made | the plan new schools try. Read from phase 2 |
-| `app.signup.trial-days` | `30` | `30`. Read from phase 2 |
+| `app.signup.trial-plan-code` | `STARTER_PLAN` (in `application-dev.properties`) | the plan new schools try. Its newest published version is used |
+| `app.signup.trial-days` | `30` | `30` |
 
 ---
 
@@ -307,6 +307,7 @@ they are built.
 | `personDocsId` | String, required | Their Staff, Guardian or Student record. One person has at most one login. |
 | `roleKeys` | List | Keys of active roles of **this** school. Empty means they can open the school and do nothing. |
 | `status` | [MembershipStatus](../../models/identity/enums/MembershipStatus.java), required | `INVITED` (#12) → `ACTIVE` (#13) → `SUSPENDED` or `ENDED` (#16). #8 starts at `ACTIVE`. |
+| `accountOwner` | Boolean, required | `true` only for the person who set up the school ([#8](#e8)), its account holder. Default `false`. See the rule below. |
 | `joinedAt` `lastUsedAt` | Instant, optional | When they joined, and when they last opened this school. |
 | `statusChangedByDocsId` `statusChangedAt` `statusReason` | optional | Who changed it, when and why. |
 
@@ -362,6 +363,7 @@ they are built.
 | 409 | `CODE_GOES_TO_EMAIL` | [#14](#e14) for somebody who has an email. |
 | 409 | `BELONGS_TO_ANOTHER_SCHOOL` | [#14](#e14) for somebody with another school. |
 | 409 | `LAST_ADMIN` | [#16](#e16) on the only person who can manage access. |
+| 409 | `ACCOUNT_OWNER_PROTECTED` | [#16](#e16), a role change or a staff delete on the school's account owner. |
 | 429 | `CODE_REQUESTED_TOO_OFTEN` | A new code within a minute of the last, or a sixth in an hour. |
 
 ## Sign up and sign in  ·  #1–#7
@@ -793,7 +795,7 @@ Sets the idtoken and refreshtoken cookies.
 ## Set up the school  ·  #8
 
 <a id="e8"></a>
-**[#8](#t8) · `POST /auth/school-setup`** — planned
+**[#8](#t8) · `POST /auth/school-setup`** — built
 
 - [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: does this account already belong to a school
 - [`schools`](../../models/core/School.java) — *reads*: `subdomain` — is it free; *insert*: the school, then `status` = `ACTIVE` and `activatedAt`
@@ -818,8 +820,6 @@ Sets the idtoken and refreshtoken cookies.
     "defaultTimeZone": "Asia/Kolkata",    // REQUIRED
     "countryCode": "IN",                  // REQUIRED
 
-    "phoneNumber": "+91 98765 43210",     // optional
-    "emailAddress": "office@gvs.edu.in",  // optional
     "addressLine": "12 Mill Road",        // optional
     "city": "Pune",                       // optional
     "stateOrProvince": "Maharashtra",     // optional
@@ -828,7 +828,8 @@ Sets the idtoken and refreshtoken cookies.
   "you": {
     "dateOfBirth": "1980-04-12",          // REQUIRED
     "gender": "FEMALE",                   // REQUIRED
-    "phoneNumber": "98765 43210"          // if sign-up had none
+    "phoneNumber": "98765 43210",         // if the account has none
+    "emailAddress": "sunita@gmail.com"    // if the account has none
   }
 }
 </pre></td>
@@ -842,6 +843,9 @@ A new idtoken that carries the schoolId.
 409 SUBDOMAIN_TAKEN       — another school has it
 409 TRIAL_PLAN_NOT_SET    — no trial plan in the
                             server settings
+400 STAFF_PHONE_REQUIRED  — no phone at sign-up or here
+400 STAFF_EMAIL_REQUIRED  — the account has no email,
+                            and none here
 401 NOT_SIGNED_IN
 </pre></td>
 </tr>
@@ -851,13 +855,51 @@ A new idtoken that carries the schoolId.
 
 | Field | Required | What it accepts, and what its absence means |
 |---|---|---|
-| `school` | **yes** | The same fields and rules as [core #1](../core/README.md#e1), without `accountHolderName`: that is the account's `fullName`. |
+| `school` | **yes** | The same fields and rules as [core #1](../core/README.md#e1), without `accountHolderName`, `phoneNumber` and `emailAddress`: those come from the account. |
 | `you.dateOfBirth`, `you.gender` | **yes** | A Staff record needs both, and sign-up did not ask. |
-| `you.phoneNumber` | only if sign-up had none | A Staff record needs a phone. |
+| `you.phoneNumber` | only if the account has none | A Staff record needs a phone. Ignored when the account has one. |
+| `you.emailAddress` | only if the account has none | Ignored when the account has one, and every account has one today: sign-up requires it. For phone-only accounts later. |
 
 **All or nothing.** If one part fails, no school is left half made.
 
 **The school is live straight away**, so the owner can work at once. Nobody approves it first.
+
+**The owner is the school's account owner.** Their membership **and their Staff record** both get
+`accountOwner` = `true`, and only #8 ever sets them. The staff endpoints can check the Staff record
+without reading memberships. Handing the school to a new owner must change both, in one transaction. `personType` stays `STAFF`, because it says which collection `personDocsId` is in. From
+now on, every endpoint that would remove the owner refuses with `409 ACCOUNT_OWNER_PROTECTED`:
+suspending or ending their membership ([#16](#e16)), taking away `SCHOOL_ADMIN`, and deleting or
+ending their Staff record. None of those endpoints exists yet, so the rule is written here for when
+they are built. Handing the school to a new owner is a separate, later endpoint.
+
+**No `PLATFORM_ADMIN` membership.** The platform owner is in no school; [#18](#e18) signs them in from
+the server settings.
+
+**It reuses the platform's own steps**, so a school set up here is the same as one an operator makes:
+`SchoolPlatformService.createNewSchool` (core #1, with `accountHolderName` = the account's `fullName`),
+then `completeProvisioning` (core #2), then `PlatformSubscriptionService.createSubscription` (plans #13).
+The subscription is what makes the school `ACTIVE`, because setup is complete by then.
+
+**The trial** is the newest published version of the plan, `CUSTOM` cycle for `app.signup.trial-days`,
+price 0, `autoRenew` false, status `TRIAL`.
+
+**The Staff record is written here, not by the staff endpoint**, because that endpoint reads the school
+from the cookie, and there is none yet. Its employee number comes from the same sequence with the same
+`EMP/{YYYY}/{MM}/` shape.
+
+**The owner's details come from their account**, because the person setting up the school is its
+account holder. The school's `accountHolderName`, `phoneNumber` and `emailAddress`, and the Staff
+record's `fullName`, `phoneNumber` and `emailAddress`, are the account's `fullName`, phone and email.
+`you.phoneNumber` and `you.emailAddress` are used only when the account has none.
+
+**The idtoken is replaced, the refresh token is not.** The session gets `schoolId` and
+`schoolMembershipDocsId`; the new idtoken carries `schoolId` and `staffDocsId`.
+
+**Two setups at the same moment**: both save the same session, so one fails on its version with
+`409 CONCURRENT_MODIFICATION`, and its school, roles, sequences, trial and staff are all undone. Tested.
+
+**Tests.** 11 cases were run against the running app on 2026-12-22, including the race above and a
+School endpoint called with the new cookie. There are no automated tests.
 
 ## Forgot and change password  ·  #9–#11
 

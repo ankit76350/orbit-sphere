@@ -232,6 +232,17 @@ service and DTO layer.
 14. Where two of a person's roles say different things about one module, the
     wider one wins. Roles only ever add permissions; nothing takes one away.
 
+**The account owner**
+
+- `accountOwner` is `true` only on the membership made by school setup (identity #8): the person who
+  set up the school and is its account holder. It is never set by any other endpoint. Their Staff
+  record carries the same `accountOwner` = `true`; moving ownership must change both together.
+- That membership is never suspended or ended, never loses `SCHOOL_ADMIN`, and its Staff record is
+  never deleted or ended: `409 ACCOUNT_OWNER_PROTECTED`. Moving ownership to somebody else is a
+  separate endpoint, not built yet.
+- `personType` stays `STAFF`. It names the collection `personDocsId` is in, not a rank, so there is
+  no `ACCOUNT_OWNER` or `PLATFORM_ADMIN` person type. The platform owner belongs to no school.
+
 **Sessions**
 
 15. Changing a password ends every session on every device.
