@@ -78,6 +78,16 @@
        "name": "Sign Up",
        "event": [
         {
+         "listen": "prerequest",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "// A new email on every run, remembered so Verify Email can use it.",
+           "pm.collectionVariables.set('signUpEmail', `owner.${Date.now()}@example.com`);"
+          ]
+         }
+        },
+        {
          "listen": "test",
          "script": {
           "type": "text/javascript",
@@ -102,7 +112,7 @@
         ],
         "body": {
          "mode": "raw",
-         "raw": "{\n  \"fullName\": \"Sunita Rao\",\n  \"emailAddress\": \"owner.{{$timestamp}}@example.com\",\n  \"password\": \"Blue-Mango-42\"\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /auth/sign-up\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//\n//  No school and no sign-in needed. In development the 6-digit code is in the\n//  server log, not in an email.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n// 01  A NEW EMAIL EVERY TIME                              -> 201 Created\n//     The body above.\n//     OUT: status PENDING_VERIFICATION, codeEmailed, nextStep.\n//\n// ---------------------------------------------------------------------------\n// 02  WITH A PHONE                                        -> 201 Created\n//     Saved as +919876543210.\n// {\n//   \"fullName\": \"Sunita Rao\",\n//   \"emailAddress\": \"owner.one@example.com\",\n//   \"phoneNumber\": \"98765 43210\",\n//   \"password\": \"Blue-Mango-42\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 03  SIGN UP AGAIN, AFTER A MINUTE                       -> 201 Created\n//     Send 02 again with another name or password. The account is not finished, so it is\n//     changed, with a new code. The id stays the same and the old code stops working.\n//\n// ---------------------------------------------------------------------------\n// 04  MISTYPED THE EMAIL THE FIRST TIME                   -> 201 Created\n//     Same phone as 02, another email. The unfinished account loses the phone and this one gets it.\n// {\n//   \"fullName\": \"Sunita Rao\",\n//   \"emailAddress\": \"owner.right@example.com\",\n//   \"phoneNumber\": \"9876543210\",\n//   \"password\": \"Blue-Mango-42\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 05  A NUMBER FROM ANOTHER COUNTRY                       -> 201 Created\n//     Needs its + code. Only a 10-digit number is read as Indian.\n// {\n//   \"fullName\": \"Sunita Rao\",\n//   \"emailAddress\": \"owner.uk@example.com\",\n//   \"phoneNumber\": \"+44 7911 123456\",\n//   \"password\": \"Blue-Mango-42\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 06  NOTHING SENT                                        -> 400 VALIDATION_FAILED\n//     fieldErrors names fullName, emailAddress and password.\n// {}\n//\n// ---------------------------------------------------------------------------\n// 07  NOT AN EMAIL                                        -> 400 VALIDATION_FAILED\n// {\n//   \"fullName\": \"Sunita Rao\",\n//   \"emailAddress\": \"sunita\",\n//   \"password\": \"Blue-Mango-42\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 08  NOT A PHONE NUMBER                                  -> 400 PHONE_NUMBER_INVALID\n// {\n//   \"fullName\": \"Sunita Rao\",\n//   \"emailAddress\": \"owner.three@example.com\",\n//   \"phoneNumber\": \"12345\",\n//   \"password\": \"Blue-Mango-42\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 09  PASSWORD TOO SHORT                                  -> 400 PASSWORD_TOO_WEAK\n//     Under 8 characters.\n// {\n//   \"fullName\": \"Sunita Rao\",\n//   \"emailAddress\": \"owner.three@example.com\",\n//   \"password\": \"abc1234\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 10  PASSWORD IS THE EMAIL                               -> 400 PASSWORD_TOO_WEAK\n//     The same goes for the phone number.\n// {\n//   \"fullName\": \"Sunita Rao\",\n//   \"emailAddress\": \"owner.three@example.com\",\n//   \"password\": \"owner.three@example.com\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 11  PASSWORD TOO LONG                                   -> 400 PASSWORD_TOO_LONG\n//     Over 72 characters. BCrypt would not read the rest of it.\n// {\n//   \"fullName\": \"Sunita Rao\",\n//   \"emailAddress\": \"owner.three@example.com\",\n//   \"password\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 12  AGAIN WITHIN A MINUTE                               -> 429 CODE_REQUESTED_TOO_OFTEN\n//     Send 02 twice. A sixth time in an hour is refused the same way.\n//\n// ---------------------------------------------------------------------------\n// 13  THE EMAIL OR PHONE IS ALREADY IN USE                -> 409 LOGIN_TAKEN\n//     By an account that has entered its code. Needs endpoint #2, which is not built yet.\n// ---------------------------------------------------------------------------"
+         "raw": "{\n  \"fullName\": \"Sunita Rao\",\n  \"emailAddress\": \"{{signUpEmail}}\",\n  \"password\": \"Blue-Mango-42\"\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /auth/sign-up\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//\n//  No school and no sign-in needed. In development the 6-digit code is in the\n//  server log, not in an email.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n// 01  A NEW EMAIL EVERY TIME                              -> 201 Created\n//     The body above.\n//     OUT: status PENDING_VERIFICATION, codeEmailed, nextStep.\n//\n// ---------------------------------------------------------------------------\n// 02  WITH A PHONE                                        -> 201 Created\n//     Saved as +919876543210.\n// {\n//   \"fullName\": \"Sunita Rao\",\n//   \"emailAddress\": \"owner.one@example.com\",\n//   \"phoneNumber\": \"98765 43210\",\n//   \"password\": \"Blue-Mango-42\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 03  SIGN UP AGAIN, AFTER A MINUTE                       -> 201 Created\n//     Send 02 again with another name or password. The account is not finished, so it is\n//     changed, with a new code. The id stays the same and the old code stops working.\n//\n// ---------------------------------------------------------------------------\n// 04  MISTYPED THE EMAIL THE FIRST TIME                   -> 201 Created\n//     Same phone as 02, another email. The unfinished account loses the phone and this one gets it.\n// {\n//   \"fullName\": \"Sunita Rao\",\n//   \"emailAddress\": \"owner.right@example.com\",\n//   \"phoneNumber\": \"9876543210\",\n//   \"password\": \"Blue-Mango-42\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 05  A NUMBER FROM ANOTHER COUNTRY                       -> 201 Created\n//     Needs its + code. Only a 10-digit number is read as Indian.\n// {\n//   \"fullName\": \"Sunita Rao\",\n//   \"emailAddress\": \"owner.uk@example.com\",\n//   \"phoneNumber\": \"+44 7911 123456\",\n//   \"password\": \"Blue-Mango-42\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 06  NOTHING SENT                                        -> 400 VALIDATION_FAILED\n//     fieldErrors names fullName, emailAddress and password.\n// {}\n//\n// ---------------------------------------------------------------------------\n// 07  NOT AN EMAIL                                        -> 400 VALIDATION_FAILED\n// {\n//   \"fullName\": \"Sunita Rao\",\n//   \"emailAddress\": \"sunita\",\n//   \"password\": \"Blue-Mango-42\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 08  NOT A PHONE NUMBER                                  -> 400 PHONE_NUMBER_INVALID\n// {\n//   \"fullName\": \"Sunita Rao\",\n//   \"emailAddress\": \"owner.three@example.com\",\n//   \"phoneNumber\": \"12345\",\n//   \"password\": \"Blue-Mango-42\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 09  PASSWORD TOO SHORT                                  -> 400 PASSWORD_TOO_WEAK\n//     Under 8 characters.\n// {\n//   \"fullName\": \"Sunita Rao\",\n//   \"emailAddress\": \"owner.three@example.com\",\n//   \"password\": \"abc1234\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 10  PASSWORD IS THE EMAIL                               -> 400 PASSWORD_TOO_WEAK\n//     The same goes for the phone number.\n// {\n//   \"fullName\": \"Sunita Rao\",\n//   \"emailAddress\": \"owner.three@example.com\",\n//   \"password\": \"owner.three@example.com\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 11  PASSWORD TOO LONG                                   -> 400 PASSWORD_TOO_LONG\n//     Over 72 characters. BCrypt would not read the rest of it.\n// {\n//   \"fullName\": \"Sunita Rao\",\n//   \"emailAddress\": \"owner.three@example.com\",\n//   \"password\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 12  AGAIN WITHIN A MINUTE                               -> 429 CODE_REQUESTED_TOO_OFTEN\n//     Send 02 twice. A sixth time in an hour is refused the same way.\n//\n// ---------------------------------------------------------------------------\n// 13  THE EMAIL OR PHONE IS ALREADY IN USE                -> 409 LOGIN_TAKEN\n//     By an account that has entered its code. Needs endpoint #2, which is not built yet.\n// ---------------------------------------------------------------------------"
         },
         "url": {
          "raw": "{{baseUrl}}/auth/sign-up",
@@ -114,7 +124,50 @@
           "sign-up"
          ]
         },
-        "description": "**POST** `/auth/sign-up` — endpoint #1 of the identity plan.\n\nA school owner makes their own login. **No school is asked for**; that comes later, at \"set up your\nschool\". The account starts `PENDING_VERIFICATION` and a 6-digit code is emailed, good for 15 minutes.\n\n| Field | | |\n|---|---|---|\n| `fullName` | required | up to 120 characters |\n| `emailAddress` | required | saved trimmed and in lower case |\n| `phoneNumber` | optional | `9876543210` is saved as `+919876543210`; another country needs its `+` code |\n| `password` | required | 8 to 72 characters, and not the email or phone |\n\n**Signing up again before entering the code is allowed.** It replaces the name, phone and password and\nmakes a new code. Otherwise anybody could type somebody else's email and block them.\n\n**In development no email is sent.** The code is written to the server log.\n"
+        "description": "**POST** `/auth/sign-up` — endpoint #1 of the identity plan.\n\nA school owner makes their own login. **No school is asked for**; that comes later, at \"set up your\nschool\". The account starts `PENDING_VERIFICATION` and a 6-digit code is emailed, good for 5 minutes.\n\n| Field | | |\n|---|---|---|\n| `fullName` | required | up to 120 characters |\n| `emailAddress` | required | saved trimmed and in lower case |\n| `phoneNumber` | optional | `9876543210` is saved as `+919876543210`; another country needs its `+` code |\n| `password` | required | 8 to 72 characters, and not the email or phone |\n\n**Signing up again before entering the code is allowed.** It replaces the name, phone and password and\nmakes a new code. Otherwise anybody could type somebody else's email and block them.\n\n**In development no email is sent.** The code is written to the server log.\n"
+       },
+       "response": []
+      },
+      {
+       "name": "Verify Email",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "const b = pm.response.json();",
+           "pm.test('the account is ACTIVE', () => pm.expect(b.status).to.eql('ACTIVE'));",
+           "pm.test('no school yet', () => pm.expect(b.needsSchoolSetup).to.be.true);",
+           "pm.test('the sign-in cookie was set', () => pm.expect(pm.cookies.has('idtoken')).to.be.true);"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"emailAddress\": \"{{signUpEmail}}\",\n  \"code\": \"000000\",\n  \"password\": \"Blue-Mango-42\"\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /auth/verify-email\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//\n//  Run Sign Up first: it remembers the email in {{signUpEmail}}. Then put the\n//  6-digit code from the backend log in place of 000000.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n// 01  RIGHT CODE AND PASSWORD                             -> 200 OK\n//     OUT: the person, status ACTIVE, needsSchoolSetup true.\n//     Sets the idtoken and refreshtoken cookies.\n//\n// ---------------------------------------------------------------------------\n// 02  WRONG CODE                                          -> 400 CODE_INVALID\n//     Counts as one wrong try.\n// {\n//   \"emailAddress\": \"owner.one@example.com\",\n//   \"code\": \"000000\",\n//   \"password\": \"Blue-Mango-42\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 03  RIGHT CODE, WRONG PASSWORD                          -> 400 CODE_INVALID\n//     The same refusal, and it also counts as a wrong try.\n// {\n//   \"emailAddress\": \"owner.one@example.com\",\n//   \"code\": \"482913\",\n//   \"password\": \"Not-My-Password-1\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 04  THE SAME CODE AGAIN                                 -> 400 CODE_INVALID\n//     Send 01 twice. A code works once.\n//\n// ---------------------------------------------------------------------------\n// 05  AN EMAIL WITH NO ACCOUNT                            -> 400 CODE_INVALID\n//     The same refusal, so nobody can find out which emails have an account.\n// {\n//   \"emailAddress\": \"nobody.here@example.com\",\n//   \"code\": \"123456\",\n//   \"password\": \"Blue-Mango-42\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 06  AFTER FIVE WRONG TRIES                              -> 400 CODE_INVALID\n//     Even the right code is refused. Sign up again with the same email for a new one.\n//\n// ---------------------------------------------------------------------------\n// 07  OLDER THAN 5 MINUTES                               -> 400 CODE_INVALID\n//     Wait 5 minutes after signing up.\n//\n// ---------------------------------------------------------------------------\n// 08  NOTHING SENT                                        -> 400 VALIDATION_FAILED\n//     fieldErrors names emailAddress, code and password.\n// {}\n// ---------------------------------------------------------------------------"
+        },
+        "url": {
+         "raw": "{{baseUrl}}/auth/verify-email",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "auth",
+          "verify-email"
+         ]
+        },
+        "description": "**POST** `/auth/verify-email` — endpoint #2 of the identity plan.\n\nThe 6-digit code from the email, **and the password**. The account becomes `ACTIVE` and the person is\n**signed in**: two cookies are set. They still have no school, so `needsSchoolSetup` is `true`.\n\n| Field | | |\n|---|---|---|\n| `emailAddress` | required | the one used at sign-up |\n| `code` | required | the 6 digits. In development they are in the backend log |\n| `password` | required | the one chosen at sign-up |\n\n**The password is asked as well**, so nobody can sign up with your email and have you open the account\nfor them by entering the code.\n\n**Every wrong answer is the same `CODE_INVALID`**: unknown email, wrong code, wrong password, a used code,\none older than 5 minutes, or one tried five times. Each wrong code or password counts as a try.\n\n**Cookies.** `idtoken` lasts 15 minutes and holds `accountDocsId` and `sessionDocsId`, but no\n`schoolId`. It replaces the one the school picker made, so the School screens answer\n`TENANT_NOT_RESOLVED` until a school is picked again. `refreshtoken` lasts 30 days and is sent only to\n`/auth`.\n"
        },
        "response": []
       }
@@ -12101,6 +12154,11 @@
   {
    "key": "reportCardVersion",
    "value": "0"
+  },
+  {
+   "key": "signUpEmail",
+   "value": "",
+   "description": "Saved by Sign Up; used by Verify Email."
   }
  ]
 }

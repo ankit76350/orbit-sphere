@@ -37,8 +37,11 @@ import lombok.experimental.SuperBuilder;
  *
  * <p>The service refuses a code that is wrong, past {@code expiresAt}, for another purpose, or has
  * had five wrong tries. It also limits how often a new code can be asked for, because every new code
- * gives five more guesses. MongoDB removes old rows by itself a day after they end, but only once
- * the indexes are built and not at an exact time, so the service always checks {@code expiresAt}.
+ * gives five more guesses. MongoDB deletes a row by itself (a TTL index) one hour after
+ * {@code expiresAt}. Not sooner, because the "five codes an hour" count is kept on this row, and not
+ * later, because nothing needs it after that. The code stops working at {@code expiresAt} anyway: the
+ * service always checks it, since MongoDB only deletes about once a minute, and only once the indexes
+ * are built.
  */
 @Document(collection = "one_time_codes")
 @CompoundIndexes({
@@ -75,7 +78,8 @@ public class OneTimeCode extends AuditedDocument {
 
     // When the code stops working. Example: 2026-12-17T06:35:00Z
     @NotNull
-    @Indexed(name = "one_time_code_expiry_ttl", expireAfter = "1d")
+    // "1h": deleted an hour after expiresAt, so the "five codes an hour" count is kept until it ends.
+    @Indexed(name = "one_time_code_expiry_ttl", expireAfter = "1h")
     private Instant expiresAt;
 
     // Wrong tries at this code. After five it stops working. Example: 0

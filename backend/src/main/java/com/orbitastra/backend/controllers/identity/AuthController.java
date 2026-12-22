@@ -1,15 +1,26 @@
 package com.orbitastra.backend.controllers.identity;
 
+import java.time.Duration;
+import java.time.Instant;
+
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.orbitastra.backend.common.current.IdTokenCookie;
 import com.orbitastra.backend.dto.identity.auth.request.SignUpRequest;
+import com.orbitastra.backend.dto.identity.auth.request.VerifyEmailRequest;
+import com.orbitastra.backend.dto.identity.auth.response.MeResponse;
 import com.orbitastra.backend.dto.identity.auth.response.SignUpResponse;
 import com.orbitastra.backend.services.identity.AuthService;
+import com.orbitastra.backend.services.identity.SignedIn;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +36,9 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("/auth")
 public class AuthController {
 
+    /** The cookie that keeps a person signed in. Sent only to /auth, the one place that reads it. */
+    public static final String REFRESH_COOKIE_NAME = "refreshtoken";
+
     private final AuthService authService;
 
     /**
@@ -36,5 +50,40 @@ public class AuthController {
     public ResponseEntity<SignUpResponse> signUp(@Valid @RequestBody SignUpRequest request) {
         SignUpResponse response = authService.signUp(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    /**
+     * Endpoint #2 — the emailed code and the password. The account becomes ACTIVE and the person
+     * is signed in: the two cookies are set here.
+     */
+    @PostMapping("/verify-email")
+    public ResponseEntity<MeResponse> verifyEmail(@Valid @RequestBody VerifyEmailRequest request, HttpServletRequest httpRequest) {
+        SignedIn signedIn = authService.verifyEmail(request, httpRequest.getHeader(HttpHeaders.USER_AGENT), httpRequest.getRemoteAddr());
+
+        // Secure only over HTTPS: a browser drops a Secure cookie on a plain http:// page, so in
+        // development the cookies would never arrive.
+        boolean secure = httpRequest.isSecure();
+        Instant now = Instant.now();
+
+        ResponseCookie idCookie = ResponseCookie.from(IdTokenCookie.COOKIE_NAME, signedIn.idToken())
+                .path("/")
+                .httpOnly(true)
+                .secure(secure)
+                .sameSite("Lax")
+                .maxAge(Duration.between(now, signedIn.idTokenExpiresAt()))
+                .build();
+
+        ResponseCookie refreshCookie = ResponseCookie.from(REFRESH_COOKIE_NAME, signedIn.refreshToken())
+                .path("/auth")
+                .httpOnly(true)
+                .secure(secure)
+                .sameSite("Lax")
+                .maxAge(Duration.between(now, signedIn.refreshTokenExpiresAt()))
+                .build();
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, idCookie.toString())
+                .header(HttpHeaders.SET_COOKIE, refreshCookie.toString())
+                .body(signedIn.me());
     }
 }

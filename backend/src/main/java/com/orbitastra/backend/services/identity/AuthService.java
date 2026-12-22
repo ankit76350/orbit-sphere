@@ -2,20 +2,27 @@ package com.orbitastra.backend.services.identity;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.orbitastra.backend.common.current.IdTokenCookie;
 import com.orbitastra.backend.common.error.exception.ApiException;
 import com.orbitastra.backend.common.mail.EmailSender;
 import com.orbitastra.backend.common.text.TextHelper;
 import com.orbitastra.backend.dto.identity.auth.request.SignUpRequest;
+import com.orbitastra.backend.dto.identity.auth.request.VerifyEmailRequest;
+import com.orbitastra.backend.dto.identity.auth.response.MeResponse;
 import com.orbitastra.backend.dto.identity.auth.response.SignUpResponse;
+import com.orbitastra.backend.models.identity.AuthSession;
 import com.orbitastra.backend.models.identity.OneTimeCode;
 import com.orbitastra.backend.models.identity.UserAccount;
 import com.orbitastra.backend.models.identity.enums.OneTimeCodePurpose;
 import com.orbitastra.backend.models.identity.enums.UserAccountStatus;
+import com.orbitastra.backend.repositories.identity.authsession.AuthSessionRepository;
 import com.orbitastra.backend.repositories.identity.onetimecode.OneTimeCodeRepository;
 import com.orbitastra.backend.repositories.identity.useraccount.UserAccountRepository;
 import com.orbitastra.backend.services.identity.utils.AuthServiceUtils;
@@ -32,12 +39,22 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class AuthService {
 
-    private static final Duration EMAIL_CODE_WORKS_FOR = Duration.ofMinutes(15);
+    // Short, so a code that leaks from an inbox is soon useless.
+    private static final Duration EMAIL_CODE_WORKS_FOR = Duration.ofMinutes(5);
+
+    // The idtoken is short, so a stolen copy stops working soon. The refresh token keeps them signed in.
+    private static final Duration ID_TOKEN_LASTS = Duration.ofMinutes(15);
+    private static final Duration SIGN_IN_LASTS = Duration.ofDays(30);
+
+    // A browser sends any text it likes as its name, so only this much is kept.
+    private static final int LONGEST_USER_AGENT = 500;
 
     private final UserAccountRepository accounts;
     private final OneTimeCodeRepository codes;
     private final AuthServiceUtils utils;
     private final EmailSender emails;
+    private final AuthSessionRepository sessions;
+    private final IdTokenCookie idTokens;
 
     // Slow on purpose: it makes guessing passwords from a stolen database take very long.
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
@@ -150,5 +167,104 @@ public class AuthService {
         }
 
         return new SignUpResponse(account.getId(), account.getStatus(), sent, nextStep);
+    }
+
+    /**
+     * Endpoint #2 — the emailed code, to finish signing up. The account becomes ACTIVE and the person
+     * is signed in, still with no school.
+     *
+     * <p><b>Every wrong answer gets the same refusal</b>: unknown email, wrong code, old code, wrong
+     * password. Saying which part was wrong would help somebody guessing.
+     *
+     * <p><b>{@code noRollbackFor = ApiException.class}</b>: a wrong guess saves one more wrong try and
+     * then refuses. A normal {@code @Transactional} would undo that save when it refuses, and the
+     * code could then be guessed for ever.
+     *
+     * @param userAgent the browser's own name for itself, or null
+     * @param ipAddress where the request came from
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public SignedIn verifyEmail(VerifyEmailRequest request, String userAgent, String ipAddress) {
+
+        //! Step 1 - find the account, which must still be waiting for its code
+        log.info("[verifyEmail] Step 1: Looking up the account and its waiting code");
+        String email = TextHelper.lowercaseOrNull(request.emailAddress());
+        // TODO: read user account
+        UserAccount account = accounts.findByNormalizedEmail(email).orElse(null);
+        boolean waitingForCode = account != null && account.getStatus() == UserAccountStatus.PENDING_VERIFICATION;
+
+        //! Step 2 - find its code, which must not be too old or tried too often
+        OneTimeCode codeRow = null;
+        if (waitingForCode) {
+            // TODO: read one time code
+            codeRow = codes.findByUserAccountDocsIdAndPurpose(account.getId(), OneTimeCodePurpose.VERIFY_EMAIL).orElse(null);
+        }
+        Instant now = Instant.now();
+        if (codeRow == null || !utils.codeStillUsable(codeRow, now)) {
+            throw ApiException.badRequest("CODE_INVALID",
+                    "That code and password do not work. The code may be wrong, already used, more "
+                            + "than " + EMAIL_CODE_WORKS_FOR.toMinutes() + " minutes old, or tried too "
+                            + "many times. To get a new code, sign up again with the same email.");
+        }
+
+        //! Step 3 - the code and the password must both be right. A wrong one counts as a wrong try.
+        log.info("[verifyEmail] Step 2: Checking the code and the password for account {}", account.getId());
+        
+        boolean right = utils.codeMatches(codeRow, request.code()) && passwords.matches(request.password(), account.getPasswordHash());
+        
+        if (!right) {
+            codeRow.setWrongTries(codeRow.getWrongTries() + 1);
+            // TODO: update one time code
+            codes.save(codeRow);
+            throw ApiException.badRequest("CODE_INVALID",
+                    "That code and password do not work. The code may be wrong, already used, more "
+                            + "than " + EMAIL_CODE_WORKS_FOR.toMinutes() + " minutes old, or tried too "
+                            + "many times. To get a new code, sign up again with the same email.");
+        }
+
+        //! Step 4 - the email is proved. Make the account usable.
+        log.info("[verifyEmail] Step 3: Email proved, making the account ACTIVE");
+        account.setStatus(UserAccountStatus.ACTIVE);
+        account.setEmailVerifiedAt(now);
+        account.setLastLoginAt(now);
+        account.setFailedLoginCount(0);
+        account.setLockedUntil(null);
+        // TODO: update user account
+        accounts.save(account);
+
+        //! Step 5 - a code works once
+        // TODO: delete one time code
+        codes.delete(codeRow);
+
+        //! Step 6 - sign them in on this device. No school yet, so no schoolId on the session.
+        log.info("[verifyEmail] Step 4: Signing account {} in", account.getId());
+        String refreshToken = utils.newRefreshToken();
+        Instant signInEnds = now.plus(SIGN_IN_LASTS);
+        AuthSession session = AuthSession.builder()
+                .userAccountDocsId(account.getId())
+                .refreshTokenHash(utils.hashRefreshToken(refreshToken))
+                .userAgent(userAgent == null || userAgent.length() <= LONGEST_USER_AGENT
+                        ? userAgent
+                        : userAgent.substring(0, LONGEST_USER_AGENT))
+                .ipAddress(ipAddress)
+                .authenticatedAt(now)
+                .lastSeenAt(now)
+                .expiresAt(signInEnds)
+                .build();
+        // TODO: insert auth session
+        AuthSession saved = sessions.save(session);
+
+        //! Step 7 - the signed idtoken. It names the account and this session, and no school.
+        Instant idTokenEnds = now.plus(ID_TOKEN_LASTS);
+        String idToken = idTokens.sign(
+                Map.of("accountDocsId", account.getId(), "sessionDocsId", saved.getId()),
+                now, idTokenEnds);
+
+        //! Step 8 - who they are. A new owner belongs to no school yet: invited staff use #13 instead.
+        MeResponse me = new MeResponse(account.getId(), account.getFullName(),
+                account.getNormalizedEmail(), account.getNormalizedPhone(), account.getStatus(),
+                null, List.of(), true, account.getMustChangePassword());
+
+        return new SignedIn(me, idToken, idTokenEnds, refreshToken, signInEnds);
     }
 }

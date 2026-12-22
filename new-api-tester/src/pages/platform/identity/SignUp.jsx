@@ -4,7 +4,8 @@ import EndpointTag from '../../../components/EndpointTag.jsx'
 import { Button, Card, Field, Input } from '../../../components/ui/Kit.jsx'
 
 /**
- * Identity / Sign up. Endpoint #1 — a school owner makes their own login.
+ * Identity / Sign up. Endpoint #1 — a school owner makes their own login — and #2, entering the
+ * emailed code, which finishes it and signs them in.
  *
  * No school is needed, which is why it is on the platform side: at this point there is none.
  *
@@ -12,6 +13,7 @@ import { Button, Card, Field, Input } from '../../../components/ui/Kit.jsx'
  * sent and the server's own answer is shown.
  */
 const EMPTY = { fullName: '', emailAddress: '', phoneNumber: '', password: '' }
+const EMPTY_CODE = { emailAddress: '', code: '', password: '' }
 
 export default function SignUp() {
   const { call } = useApi()
@@ -19,6 +21,7 @@ export default function SignUp() {
   const [errors, setErrors] = useState({})
   const [answer, setAnswer] = useState(null)
   const [sending, setSending] = useState(false)
+  const [codeEmail, setCodeEmail] = useState('')
 
   const set = (key) => (event) => setForm({ ...form, [key]: event.target.value })
 
@@ -39,6 +42,8 @@ export default function SignUp() {
       ))
       return
     }
+    // The email is carried down to "Enter the code", which is the next thing anybody does.
+    if (result.ok) setCodeEmail(form.emailAddress)
     setAnswer({
       ok: result.ok,
       title: result.ok ? result.bodyJson?.status : result.bodyJson?.code || 'No answer',
@@ -87,6 +92,90 @@ export default function SignUp() {
           </div>
         </form>
       </Card>
+
+      <EnterCode key={codeEmail} email={codeEmail} />
     </div>
+  )
+}
+
+/* ------------------------------------------------------------------ #2 enter the code */
+
+/**
+ * The 6 digits from the email, with the password. In development no email is sent: the code is in
+ * the backend's log.
+ *
+ * It sets the idtoken cookie, which REPLACES the one the school picker made. The School screens then
+ * answer TENANT_NOT_RESOLVED until a school is picked again, because a new owner has no school yet.
+ */
+function EnterCode({ email }) {
+  const { call } = useApi()
+  const [form, setForm] = useState({ ...EMPTY_CODE, emailAddress: email })
+  const [errors, setErrors] = useState({})
+  const [answer, setAnswer] = useState(null)
+  const [sending, setSending] = useState(false)
+
+  const set = (key) => (event) => setForm({ ...form, [key]: event.target.value })
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setErrors({})
+    setAnswer(null)
+    setSending(true)
+    const body = Object.fromEntries(Object.entries(form).filter(([, value]) => value !== ''))
+    const result = await call('verify-email', { label: 'Enter the code', body })
+    setSending(false)
+
+    const fieldErrors = result.bodyJson?.fieldErrors
+    if (fieldErrors) {
+      setErrors(Object.fromEntries(
+        Object.entries(fieldErrors).map(([field, messages]) => [field, [].concat(messages)[0]]),
+      ))
+      return
+    }
+    const me = result.bodyJson
+    setAnswer({
+      ok: result.ok,
+      title: result.ok ? `Signed in · ${me?.status}` : me?.code || 'No answer',
+      text: result.ok
+        ? `${me?.fullName} (${me?.emailAddress})\n`
+          + (me?.needsSchoolSetup ? 'No school yet, so the app would show "Set up your school" next.' : '')
+        : me?.message || 'Nothing came back. Is the backend running on 3456?',
+    })
+  }
+
+  return (
+    <Card
+      title="Enter the code"
+      description="The 6 digits from the email. While email is switched off, they are in the backend log."
+      action={<EndpointTag id="verify-email" name="Enter the code" look="primary" />}
+    >
+      <form className="stack" onSubmit={submit} noValidate>
+        <div className="field-grid">
+          <Field label="Email" required error={errors.emailAddress}>
+            <Input value={form.emailAddress} error={errors.emailAddress} onChange={set('emailAddress')} autoComplete="email" />
+          </Field>
+          <Field label="Code" required hint="6 digits." error={errors.code}>
+            <Input value={form.code} error={errors.code} onChange={set('code')} inputMode="numeric" autoComplete="one-time-code" />
+          </Field>
+          <Field label="Password" required hint="The one chosen at sign-up." error={errors.password}>
+            <Input type="password" value={form.password} error={errors.password} onChange={set('password')} autoComplete="current-password" />
+          </Field>
+        </div>
+
+        {answer ? (
+          <div className="resp" role="status">
+            <div className="resp-head">
+              <span className="resp-status" data-ok={answer.ok}>{answer.title}</span>
+            </div>
+            <pre className="resp-body">{answer.text}</pre>
+          </div>
+        ) : null}
+
+        <div className="toolbar">
+          <span className="toolbar-spacer" />
+          <Button look="primary" type="submit" busy={sending}>Enter the code</Button>
+        </div>
+      </form>
+    </Card>
   )
 }

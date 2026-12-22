@@ -18966,7 +18966,7 @@ const GROUP_IDENTITY_SIGN_IN = {
       docs: `**POST** \`/auth/sign-up\` — endpoint #1 of the identity plan.
 
 A school owner makes their own login. **No school is asked for**; that comes later, at "set up your
-school". The account starts \`PENDING_VERIFICATION\` and a 6-digit code is emailed, good for 15 minutes.
+school". The account starts \`PENDING_VERIFICATION\` and a 6-digit code is emailed, good for 5 minutes.
 
 | Field | | |
 |---|---|---|
@@ -19082,6 +19082,96 @@ makes a new code. Otherwise anybody could type somebody else's email and block t
         { id: "13", name: "THE EMAIL OR PHONE IS ALREADY IN USE", expect: "409 LOGIN_TAKEN",
           notes: `By an account that has entered its code. Needs endpoint #2, which is not built yet.`,
           body: null },
+      ],
+    },
+    {
+      id: "verify-email",
+      name: "Verify Email",
+      method: "POST",
+      path: "/auth/verify-email",
+      status: 'live',
+      summary: "The emailed code and the password. The account becomes ACTIVE and is signed in.",
+      schoolSurface: false,
+      docs: `**POST** \`/auth/verify-email\` — endpoint #2 of the identity plan.
+
+The 6-digit code from the email, **and the password**. The account becomes \`ACTIVE\` and the person is
+**signed in**: two cookies are set. They still have no school, so \`needsSchoolSetup\` is \`true\`.
+
+| Field | | |
+|---|---|---|
+| \`emailAddress\` | required | the one used at sign-up |
+| \`code\` | required | the 6 digits. In development they are in the backend log |
+| \`password\` | required | the one chosen at sign-up |
+
+**The password is asked as well**, so nobody can sign up with your email and have you open the account
+for them by entering the code.
+
+**Every wrong answer is the same \`CODE_INVALID\`**: unknown email, wrong code, wrong password, a used code,
+one older than 5 minutes, or one tried five times. Each wrong code or password counts as a try.
+
+**Cookies.** \`idtoken\` lasts 15 minutes and holds \`accountDocsId\` and \`sessionDocsId\`, but no
+\`schoolId\`. It replaces the one the school picker made, so the School screens answer
+\`TENANT_NOT_RESOLVED\` until a school is picked again. \`refreshtoken\` lasts 30 days and is sent only to
+\`/auth\`.
+`,
+      bodyNotes: "Run Sign Up first. The code is in the backend log while email is switched off.",
+      requiredFields: ["emailAddress", "code", "password"],
+      pathParams: [],
+      queryParams: [],
+      headers: [{ key: "Content-Type", value: "application/json", enabled: true }],
+      bodyAllowed: true,
+      body: `{
+  "emailAddress": "owner.one@example.com",
+  "code": "482913",
+  "password": "Blue-Mango-42"
+}`,
+      successStatus: 200,
+      successNote: "Sets the idtoken and refreshtoken cookies.",
+      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "phoneNumber", "status", "current", "memberships", "needsSchoolSetup", "mustChangePassword"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "No email, code or password." },
+        { status: 400, code: "CODE_INVALID", when: "Anything else wrong: see the docs." },
+        { status: 409, code: "CONCURRENT_MODIFICATION", when: "The right code sent twice at the same moment. One worked." },
+      ],
+      examples: [
+        { id: "01", name: "RIGHT CODE AND PASSWORD", expect: "200 OK",
+          notes: `OUT: the person, status ACTIVE, needsSchoolSetup true.
+    Sets the idtoken and refreshtoken cookies.`,
+          body: null },
+        { id: "02", name: "WRONG CODE", expect: "400 CODE_INVALID",
+          notes: `Counts as one wrong try.`,
+          body: `{
+  "emailAddress": "owner.one@example.com",
+  "code": "000000",
+  "password": "Blue-Mango-42"
+}` },
+        { id: "03", name: "RIGHT CODE, WRONG PASSWORD", expect: "400 CODE_INVALID",
+          notes: `The same refusal, and it also counts as a wrong try.`,
+          body: `{
+  "emailAddress": "owner.one@example.com",
+  "code": "482913",
+  "password": "Not-My-Password-1"
+}` },
+        { id: "04", name: "THE SAME CODE AGAIN", expect: "400 CODE_INVALID",
+          notes: `Send 01 twice. A code works once.`,
+          body: null },
+        { id: "05", name: "AN EMAIL WITH NO ACCOUNT", expect: "400 CODE_INVALID",
+          notes: `The same refusal, so nobody can find out which emails have an account.`,
+          body: `{
+  "emailAddress": "nobody.here@example.com",
+  "code": "123456",
+  "password": "Blue-Mango-42"
+}` },
+        { id: "06", name: "AFTER FIVE WRONG TRIES", expect: "400 CODE_INVALID",
+          notes: `Even the right code is refused. Sign up again with the same email for a new one.`,
+          body: null },
+        { id: "07", name: "OLDER THAN 5 MINUTES", expect: "400 CODE_INVALID",
+          notes: `Wait 5 minutes after signing up.`,
+          body: null },
+        { id: "08", name: "NOTHING SENT", expect: "400 VALIDATION_FAILED",
+          notes: `fieldErrors names emailAddress, code and password.`,
+          body: `{}` },
       ],
     },
   ],

@@ -130,3 +130,11 @@ of the variable for a setting. Example: `common/mail/EmailSender.java`.
 
 A `@Value` variable **cannot be `final`**, and it is empty until Spring has filled it, so read it in a
 method or in `@PostConstruct`, never in a constructor.
+
+## Throw the exception where it happens (added 2026-12-22)
+
+Write `throw ApiException.badRequest("CODE", "message")` at the place it is needed, even when the same
+refusal is thrown in two places. Do not make a small method that only builds an exception.
+
+**Why:** you see the code and the message right where the request is refused, without jumping to
+another method.

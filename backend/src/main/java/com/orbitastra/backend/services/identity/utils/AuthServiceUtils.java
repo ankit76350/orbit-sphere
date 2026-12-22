@@ -2,9 +2,11 @@ package com.orbitastra.backend.services.identity.utils;
 
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.HexFormat;
 
 import javax.crypto.Mac;
@@ -40,6 +42,7 @@ public class AuthServiceUtils {
     private static final Duration WAIT_BETWEEN_CODES = Duration.ofMinutes(1);
     private static final Duration COUNT_CODES_FOR = Duration.ofHours(1);
     private static final int MOST_CODES_IN_THAT_TIME = 5;
+    private static final int MOST_WRONG_TRIES = 5;
 
     // SecureRandom, not Random. What Random gives next can be worked out from what it gave before.
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -176,6 +179,65 @@ public class AuthServiceUtils {
      */
     public String newCode() {
         return String.format("%06d", RANDOM.nextInt(1_000_000));
+    }
+
+    /**
+     * Whether a waiting code can still be tried: not past its end time, and under five wrong tries.
+     *
+     * Used by:
+     * - verifyEmail()
+     */
+    public boolean codeStillUsable(OneTimeCode row, Instant now) {
+        return now.isBefore(row.getExpiresAt()) && row.getWrongTries() < MOST_WRONG_TRIES;
+    }
+
+    /**
+     * Whether the typed code is the one we made.
+     *
+     * <p>It hashes what was typed and compares the two hashes. {@code MessageDigest.isEqual} takes the
+     * same time whether the first character or the last one is wrong, so the time taken gives
+     * nothing away.
+     *
+     * Used by:
+     * - verifyEmail()
+     */
+    public boolean codeMatches(OneTimeCode row, String typed) {
+        byte[] expected = row.getCodeHash().getBytes(StandardCharsets.UTF_8);
+        byte[] given = hmac(typed.trim()).getBytes(StandardCharsets.UTF_8);
+        return MessageDigest.isEqual(expected, given);
+    }
+
+    /**
+     * Makes a new refresh token: 32 random bytes as text. This goes in the cookie; only its hash
+     * is saved.
+     *
+     * Used by:
+     * - verifyEmail()
+     */
+    public String newRefreshToken() {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    /**
+     * The hash of a refresh token, as saved on AuthSession: "sha256:" and 64 letters and digits.
+     *
+     * <p>A plain SHA-256 is enough here, unlike the 6-digit codes: a token is 32 random bytes, so
+     * nobody can try them all.
+     *
+     * Used by:
+     * - verifyEmail()
+     */
+    public String hashRefreshToken(String token) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256")
+                    .digest(token.getBytes(StandardCharsets.UTF_8));
+            return "sha256:" + HexFormat.of().formatHex(hash);
+        } catch (GeneralSecurityException notPossible) {
+            // Every Java has SHA-256, so this cannot happen on a working server.
+            throw new IllegalStateException("Could not hash the token", notPossible);
+        }
     }
 
     /** HMAC-SHA256 of the code with the server's secret. OneTimeCode says why a plain hash is not enough. */

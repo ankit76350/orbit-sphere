@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**One of eighteen is built: [#1 sign up](#e1).** The rest are planned and are built one at a time, in
+**Two of eighteen are built: [#1 sign up](#e1) and [#2 enter the code](#e2).** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -67,7 +67,7 @@ quote them.
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 1 of them. |
+| **built** | It exists and answers. 2 of them. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -78,7 +78,7 @@ A person and their login. No school is needed for any of these, which is why the
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
 | <a id="t1"></a>#1 — **built** | [`POST /auth/sign-up`](#e1) | **Sign up.** A school owner makes their own login: name, email, optional phone and a password. It has no school yet. A 6-digit code is emailed. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
-| <a id="t2"></a>#2 — planned | [`POST /auth/verify-email`](#e2) | **Enter the emailed code.** The account becomes `ACTIVE` and the person is signed in, still with no school. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t2"></a>#2 — **built** | [`POST /auth/verify-email`](#e2) | **Enter the emailed code.** The account becomes `ACTIVE` and the person is signed in, still with no school. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t3"></a>#3 — planned | [`POST /auth/resend-code`](#e3) | **Send a new code**, for sign-up or a password reset. At most one a minute and five an hour. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t4"></a>#4 — planned | [`POST /auth/sign-in`](#e4) | **Sign in** with an email or phone, and a password. Opens the school used most recently. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t5"></a>#5 — planned | [`GET /auth/me`](#e5) | **Who am I.** Name, the open school, every school they belong to, and `needsSchoolSetup`, which tells the app to show "Set up your school". | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`schools`](../../models/core/School.java) |
@@ -130,7 +130,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 
 | Phase | What it gives you | Endpoints | |
 |---|---|---|---|
-| **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1 built; #2–#7 | part |
+| **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1, #2 built; #3–#7 | part |
 | **2** | The owner sets up their school, starts a trial and has full access | #8 | |
 | **3** | Forgot and change password | #9, #10, #11 | |
 | **4** | Staff join by invite, and the admin manages access | #12–#17 | |
@@ -179,7 +179,7 @@ the person's own email or phone. **Five wrong ones lock the account for 15 minut
 ### Codes
 
 6 random digits, one row per purpose, so a password reset cannot wipe out a waiting invite. Only a hash
-is saved, made with a secret kept on the server. Email and reset codes last **15 minutes**, invite codes
+is saved, made with a secret kept on the server. Sign-up codes last **5 minutes** (changed from 15 on 2026-12-22), reset codes **15 minutes**, invite codes
 **7 days**. **Five wrong tries and a code stops working.** A new one replaces the old one, and is
 refused within a minute of the last or after five in an hour.
 
@@ -231,7 +231,8 @@ free emails (about 300). It needs a limit per internet address before launch.
 ### The unique indexes are not built automatically
 
 They are what stops two accounts sharing an email when two people press the button at the same moment.
-Those of `user_accounts` and `one_time_codes` were built in the development database on 2026-12-17. **A
+Those of `user_accounts` and `one_time_codes` were built in the development database on 2026-12-17, and
+those of `auth_sessions` on 2026-12-22. **A
 new database needs `app.mongo.sync-indexes=true` once.**
 
 ### A second school for one owner
@@ -276,7 +277,7 @@ they are built.
 | `phoneVerifiedAt` | Instant, optional | **Nothing writes it.** It waits for SMS. |
 | `passwordHash` | String, optional | BCrypt. Empty while `INVITED`. Never on a response. |
 | `passwordChangedAt` | Instant, optional | A session that started before this is over. |
-| `status` | [UserAccountStatus](../../models/identity/enums/UserAccountStatus.java), required | `PENDING_VERIFICATION` from #1, `INVITED` from #12, then `ACTIVE` from #2 or #13. `SUSPENDED` and `DISABLED` are for the platform, and **no endpoint sets them yet**. |
+| `status` | [UserAccountStatus](../../models/identity/enums/UserAccountStatus.java), required | `PENDING_VERIFICATION` from #1, `INVITED` from #12, then `ACTIVE` from #2 (built) or #13. `SUSPENDED` and `DISABLED` are for the platform, and **no endpoint sets them yet**. |
 | `failedLoginCount` `lockedUntil` | Integer, Instant | Wrong passwords in a row, and until when sign-in is refused. Both cleared by a good sign-in. |
 | `mustChangePassword` `twoFactorRequired` | Boolean | `false`. **Nothing sets either to `true` yet.** |
 | `lastLoginAt` | Instant, optional | Last good sign-in. |
@@ -303,7 +304,7 @@ they are built.
 | `purpose` | [OneTimeCodePurpose](../../models/identity/enums/OneTimeCodePurpose.java), required | `VERIFY_EMAIL`, `RESET_PASSWORD` or `INVITE`. A code for one is refused for another. |
 | `schoolMembershipDocsId` | String, optional | Only for `INVITE`. |
 | `codeHash` | String, required | HMAC-SHA256 with the server's secret. The code itself is never saved. |
-| `expiresAt` | Instant, required | 15 minutes, or 7 days for an invite. MongoDB removes the row about a day later. |
+| `expiresAt` | Instant, required | 5 minutes for a sign-up code, 15 for a reset code, 7 days for an invite. The code stops working at this time. **MongoDB deletes the row one hour later** (a TTL index), so the "five codes an hour" count is kept until it ends. |
 | `wrongTries` | Integer, required | 0 to 5. At five the code stops working. |
 | `lastRequestedAt` `requestCount` `requestCountStartedAt` | required | What the "one a minute, five an hour" limit reads. |
 
@@ -380,7 +381,7 @@ they are built.
   "userAccountDocsId": "6b23c24fc583b4b9a6ef3c6b",
   "status": "PENDING_VERIFICATION",
   "codeEmailed": true,
-  "nextStep": "We sent a 6-digit code to sunita@gmail.com. It works for 15 minutes."
+  "nextStep": "We sent a 6-digit code to sunita@gmail.com. It works for 5 minutes."
 }
 
 400 VALIDATION_FAILED        — a field is missing
@@ -424,13 +425,13 @@ email at the same moment (one account was made). Email was sent to a test mail s
 machine, not yet through the real sending service. There are no automated tests.
 
 <a id="e2"></a>
-**[#2](#t2) · `POST /auth/verify-email`** — planned
+**[#2](#t2) · `POST /auth/verify-email`** — built
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail`, `status`, `passwordHash`
 - [`one_time_codes`](../../models/identity/OneTimeCode.java) — *reads*: `codeHash`, `expiresAt`, `wrongTries`
-- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *updates*: `wrongTries` + 1 on a wrong code. *Deleted* on the right one, so it works once
-- [`user_accounts`](../../models/identity/UserAccount.java) — *updates*: `status` = `ACTIVE`, `emailVerifiedAt`, `lastLoginAt`
-- [`auth_sessions`](../../models/identity/AuthSession.java) — *insert*: the new session, with no `schoolId`
+- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *updates*: `wrongTries` + 1 on a wrong code **or a wrong password**. *Deleted* on the right one, so it works once
+- [`user_accounts`](../../models/identity/UserAccount.java) — *updates*: `status` = `ACTIVE`, `emailVerifiedAt`, `lastLoginAt`, `failedLoginCount` = 0, `lockedUntil` = empty
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *insert*: `userAccountDocsId`, `refreshTokenHash`, `userAgent`, `ipAddress`, `authenticatedAt`, `lastSeenAt`, `expiresAt` (30 days). No `schoolId`
 
 ### Request and response
 
@@ -460,8 +461,12 @@ Sets the idtoken and refreshtoken cookies.
   "mustChangePassword": false
 }
 
-400 CODE_INVALID — wrong, used, expired, or
-                   out of tries
+400 CODE_INVALID            — anything wrong: see
+                              below
+400 VALIDATION_FAILED       — a field is missing
+409 CONCURRENT_MODIFICATION — the right code sent
+                              twice at the same
+                              moment; one worked
 </pre></td>
 </tr>
 </table>
@@ -477,6 +482,34 @@ Sets the idtoken and refreshtoken cookies.
 **It asks for the password as well as the code.** Without it, somebody could sign up with your email and
 their own password, and you would open the account for them by entering the code. This changed on
 2026-12-17; the first plan asked for the code only.
+
+**One refusal for everything wrong: `CODE_INVALID`.** An unknown email, an account that is not waiting
+for a code, a wrong code, a wrong password, a used code, one older than 5 minutes, or one tried five
+times. Saying which would help somebody guessing. Each wrong code **or wrong password** counts as a
+try.
+
+**A wrong try is saved even though the request is refused.** The method is
+`@Transactional(noRollbackFor = ApiException.class)`. A plain `@Transactional` would undo the save when
+it refuses, and a code could then be guessed for ever.
+
+**The cookies** are set by the controller:
+
+| Cookie | Holds | Lives | Path |
+|---|---|---|---|
+| `idtoken` | `accountDocsId`, `sessionDocsId`. **No `schoolId`**, so `/schools/**` answers `400 TENANT_NOT_RESOLVED` | 15 minutes | `/` |
+| `refreshtoken` | 32 random bytes. Only its SHA-256 hash is saved, on the session | 30 days | `/auth` |
+
+Both are `HttpOnly` and `SameSite=Lax`, and `Secure` when the request came over HTTPS.
+
+**In the API tester this replaces the `idtoken` that the school picker made.** The School screens then
+answer `TENANT_NOT_RESOLVED` until a school is picked again.
+
+**`needsSchoolSetup` is always `true` here.** Only an owner reaches this endpoint, and an owner has no
+school yet; invited staff accept their invite with [#13](#e13).
+
+**Tests.** 10 cases were run against the running app on 2026-12-22, including the right code sent twice
+at the same moment (one session was made) and checking that the cookie's refresh token matches the
+saved hash. There are no automated tests.
 
 <a id="e3"></a>
 **[#3](#t3) · `POST /auth/resend-code`** — planned

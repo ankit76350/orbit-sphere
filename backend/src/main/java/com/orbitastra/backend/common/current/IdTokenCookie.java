@@ -90,8 +90,7 @@ public class IdTokenCookie {
     public static final String COOKIE_NAME = "idtoken";
 
     /** What an unconfigured deployment signs with, and the reason for the warning below. */
-    public static final String UNSAFE_DEFAULT_SECRET =
-            "orbit-sphere-local-development-secret-change-me";
+    public static final String UNSAFE_DEFAULT_SECRET = "orbit-sphere-local-development-secret-change-me";
 
     private static final String ALGORITHM = "HmacSHA256";
 
@@ -102,8 +101,7 @@ public class IdTokenCookie {
     private static final String NO_COOKIE_ATTRIBUTE = IdTokenCookie.class.getName() + ".absent";
 
     /** {@code {"alg":"HS256","typ":"JWT"}}, which never varies, so it is encoded once. */
-    private static final String JWT_HEADER = encode(
-            "{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
+    private static final String JWT_HEADER = encode("{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
 
     //! JACKSON 3 - tools.jackson.databind, NOT com.fasterxml.jackson.databind. Only
     //! jackson-annotations is still 2.x under the old package.
