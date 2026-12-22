@@ -238,6 +238,7 @@ public class AuthServiceUtils {
      *
      * Used by:
      * - signIn()
+     * - signOut()
      * - verifyEmail()
      */
     public String hashRefreshToken(String token) {

@@ -19271,6 +19271,54 @@ screens work straight away. With no \`ACTIVE\` membership, nothing opens: \`curr
       ],
     },
     {
+      id: "sign-out",
+      name: "Sign Out",
+      method: "POST",
+      path: "/auth/sign-out",
+      status: 'live',
+      summary: "Signs out this device and clears both cookies. Never refused.",
+      schoolSurface: false,
+      docs: `**POST** \`/auth/sign-out\` — endpoint #6 of the identity plan.
+
+Signs out **this device**. Other devices stay signed in. **No body**: the session is found from the
+\`refreshtoken\` cookie, which Verify Email and Sign In set.
+
+**Always \`204\`**, and both cookies are cleared. No cookie, an unknown one, or signing out twice is not an
+error.
+
+**The idtoken is not read**, because it runs out after 15 minutes and signing out must still work after
+that. Once the session is ended, Who Am I refuses its idtoken at once with \`NOT_SIGNED_IN\`.
+
+**The school picker's cookie is cleared too**, since it is the same \`idtoken\` cookie. Pick a school again
+before any \`/schools/current\` request.
+`,
+      pathParams: [],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: false,
+      body: null,
+      successStatus: 204,
+      successNote: "No body. Clears the idtoken and refreshtoken cookies.",
+      responseFields: [],
+      captures: [],
+      errors: [],
+      examples: [
+        { id: "01", name: "SIGNED IN", expect: "204 No Content",
+          notes: `Run Sign In first. The session gets active false, endReason SIGNED_OUT,
+    and Who Am I then answers 401 NOT_SIGNED_IN.`,
+          body: null },
+        { id: "02", name: "SIGN OUT AGAIN", expect: "204 No Content",
+          notes: `Nothing left to end. The cookies are cleared again.`,
+          body: null },
+        { id: "03", name: "NO COOKIES", expect: "204 No Content",
+          notes: `Not an error either.`,
+          body: null },
+        { id: "04", name: "ANOTHER DEVICE", expect: "still signed in",
+          notes: `Signing out here does not touch sessions on other devices.`,
+          body: null },
+      ],
+    },
+    {
       id: "who-am-i",
       name: "Who Am I",
       method: "GET",

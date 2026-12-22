@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**Four of eighteen are built: [#1 sign up](#e1), [#2 enter the code](#e2), [#4 sign in](#e4) and [#5 who am I](#e5).** The rest are planned and are built one at a time, in
+**Five of eighteen are built: [#1 sign up](#e1), [#2 enter the code](#e2), [#4 sign in](#e4), [#5 who am I](#e5) and [#6 sign out](#e6).** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -67,7 +67,7 @@ quote them.
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 4 of them. |
+| **built** | It exists and answers. 5 of them. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -82,7 +82,7 @@ A person and their login. No school is needed for any of these, which is why the
 | <a id="t3"></a>#3 — planned | [`POST /auth/resend-code`](#e3) | **Send a new code**, for sign-up or a password reset. At most one a minute and five an hour. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t4"></a>#4 — **built** | [`POST /auth/sign-in`](#e4) | **Sign in** with an email or phone, and a password. Opens the school used most recently. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t5"></a>#5 — **built** | [`GET /auth/me`](#e5) | **Who am I.** Name, the open school, every school they belong to, and `needsSchoolSetup`, which tells the app to show "Set up your school". | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`schools`](../../models/core/School.java) |
-| <a id="t6"></a>#6 — planned | [`POST /auth/sign-out`](#e6) | **Sign out** on this device. Other devices stay signed in. | [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t6"></a>#6 — **built** | [`POST /auth/sign-out`](#e6) | **Sign out** on this device. Other devices stay signed in. | [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t7"></a>#7 — planned | [`POST /auth/refresh`](#e7) | **Stay signed in.** Swaps both cookies for new ones. The app calls it quietly about every 15 minutes. | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java) |
 
 ## 2. Set up the school · [Build order ↓](#build-order)
@@ -130,7 +130,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 
 | Phase | What it gives you | Endpoints | |
 |---|---|---|---|
-| **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1, #2, #4, #5 built; #3, #6, #7 | part |
+| **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1, #2, #4, #5, #6 built; #3, #7 | part |
 | **2** | The owner sets up their school, starts a trial and has full access | #8 | |
 | **3** | Forgot and change password | #9, #10, #11 | |
 | **4** | Staff join by invite, and the admin manages access | #12–#17 | |
@@ -721,8 +721,9 @@ school, the same rule [#8](#e8) uses.
 open, someone else's session id, and a password changed after signing in. There are no automated tests.
 
 <a id="e6"></a>
-**[#6](#t6) · `POST /auth/sign-out`** — planned
+**[#6](#t6) · `POST /auth/sign-out`** — built
 
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *reads*: the one whose `refreshTokenHash` matches the cookie
 - [`auth_sessions`](../../models/identity/AuthSession.java) — *updates*: `active` = false, `endedAt`, `endReason` = `SIGNED_OUT`
 
 ### Request and response
@@ -743,6 +744,20 @@ Clears the idtoken and refreshtoken cookies.
 </table>
 
 **No request fields.** Signing out twice is not an error: the cookies are cleared again.
+
+**The session is found from the `refreshtoken` cookie**, hashed the same way it was saved. The
+`idtoken` is not read: it runs out after 15 minutes, and signing out must still work after that.
+
+**Never refused.** No cookie, an unknown token, or a session already ended all answer `204` and clear
+both cookies, and nothing is written. A session already ended keeps its first `endedAt`.
+
+**Ended at once everywhere it matters.** [#5](#e5) checks the session, so it refuses this device's
+`idtoken` straight away. The School endpoints read only the cookie, so a copied `idtoken` would still
+work there until its 15 minutes run out. The browser's own copy is cleared. Closing that gap is
+phase 5.
+
+**Tests.** 7 cases were run against the running app on 2026-12-22, with two devices signed in to one
+account: only the one signed out ended. There are no automated tests.
 
 <a id="e7"></a>
 **[#7](#t7) · `POST /auth/refresh`** — planned

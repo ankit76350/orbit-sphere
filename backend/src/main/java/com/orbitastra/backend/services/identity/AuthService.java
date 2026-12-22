@@ -32,6 +32,7 @@ import com.orbitastra.backend.models.identity.UserAccount;
 import com.orbitastra.backend.models.identity.enums.MembershipStatus;
 import com.orbitastra.backend.models.identity.enums.OneTimeCodePurpose;
 import com.orbitastra.backend.models.identity.enums.PersonType;
+import com.orbitastra.backend.models.identity.enums.SessionEndReason;
 import com.orbitastra.backend.models.identity.enums.UserAccountStatus;
 import com.orbitastra.backend.repositories.core.school.SchoolRepository;
 import com.orbitastra.backend.repositories.identity.authsession.AuthSessionRepository;
@@ -432,6 +433,42 @@ public class AuthService {
         MeResponse me = utils.buildMe(account, rows, schoolsById, opened == null ? null : opened.getId());
 
         return new SignedIn(me, idToken, idTokenEnds, refreshToken, signInEnds);
+    }
+
+    /**
+     * Endpoint #6 — sign out on this device. Other devices stay signed in.
+     *
+     * <p><b>The session is found from the refresh token</b>, not the idtoken. The idtoken runs out
+     * after 15 minutes, and signing out must still work after that.
+     *
+     * <p><b>Never refused.</b> No cookie, an unknown one, or a session already ended all end the
+     * same way: the controller clears the cookies, and the person is signed out.
+     *
+     * @param refreshToken the refreshtoken cookie, or null when there is none
+     */
+    public void signOut(String refreshToken) {
+
+        //! Step 1 - no refresh cookie means there is no session to end here
+        if (refreshToken == null || refreshToken.isBlank()) {
+            log.info("[signOut] Step 1: No refresh cookie, nothing to end");
+            return;
+        }
+
+        //! Step 2 - find this device's session. Unknown or already ended: nothing to do.
+        // TODO: read auth session
+        AuthSession session = sessions.findByRefreshTokenHash(utils.hashRefreshToken(refreshToken)).orElse(null);
+        if (session == null || !Boolean.TRUE.equals(session.getActive())) {
+            log.info("[signOut] Step 2: The session is unknown or already ended");
+            return;
+        }
+
+        //! Step 3 - end it. The refresh token stops working, and #5 refuses its idtoken at once.
+        log.info("[signOut] Step 3: Ending session {} of account {}", session.getId(), session.getUserAccountDocsId());
+        session.setActive(false);
+        session.setEndedAt(Instant.now());
+        session.setEndReason(SessionEndReason.SIGNED_OUT);
+        // TODO: update auth session
+        sessions.save(session);
     }
 
     /**

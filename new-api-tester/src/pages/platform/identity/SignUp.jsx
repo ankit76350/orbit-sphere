@@ -5,8 +5,8 @@ import { Button, Card, Field, Input } from '../../../components/ui/Kit.jsx'
 
 /**
  * Identity / Sign up. Endpoint #1 — a school owner makes their own login — and #2, entering the
- * emailed code, which finishes it and signs them in — #4, signing in again later — and #5, who is
- * signed in now.
+ * emailed code, which finishes it and signs them in — #4, signing in again later — #5, who is
+ * signed in now — and #6, signing out.
  *
  * No school is needed, which is why it is on the platform side: at this point there is none.
  *
@@ -194,6 +194,15 @@ function WhoAmI() {
   const [answer, setAnswer] = useState(null)
   const [asking, setAsking] = useState(false)
 
+  const signOut = async () => {
+    setAsking(true)
+    const result = await call('sign-out', { label: 'Sign out' })
+    setAsking(false)
+    setAnswer(result.ok
+      ? { ok: true, title: 'Signed out', text: 'This browser\'s session is ended and both cookies are cleared.\nPick a school in the top bar again before using the School screens.' }
+      : { ok: false, title: result.bodyJson?.code || 'No answer', text: result.bodyJson?.message || 'Nothing came back. Is the backend running on 3456?' })
+  }
+
   const ask = async () => {
     setAsking(true)
     const result = await call('who-am-i', { label: 'Who am I' })
@@ -217,8 +226,8 @@ function WhoAmI() {
   return (
     <Card
       title="Who am I"
-      description="Who this browser is signed in as, and every school they belong to."
-      action={<EndpointTag id="who-am-i" name="Who am I" />}
+      description="Who this browser is signed in as, and every school they belong to. Sign out ends this browser's session."
+      action={<><EndpointTag id="who-am-i" name="Who am I" /> <EndpointTag id="sign-out" name="Sign out" /></>}
     >
       <div className="stack">
         {answer ? (
@@ -231,6 +240,7 @@ function WhoAmI() {
         ) : null}
         <div className="toolbar">
           <span className="toolbar-spacer" />
+          <Button onClick={signOut} busy={asking}>Sign out</Button>
           <Button onClick={ask} busy={asking}>Who am I</Button>
         </div>
       </div>
