@@ -74,6 +74,7 @@ public class AuthServiceUtils {
      * other country has to be given with its "+" code, so we never guess one. Blank gives null.
      *
      * Used by:
+     * - signIn()
      * - signUp()
      */
     public String normalisePhone(String typed) {
@@ -220,6 +221,7 @@ public class AuthServiceUtils {
      * is saved.
      *
      * Used by:
+     * - signIn()
      * - verifyEmail()
      */
     public String newRefreshToken() {
@@ -235,6 +237,7 @@ public class AuthServiceUtils {
      * nobody can try them all.
      *
      * Used by:
+     * - signIn()
      * - verifyEmail()
      */
     public String hashRefreshToken(String token) {
@@ -260,6 +263,7 @@ public class AuthServiceUtils {
      *
      * Used by:
      * - me()
+     * - signIn()
      * - verifyEmail()
      */
     public MeResponse buildMe(UserAccount account, List<SchoolMembership> memberships,

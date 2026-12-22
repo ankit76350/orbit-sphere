@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.orbitastra.backend.common.current.IdTokenCookie;
+import com.orbitastra.backend.dto.identity.auth.request.SignInRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SignUpRequest;
 import com.orbitastra.backend.dto.identity.auth.request.VerifyEmailRequest;
 import com.orbitastra.backend.dto.identity.auth.response.MeResponse;
@@ -61,6 +62,37 @@ public class AuthController {
     @PostMapping("/verify-email")
     public ResponseEntity<MeResponse> verifyEmail(@Valid @RequestBody VerifyEmailRequest request, HttpServletRequest httpRequest) {
         SignedIn signedIn = authService.verifyEmail(request, httpRequest.getHeader(HttpHeaders.USER_AGENT), httpRequest.getRemoteAddr());
+        return withSignInCookies(signedIn, httpRequest);
+    }
+
+    /**
+     * Endpoint #5 — who is signed in, and every school they belong to. No body: the account and the
+     * session come from the idtoken cookie.
+     */
+    @GetMapping("/me")
+    public ResponseEntity<MeResponse> me(HttpServletRequest httpRequest) {
+        String accountDocsId = idToken.claim(httpRequest, AuthService.ACCOUNT_CLAIM);
+        String sessionDocsId = idToken.claim(httpRequest, AuthService.SESSION_CLAIM);
+        return ResponseEntity.ok(authService.me(accountDocsId, sessionDocsId));
+    }
+
+    /**
+     * Endpoint #4 — sign in with an email or phone, and a password. Sets the same two cookies as #2.
+     */
+    @PostMapping("/sign-in")
+    public ResponseEntity<MeResponse> signIn(@Valid @RequestBody SignInRequest request, HttpServletRequest httpRequest) {
+        SignedIn signedIn = authService.signIn(request, httpRequest.getHeader(HttpHeaders.USER_AGENT), httpRequest.getRemoteAddr());
+        return withSignInCookies(signedIn, httpRequest);
+    }
+
+    /**
+     * The answer to a sign-in: the idtoken and refreshtoken cookies, and who they are.
+     *
+     * Used by:
+     * - signIn()
+     * - verifyEmail()
+     */
+    private ResponseEntity<MeResponse> withSignInCookies(SignedIn signedIn, HttpServletRequest httpRequest) {
 
         // Secure only over HTTPS: a browser drops a Secure cookie on a plain http:// page, so in
         // development the cookies would never arrive.
@@ -87,16 +119,5 @@ public class AuthController {
                 .header(HttpHeaders.SET_COOKIE, idCookie.toString())
                 .header(HttpHeaders.SET_COOKIE, refreshCookie.toString())
                 .body(signedIn.me());
-    }
-
-    /**
-     * Endpoint #5 — who is signed in, and every school they belong to. No body: the account and the
-     * session come from the idtoken cookie.
-     */
-    @GetMapping("/me")
-    public ResponseEntity<MeResponse> me(HttpServletRequest httpRequest) {
-        String accountDocsId = idToken.claim(httpRequest, AuthService.ACCOUNT_CLAIM);
-        String sessionDocsId = idToken.claim(httpRequest, AuthService.SESSION_CLAIM);
-        return ResponseEntity.ok(authService.me(accountDocsId, sessionDocsId));
     }
 }

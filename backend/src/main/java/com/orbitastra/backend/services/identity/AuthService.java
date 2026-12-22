@@ -2,6 +2,8 @@ package com.orbitastra.backend.services.identity;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -15,6 +17,9 @@ import com.orbitastra.backend.common.current.IdTokenCookie;
 import com.orbitastra.backend.common.error.exception.ApiException;
 import com.orbitastra.backend.common.mail.EmailSender;
 import com.orbitastra.backend.common.text.TextHelper;
+import com.orbitastra.backend.common.current.CurrentSchoolResolver;
+import com.orbitastra.backend.common.current.CurrentUserResolver;
+import com.orbitastra.backend.dto.identity.auth.request.SignInRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SignUpRequest;
 import com.orbitastra.backend.dto.identity.auth.request.VerifyEmailRequest;
 import com.orbitastra.backend.dto.identity.auth.response.MeResponse;
@@ -24,7 +29,9 @@ import com.orbitastra.backend.models.identity.AuthSession;
 import com.orbitastra.backend.models.identity.OneTimeCode;
 import com.orbitastra.backend.models.identity.SchoolMembership;
 import com.orbitastra.backend.models.identity.UserAccount;
+import com.orbitastra.backend.models.identity.enums.MembershipStatus;
 import com.orbitastra.backend.models.identity.enums.OneTimeCodePurpose;
+import com.orbitastra.backend.models.identity.enums.PersonType;
 import com.orbitastra.backend.models.identity.enums.UserAccountStatus;
 import com.orbitastra.backend.repositories.core.school.SchoolRepository;
 import com.orbitastra.backend.repositories.identity.authsession.AuthSessionRepository;
@@ -45,11 +52,11 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class AuthService {
 
-    // Short, so a code that leaks from an inbox is soon useless.
     // What the idtoken calls the signed-in account and this session. #2 writes them, #5 reads them.
     public static final String ACCOUNT_CLAIM = "accountDocsId";
     public static final String SESSION_CLAIM = "sessionDocsId";
 
+    // Short, so a code that leaks from an inbox is soon useless.
     private static final Duration EMAIL_CODE_WORKS_FOR = Duration.ofMinutes(5);
 
     // The idtoken is short, so a stolen copy stops working soon. The refresh token keeps them signed in.
@@ -58,6 +65,13 @@ public class AuthService {
 
     // A browser sends any text it likes as its name, so only this much is kept.
     private static final int LONGEST_USER_AGENT = 500;
+
+    // Five wrong passwords in a row shut sign-in for 15 minutes, so a password cannot be guessed.
+    private static final int MOST_WRONG_PASSWORDS = 5;
+    private static final Duration LOCKED_FOR = Duration.ofMinutes(15);
+
+    private static final String WRONG_LOGIN_MESSAGE =
+            "That email or phone and password do not match an account.";
 
     private final UserAccountRepository accounts;
     private final OneTimeCodeRepository codes;
@@ -70,6 +84,10 @@ public class AuthService {
 
     // Slow on purpose: it makes guessing passwords from a stolen database take very long.
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
+
+    // Checked when nobody has that login, so a wrong email takes as long as a wrong password and
+    // the time taken does not tell anybody which logins exist.
+    private final String noAccountHash = passwords.encode("no-account-has-this-password");
 
     /**
      * Endpoint #1 — a school owner makes their own login.
@@ -274,6 +292,144 @@ public class AuthService {
 
         //! Step 8 - who they are. A new owner belongs to no school yet: invited staff use #13 instead.
         MeResponse me = utils.buildMe(account, List.of(), Map.of(), null);
+
+        return new SignedIn(me, idToken, idTokenEnds, refreshToken, signInEnds);
+    }
+
+    /**
+     * Endpoint #4 — sign in with an email or phone, and a password. Opens the school they used most
+     * recently, so the school screens work straight away.
+     *
+     * <p><b>One answer for an unknown login and a wrong password</b>, so nobody can test which emails
+     * have an account. "Not verified" and "turned off" are said only after the right password.
+     *
+     * <p><b>noRollbackFor:</b> a wrong password is refused, and the wrong-password count must still
+     * be saved, or the lock would never close.
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public SignedIn signIn(SignInRequest request, String userAgent, String ipAddress) {
+
+        //! Step 1 - find the account by email, or by phone when there is no @
+        log.info("[signIn] Step 1: Looking up the account");
+        String login = request.login().trim();
+        // TODO: read user account
+        UserAccount account = login.contains("@")
+                ? accounts.findByNormalizedEmail(TextHelper.lowercaseOrNull(login)).orElse(null)
+                : accounts.findByNormalizedPhone(utils.normalisePhone(login)).orElse(null);
+
+        //! Step 2 - no account, or one with no password yet (an invite not accepted)
+        if (account == null || account.getPasswordHash() == null) {
+            passwords.matches(request.password(), noAccountHash);
+            throw ApiException.unauthorized("INVALID_CREDENTIALS", WRONG_LOGIN_MESSAGE);
+        }
+
+        //! Step 3 - locked after too many wrong passwords. Checked before the password, or the
+        //! lock would not stop anybody guessing.
+        Instant now = Instant.now();
+        if (account.getLockedUntil() != null && now.isBefore(account.getLockedUntil())) {
+            long minutesLeft = Duration.between(now, account.getLockedUntil()).toMinutes() + 1;
+            throw ApiException.conflict("ACCOUNT_LOCKED",
+                    "Too many wrong passwords. Try again in " + minutesLeft + " minute"
+                            + (minutesLeft == 1 ? "" : "s") + ", or reset your password.");
+        }
+
+        //! Step 4 - a wrong password counts. The fifth in a row locks sign-in.
+        log.info("[signIn] Step 2: Checking the password for account {}", account.getId());
+        if (!passwords.matches(request.password(), account.getPasswordHash())) {
+            int wrong = account.getFailedLoginCount() + 1;
+            boolean lockNow = wrong >= MOST_WRONG_PASSWORDS;
+            account.setFailedLoginCount(lockNow ? 0 : wrong);
+            account.setLockedUntil(lockNow ? now.plus(LOCKED_FOR) : null);
+            // TODO: update user account
+            accounts.save(account);
+
+            log.info("[signIn] Wrong password {} of {} for account {}", wrong, MOST_WRONG_PASSWORDS, account.getId());
+            if (lockNow) {
+                throw ApiException.conflict("ACCOUNT_LOCKED",
+                        "Too many wrong passwords. Try again in " + LOCKED_FOR.toMinutes()
+                                + " minutes, or reset your password.");
+            }
+            throw ApiException.unauthorized("INVALID_CREDENTIALS", WRONG_LOGIN_MESSAGE);
+        }
+
+        //! Step 5 - the password is right. Now it is safe to say why the account cannot be used.
+        if (account.getStatus() == UserAccountStatus.PENDING_VERIFICATION) {
+            throw ApiException.forbidden("EMAIL_NOT_VERIFIED",
+                    "Enter the 6-digit code we emailed you first. To get a new code, sign up again "
+                            + "with the same email.");
+        }
+        if (account.getStatus() == UserAccountStatus.SUSPENDED
+                || account.getStatus() == UserAccountStatus.DISABLED) {
+            throw ApiException.forbidden("ACCOUNT_NOT_ACTIVE",
+                    "This login has been turned off. Contact support.");
+        }
+
+        //! Step 6 - a good sign-in clears the wrong-password count
+        account.setFailedLoginCount(0);
+        account.setLockedUntil(null);
+        account.setLastLoginAt(now);
+        // TODO: update user account
+        accounts.save(account);
+
+        //! Step 7 - open the school they used most recently. Only an ACTIVE membership can be opened.
+        log.info("[signIn] Step 3: Choosing the school to open for account {}", account.getId());
+        // TODO: read school memberships
+        List<SchoolMembership> rows = memberships.findByUserAccountDocsId(account.getId());
+        SchoolMembership opened = rows.stream()
+                .filter(one -> one.getStatus() == MembershipStatus.ACTIVE)
+                .max(Comparator.comparing(SchoolMembership::getLastUsedAt,
+                        Comparator.nullsFirst(Comparator.naturalOrder())))
+                .orElse(null);
+        if (opened != null) {
+            opened.setLastUsedAt(now);
+            // TODO: update school membership
+            memberships.save(opened);
+        }
+
+        //! Step 8 - sign them in on this device, in that school
+        log.info("[signIn] Step 4: Signing account {} in, school {}", account.getId(),
+                opened == null ? "none" : opened.getSchoolId());
+        String refreshToken = utils.newRefreshToken();
+        Instant signInEnds = now.plus(SIGN_IN_LASTS);
+        AuthSession session = AuthSession.builder()
+                .userAccountDocsId(account.getId())
+                .schoolId(opened == null ? null : opened.getSchoolId())
+                .schoolMembershipDocsId(opened == null ? null : opened.getId())
+                .refreshTokenHash(utils.hashRefreshToken(refreshToken))
+                .userAgent(userAgent == null || userAgent.length() <= LONGEST_USER_AGENT
+                        ? userAgent
+                        : userAgent.substring(0, LONGEST_USER_AGENT))
+                .ipAddress(ipAddress)
+                .authenticatedAt(now)
+                .lastSeenAt(now)
+                .expiresAt(signInEnds)
+                .build();
+        // TODO: insert auth session
+        AuthSession saved = sessions.save(session);
+
+        //! Step 9 - the signed idtoken. With a school open it also carries the school and, for staff,
+        //! the staff member, which is what every school endpoint reads.
+        Map<String, String> claims = new HashMap<>();
+        claims.put(ACCOUNT_CLAIM, account.getId());
+        claims.put(SESSION_CLAIM, saved.getId());
+        if (opened != null) {
+            claims.put(CurrentSchoolResolver.SCHOOL_CLAIM, opened.getSchoolId());
+            if (opened.getPersonType() == PersonType.STAFF) {
+                claims.put(CurrentUserResolver.STAFF_CLAIM, opened.getPersonDocsId());
+            }
+        }
+        Instant idTokenEnds = now.plus(ID_TOKEN_LASTS);
+        String idToken = idTokens.sign(claims, now, idTokenEnds);
+
+        //! Step 10 - who they are, and the names of their schools
+        List<String> schoolIds = rows.stream().map(SchoolMembership::getSchoolId).distinct().toList();
+        Map<String, School> schoolsById = Map.of();
+        if (!schoolIds.isEmpty()) {
+            // TODO: read schools
+            schoolsById = schools.findAllById(schoolIds).stream()
+                    .collect(Collectors.toMap(School::getId, Function.identity()));
+        }
+        MeResponse me = utils.buildMe(account, rows, schoolsById, opened == null ? null : opened.getId());
 
         return new SignedIn(me, idToken, idTokenEnds, refreshToken, signInEnds);
     }

@@ -19175,6 +19175,102 @@ one older than 5 minutes, or one tried five times. Each wrong code or password c
       ],
     },
     {
+      id: "sign-in",
+      name: "Sign In",
+      method: "POST",
+      path: "/auth/sign-in",
+      status: 'live',
+      summary: "An email or phone, and a password. Opens the school used most recently.",
+      schoolSurface: false,
+      docs: `**POST** \`/auth/sign-in\` — endpoint #4 of the identity plan.
+
+An email **or** a phone, and the password. **Opens the school used most recently** and sets the same two
+cookies as Verify Email.
+
+| Field | | |
+|---|---|---|
+| \`login\` | required | an email, or a phone: \`98765 43210\` and \`+919876543210\` find the same account |
+| \`password\` | required | |
+
+**One answer for an unknown login and a wrong password** (\`INVALID_CREDENTIALS\`), so nobody can test which
+emails have an account. \`EMAIL_NOT_VERIFIED\` and \`ACCOUNT_NOT_ACTIVE\` come only after the right password.
+
+**Five wrong passwords in a row lock sign-in for 15 minutes** (\`ACCOUNT_LOCKED\`). Even the right password
+is refused until then. A good sign-in sets the count back to 0.
+
+**Which school opens.** The \`ACTIVE\` membership with the newest \`lastUsedAt\`, which is then set to now.
+With a school open, the \`idtoken\` also carries \`schoolId\` and, for staff, \`staffDocsId\`, so the School
+screens work straight away. With no \`ACTIVE\` membership, nothing opens: \`current\` is \`null\`.
+`,
+      bodyNotes: "Use an account that has run Verify Email.",
+      requiredFields: ["login", "password"],
+      pathParams: [],
+      queryParams: [],
+      headers: [{ key: "Content-Type", value: "application/json", enabled: true }],
+      bodyAllowed: true,
+      body: `{
+  "login": "owner.one@example.com",
+  "password": "Blue-Mango-42"
+}`,
+      successStatus: 200,
+      successNote: "Sets the idtoken and refreshtoken cookies.",
+      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "phoneNumber", "status", "current", "memberships", "needsSchoolSetup", "mustChangePassword"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "No login or password." },
+        { status: 400, code: "PHONE_NUMBER_INVALID", when: "No @, and not a phone number." },
+        { status: 401, code: "INVALID_CREDENTIALS", when: "Unknown login, or wrong password." },
+        { status: 403, code: "EMAIL_NOT_VERIFIED", when: "The code was never entered." },
+        { status: 403, code: "ACCOUNT_NOT_ACTIVE", when: "The login was turned off." },
+        { status: 409, code: "ACCOUNT_LOCKED", when: "Five wrong passwords. Wait 15 minutes." },
+      ],
+      examples: [
+        { id: "01", name: "RIGHT EMAIL AND PASSWORD", expect: "200 OK",
+          notes: `OUT: the person and their schools. current is the school opened.
+    Sets the idtoken and refreshtoken cookies.`,
+          body: null },
+        { id: "02", name: "THE PHONE INSTEAD", expect: "200 OK",
+          notes: `Spaces, and no +91, are fine.`,
+          body: `{
+  "login": "98765 43210",
+  "password": "Blue-Mango-42"
+}` },
+        { id: "03", name: "WRONG PASSWORD", expect: "401 INVALID_CREDENTIALS",
+          notes: `Counts as one wrong password.`,
+          body: `{
+  "login": "owner.one@example.com",
+  "password": "Not-My-Password-1"
+}` },
+        { id: "04", name: "AN EMAIL WITH NO ACCOUNT", expect: "401 INVALID_CREDENTIALS",
+          notes: `The same answer as a wrong password.`,
+          body: `{
+  "login": "nobody.here@example.com",
+  "password": "Blue-Mango-42"
+}` },
+        { id: "05", name: "FIVE WRONG PASSWORDS", expect: "409 ACCOUNT_LOCKED",
+          notes: `Send 03 five times. Then even 01 is refused for 15 minutes.`,
+          body: null },
+        { id: "06", name: "CODE NEVER ENTERED", expect: "403 EMAIL_NOT_VERIFIED",
+          notes: `Run Sign Up, skip Verify Email, then sign in with the right password.`,
+          body: null },
+        { id: "07", name: "LOGIN TURNED OFF", expect: "403 ACCOUNT_NOT_ACTIVE",
+          notes: `The account is SUSPENDED or DISABLED. Only said after the right password.`,
+          body: null },
+        { id: "08", name: "NOT AN EMAIL OR A PHONE", expect: "400 PHONE_NUMBER_INVALID",
+          notes: `No @, so it is read as a phone.`,
+          body: `{
+  "login": "abc",
+  "password": "Blue-Mango-42"
+}` },
+        { id: "09", name: "EMPTY", expect: "400 VALIDATION_FAILED",
+          notes: ``,
+          body: `{
+  "login": "",
+  "password": ""
+}` },
+      ],
+    },
+    {
       id: "who-am-i",
       name: "Who Am I",
       method: "GET",

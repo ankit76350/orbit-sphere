@@ -5,7 +5,8 @@ import { Button, Card, Field, Input } from '../../../components/ui/Kit.jsx'
 
 /**
  * Identity / Sign up. Endpoint #1 — a school owner makes their own login — and #2, entering the
- * emailed code, which finishes it and signs them in — and #5, who is signed in now.
+ * emailed code, which finishes it and signs them in — #4, signing in again later — and #5, who is
+ * signed in now.
  *
  * No school is needed, which is why it is on the platform side: at this point there is none.
  *
@@ -14,6 +15,7 @@ import { Button, Card, Field, Input } from '../../../components/ui/Kit.jsx'
  */
 const EMPTY = { fullName: '', emailAddress: '', phoneNumber: '', password: '' }
 const EMPTY_CODE = { emailAddress: '', code: '', password: '' }
+const EMPTY_SIGN_IN = { login: '', password: '' }
 
 export default function SignUp() {
   const { call } = useApi()
@@ -95,8 +97,89 @@ export default function SignUp() {
 
       <EnterCode key={codeEmail} email={codeEmail} />
 
+      <SignIn />
+
       <WhoAmI />
     </div>
+  )
+}
+
+/* ------------------------------------------------------------------------ #4 sign in */
+
+/**
+ * Sign in with an email or phone, and a password. It sets the idtoken cookie, which replaces the one
+ * the school picker made. With a school open, that cookie also works on the School screens.
+ */
+function SignIn() {
+  const { call } = useApi()
+  const [form, setForm] = useState(EMPTY_SIGN_IN)
+  const [errors, setErrors] = useState({})
+  const [answer, setAnswer] = useState(null)
+  const [sending, setSending] = useState(false)
+
+  const set = (key) => (event) => setForm({ ...form, [key]: event.target.value })
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setErrors({})
+    setAnswer(null)
+    setSending(true)
+    const body = Object.fromEntries(Object.entries(form).filter(([, value]) => value !== ''))
+    const result = await call('sign-in', { label: 'Sign in', body })
+    setSending(false)
+
+    const fieldErrors = result.bodyJson?.fieldErrors
+    if (fieldErrors) {
+      setErrors(Object.fromEntries(
+        Object.entries(fieldErrors).map(([field, messages]) => [field, [].concat(messages)[0]]),
+      ))
+      return
+    }
+    const me = result.bodyJson
+    setAnswer({
+      ok: result.ok,
+      title: result.ok ? `Signed in · ${me?.fullName}` : me?.code || 'No answer',
+      text: result.ok
+        ? (me?.current
+          ? `School open: ${me.current.schoolName || me.current.schoolId}`
+          : me?.needsSchoolSetup
+            ? 'No school yet, so the app would show "Set up your school" next.'
+            : 'No school could be opened: none of their schools is ACTIVE.')
+        : me?.message || 'Nothing came back. Is the backend running on 3456?',
+    })
+  }
+
+  return (
+    <Card
+      title="Sign in"
+      description="An email or phone, and the password. Opens the school used most recently."
+      action={<EndpointTag id="sign-in" name="Sign in" look="primary" />}
+    >
+      <form className="stack" onSubmit={submit} noValidate>
+        <div className="field-grid">
+          <Field label="Email or phone" required error={errors.login}>
+            <Input value={form.login} error={errors.login} onChange={set('login')} autoComplete="username" />
+          </Field>
+          <Field label="Password" required hint="Five wrong ones lock sign-in for 15 minutes." error={errors.password}>
+            <Input type="password" value={form.password} error={errors.password} onChange={set('password')} autoComplete="current-password" />
+          </Field>
+        </div>
+
+        {answer ? (
+          <div className="resp" role="status">
+            <div className="resp-head">
+              <span className="resp-status" data-ok={answer.ok}>{answer.title}</span>
+            </div>
+            <pre className="resp-body">{answer.text}</pre>
+          </div>
+        ) : null}
+
+        <div className="toolbar">
+          <span className="toolbar-spacer" />
+          <Button look="primary" type="submit" busy={sending}>Sign in</Button>
+        </div>
+      </form>
+    </Card>
   )
 }
 

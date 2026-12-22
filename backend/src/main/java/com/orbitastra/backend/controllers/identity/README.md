@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**Three of eighteen are built: [#1 sign up](#e1), [#2 enter the code](#e2) and [#5 who am I](#e5).** The rest are planned and are built one at a time, in
+**Four of eighteen are built: [#1 sign up](#e1), [#2 enter the code](#e2), [#4 sign in](#e4) and [#5 who am I](#e5).** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -67,7 +67,7 @@ quote them.
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 3 of them. |
+| **built** | It exists and answers. 4 of them. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -80,7 +80,7 @@ A person and their login. No school is needed for any of these, which is why the
 | <a id="t1"></a>#1 — **built** | [`POST /auth/sign-up`](#e1) | **Sign up.** A school owner makes their own login: name, email, optional phone and a password. It has no school yet. A 6-digit code is emailed. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t2"></a>#2 — **built** | [`POST /auth/verify-email`](#e2) | **Enter the emailed code.** The account becomes `ACTIVE` and the person is signed in, still with no school. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t3"></a>#3 — planned | [`POST /auth/resend-code`](#e3) | **Send a new code**, for sign-up or a password reset. At most one a minute and five an hour. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
-| <a id="t4"></a>#4 — planned | [`POST /auth/sign-in`](#e4) | **Sign in** with an email or phone, and a password. Opens the school used most recently. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t4"></a>#4 — **built** | [`POST /auth/sign-in`](#e4) | **Sign in** with an email or phone, and a password. Opens the school used most recently. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t5"></a>#5 — **built** | [`GET /auth/me`](#e5) | **Who am I.** Name, the open school, every school they belong to, and `needsSchoolSetup`, which tells the app to show "Set up your school". | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`schools`](../../models/core/School.java) |
 | <a id="t6"></a>#6 — planned | [`POST /auth/sign-out`](#e6) | **Sign out** on this device. Other devices stay signed in. | [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t7"></a>#7 — planned | [`POST /auth/refresh`](#e7) | **Stay signed in.** Swaps both cookies for new ones. The app calls it quietly about every 15 minutes. | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java) |
@@ -130,7 +130,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 
 | Phase | What it gives you | Endpoints | |
 |---|---|---|---|
-| **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1, #2, #5 built; #3, #4, #6, #7 | part |
+| **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1, #2, #4, #5 built; #3, #6, #7 | part |
 | **2** | The owner sets up their school, starts a trial and has full access | #8 | |
 | **3** | Forgot and change password | #9, #10, #11 | |
 | **4** | Staff join by invite, and the admin manages access | #12–#17 | |
@@ -554,12 +554,12 @@ saved hash. There are no automated tests.
 **To settle when it is built:** the `429` shows that an email has an account, which [#9](#e9) takes care not to show. Either both hide it or neither does.
 
 <a id="e4"></a>
-**[#4](#t4) · `POST /auth/sign-in`** — planned
+**[#4](#t4) · `POST /auth/sign-in`** — built
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail` or `normalizedPhone`, `passwordHash`, `status`, `lockedUntil`
 - [`user_accounts`](../../models/identity/UserAccount.java) — *updates*: `failedLoginCount` + 1 on a wrong password, and `lockedUntil` on the fifth. On the right one, the count goes back to 0 and `lastLoginAt` is set
 - [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: every row of this account; *updates*: `lastUsedAt` on the one that is opened
-- [`auth_sessions`](../../models/identity/AuthSession.java) — *insert*: `userAccountDocsId`, `schoolId`, `schoolMembershipDocsId`, `refreshTokenHash`, `deviceName`, `userAgent`, `ipAddress`, `authenticatedAt`, `lastSeenAt`, `expiresAt`
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *insert*: `userAccountDocsId`, `schoolId`, `schoolMembershipDocsId`, `refreshTokenHash`, `userAgent`, `ipAddress`, `authenticatedAt`, `lastSeenAt`, `expiresAt`
 
 ### Request and response
 
@@ -576,6 +576,8 @@ saved hash. There are no automated tests.
 200 OK — the same body as #5
 Sets the idtoken and refreshtoken cookies.
 
+400 VALIDATION_FAILED   — no login or password
+400 PHONE_NUMBER_INVALID — no @, and not a phone
 401 INVALID_CREDENTIALS — unknown login, or wrong
                           password
 403 EMAIL_NOT_VERIFIED  — the code was never entered
@@ -594,6 +596,33 @@ Sets the idtoken and refreshtoken cookies.
 
 **One message for an unknown email and a wrong password**, so nobody can test which emails exist here.
 `EMAIL_NOT_VERIFIED` and `ACCOUNT_NOT_ACTIVE` are said only after the right password.
+
+**The lock is checked before the password**, or it would not stop anybody guessing. On the fifth wrong
+password `lockedUntil` is set to 15 minutes ahead and the count goes back to 0, so after the lock there
+are five more tries. A wrong password on an account that is turned off or not verified still counts.
+
+**An unknown login takes as long as a wrong password.** The password is checked against a made-up
+hash, so the time taken does not tell anybody which logins exist.
+
+**Which school opens.** The `ACTIVE` membership with the newest `lastUsedAt`; one never used comes
+last. Its `lastUsedAt` becomes now. With no `ACTIVE` membership the person is still signed in, with
+`current` empty.
+
+**The idtoken carries the school.** With a school open it holds `schoolId`, and `staffDocsId` for
+staff, beside `accountDocsId` and `sessionDocsId`. That is what the School endpoints already read, so
+they work straight after signing in, with no school picker.
+
+**`deviceName` is not asked for yet.** The browser's own name is kept in `userAgent`.
+
+**noRollbackFor.** Like #2, the method runs with `@Transactional(noRollbackFor = ApiException.class)`,
+so a refused sign-in still saves the wrong-password count.
+
+**Not checked yet: the school's own status.** A `SUSPENDED` school still opens. That check belongs
+with the plan guard in phase 5.
+
+**Tests.** 21 cases were run against the running app on 2026-12-22, including the lock, sign-in by
+phone, three schools with one `ENDED`, and a School endpoint called with the new cookie. There are no
+automated tests.
 
 <a id="e5"></a>
 **[#5](#t5) · `GET /auth/me`** — built

@@ -121,7 +121,7 @@ const ROUTES = [
   ['/school-crm/offers', ['CRM', 'Offers', 'No school chosen']],
   ['/school-crm/inquiries', ['CRM', 'Inquiries', 'No school chosen']],
   ['/school-crm/inquiries/6ab11f64cff1b9275e224dc7', ['No school chosen']],
-  ['/platform-identity/sign-up', ['Platform', 'Identity', 'Sign up', '/auth/sign-up', 'Enter the code', '/auth/verify-email', 'Who am I', '/auth/me']],
+  ['/platform-identity/sign-up', ['Platform', 'Identity', 'Sign up', '/auth/sign-up', 'Enter the code', '/auth/verify-email', 'Who am I', '/auth/me', 'Sign in', '/auth/sign-in']],
   ['/nonsense', ['Page not found']],
 ]
 
