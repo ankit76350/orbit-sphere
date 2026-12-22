@@ -7,7 +7,10 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -16,7 +19,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import com.orbitastra.backend.common.error.exception.ApiException;
+import com.orbitastra.backend.dto.identity.auth.response.MeResponse;
+import com.orbitastra.backend.dto.identity.auth.response.MembershipResponse;
+import com.orbitastra.backend.models.core.School;
 import com.orbitastra.backend.models.identity.OneTimeCode;
+import com.orbitastra.backend.models.identity.SchoolMembership;
+import com.orbitastra.backend.models.identity.UserAccount;
 
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
@@ -238,6 +246,46 @@ public class AuthServiceUtils {
             // Every Java has SHA-256, so this cannot happen on a working server.
             throw new IllegalStateException("Could not hash the token", notPossible);
         }
+    }
+
+    /**
+     * Builds "who am I" from what the service has read: the account, its memberships, their schools,
+     * and which membership is open in this session.
+     *
+     * <p>The schools are listed by name. One whose school cannot be found (it was deleted) is still
+     * listed, with no name, rather than hidden.
+     *
+     * @param schoolsById the schools of those memberships, keyed by id
+     * @param openMembershipDocsId the membership open in this session, or null
+     *
+     * Used by:
+     * - me()
+     * - verifyEmail()
+     */
+    public MeResponse buildMe(UserAccount account, List<SchoolMembership> memberships,
+            Map<String, School> schoolsById, String openMembershipDocsId) {
+
+        List<MembershipResponse> rows = memberships.stream()
+                .map(one -> {
+                    School school = schoolsById.get(one.getSchoolId());
+                    return new MembershipResponse(one.getId(), one.getSchoolId(),
+                            school == null ? null : school.getSchoolName(),
+                            school == null ? null : school.getSubdomain(),
+                            one.getPersonType(), one.getPersonDocsId(),
+                            List.copyOf(one.getRoleKeys()), one.getStatus());
+                })
+                .sorted(Comparator.comparing(MembershipResponse::schoolName,
+                        Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
+                .toList();
+
+        MembershipResponse current = rows.stream()
+                .filter(one -> one.schoolMembershipDocsId().equals(openMembershipDocsId))
+                .findFirst()
+                .orElse(null);
+
+        return new MeResponse(account.getId(), account.getFullName(), account.getNormalizedEmail(),
+                account.getNormalizedPhone(), account.getStatus(), current, rows, rows.isEmpty(),
+                account.getMustChangePassword());
     }
 
     /** HMAC-SHA256 of the code with the server's secret. OneTimeCode says why a plain hash is not enough. */

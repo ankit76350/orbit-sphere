@@ -5,7 +5,7 @@ import { Button, Card, Field, Input } from '../../../components/ui/Kit.jsx'
 
 /**
  * Identity / Sign up. Endpoint #1 — a school owner makes their own login — and #2, entering the
- * emailed code, which finishes it and signs them in.
+ * emailed code, which finishes it and signs them in — and #5, who is signed in now.
  *
  * No school is needed, which is why it is on the platform side: at this point there is none.
  *
@@ -94,7 +94,64 @@ export default function SignUp() {
       </Card>
 
       <EnterCode key={codeEmail} email={codeEmail} />
+
+      <WhoAmI />
     </div>
+  )
+}
+
+/* ----------------------------------------------------------------------- #5 who am I */
+
+/**
+ * Who this browser is signed in as. It reads the idtoken cookie, so it answers NOT_SIGNED_IN after a
+ * school is picked in the top bar: that cookie names a school but no account.
+ */
+function WhoAmI() {
+  const { call } = useApi()
+  const [answer, setAnswer] = useState(null)
+  const [asking, setAsking] = useState(false)
+
+  const ask = async () => {
+    setAsking(true)
+    const result = await call('who-am-i', { label: 'Who am I' })
+    setAsking(false)
+    const me = result.bodyJson
+    if (!result.ok) {
+      setAnswer({ ok: false, title: me?.code || 'No answer', text: me?.message || 'Nothing came back. Is the backend running on 3456?' })
+      return
+    }
+    const schools = (me.memberships || [])
+      .map((one) => `${one.schoolName || '(school not found)'} · ${one.personType} · ${one.roleKeys.join(', ') || 'no roles'} · ${one.status}`
+        + (me.current?.schoolMembershipDocsId === one.schoolMembershipDocsId ? '  ← open now' : ''))
+    setAnswer({
+      ok: true,
+      title: `${me.fullName} · ${me.status}`,
+      text: `${me.emailAddress}${me.phoneNumber ? ` · ${me.phoneNumber}` : ''}\n\n`
+        + (schools.length ? schools.join('\n') : 'No school yet: the app would show "Set up your school".'),
+    })
+  }
+
+  return (
+    <Card
+      title="Who am I"
+      description="Who this browser is signed in as, and every school they belong to."
+      action={<EndpointTag id="who-am-i" name="Who am I" />}
+    >
+      <div className="stack">
+        {answer ? (
+          <div className="resp" role="status">
+            <div className="resp-head">
+              <span className="resp-status" data-ok={answer.ok}>{answer.title}</span>
+            </div>
+            <pre className="resp-body">{answer.text}</pre>
+          </div>
+        ) : null}
+        <div className="toolbar">
+          <span className="toolbar-spacer" />
+          <Button onClick={ask} busy={asking}>Who am I</Button>
+        </div>
+      </div>
+    </Card>
   )
 }
 

@@ -7,6 +7,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -40,6 +41,7 @@ public class AuthController {
     public static final String REFRESH_COOKIE_NAME = "refreshtoken";
 
     private final AuthService authService;
+    private final IdTokenCookie idToken;
 
     /**
      * Endpoint #1 — a school owner makes their own login.
@@ -85,5 +87,16 @@ public class AuthController {
                 .header(HttpHeaders.SET_COOKIE, idCookie.toString())
                 .header(HttpHeaders.SET_COOKIE, refreshCookie.toString())
                 .body(signedIn.me());
+    }
+
+    /**
+     * Endpoint #5 — who is signed in, and every school they belong to. No body: the account and the
+     * session come from the idtoken cookie.
+     */
+    @GetMapping("/me")
+    public ResponseEntity<MeResponse> me(HttpServletRequest httpRequest) {
+        String accountDocsId = idToken.claim(httpRequest, AuthService.ACCOUNT_CLAIM);
+        String sessionDocsId = idToken.claim(httpRequest, AuthService.SESSION_CLAIM);
+        return ResponseEntity.ok(authService.me(accountDocsId, sessionDocsId));
     }
 }

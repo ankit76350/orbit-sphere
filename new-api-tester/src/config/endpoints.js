@@ -19174,6 +19174,71 @@ one older than 5 minutes, or one tried five times. Each wrong code or password c
           body: `{}` },
       ],
     },
+    {
+      id: "who-am-i",
+      name: "Who Am I",
+      method: "GET",
+      path: "/auth/me",
+      status: 'live',
+      summary: "Who is signed in, and every school they belong to.",
+      schoolSurface: false,
+      docs: `**GET** \`/auth/me\` — endpoint #5 of the identity plan.
+
+Who is signed in, and every school they belong to. **No body**: the account and the session come from
+the \`idtoken\` cookie that Verify Email sets.
+
+| Field | What it answers |
+|---|---|
+| \`needsSchoolSetup\` | \`true\` when they belong to no school. The app shows "Set up your school". |
+| \`current\` | The school open in this sign-in, or \`null\`. |
+| \`memberships\` | Every school they belong to, by name, in any status. |
+| \`mustChangePassword\` | \`true\` means ask for a new password before anything else. |
+
+**The cookie is checked against the saved session**, so signing out, a session that ran out, or a
+password change ends it at once.
+
+**The tester's school picker cookie is refused** with \`NOT_SIGNED_IN\`: it names a school but no account.
+`,
+      pathParams: [],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: false,
+      body: null,
+      successStatus: 200,
+      successNote: "needsSchoolSetup says whether to show the school setup screen.",
+      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "phoneNumber", "status", "current", "memberships", "needsSchoolSetup", "mustChangePassword"],
+      captures: [],
+      errors: [
+        { status: 401, code: "NOT_SIGNED_IN", when: "No sign-in, or it has ended." },
+        { status: 400, code: "ID_TOKEN_INVALID", when: "The cookie was edited." },
+        { status: 400, code: "ID_TOKEN_EXPIRED", when: "The cookie is older than 15 minutes." },
+        { status: 403, code: "ACCOUNT_NOT_ACTIVE", when: "The login was turned off." },
+      ],
+      examples: [
+        { id: "01", name: "SIGNED IN, NO SCHOOL YET", expect: "200 OK",
+          notes: `Run Sign Up and Verify Email first.
+    OUT: memberships [], current null, needsSchoolSetup true.`,
+          body: null },
+        { id: "02", name: "NO COOKIE", expect: "401 NOT_SIGNED_IN",
+          notes: `Clear the idtoken cookie, or never sign in.`,
+          body: null },
+        { id: "03", name: "THE SCHOOL PICKER'S COOKIE", expect: "401 NOT_SIGNED_IN",
+          notes: `Run Session / Sign in (local-user). It names a school, not an account.`,
+          body: null },
+        { id: "04", name: "AN EDITED COOKIE", expect: "400 ID_TOKEN_INVALID",
+          notes: `Change one letter of the idtoken cookie.`,
+          body: null },
+        { id: "05", name: "AN EXPIRED COOKIE", expect: "400 ID_TOKEN_EXPIRED",
+          notes: `Wait 15 minutes after Verify Email.`,
+          body: null },
+        { id: "06", name: "SIGNED OUT, RAN OUT, OR PASSWORD CHANGED", expect: "401 NOT_SIGNED_IN",
+          notes: `The session is checked, not only the cookie.`,
+          body: null },
+        { id: "07", name: "LOGIN TURNED OFF", expect: "403 ACCOUNT_NOT_ACTIVE",
+          notes: `The account is SUSPENDED or DISABLED by the platform.`,
+          body: null },
+      ],
+    },
   ],
 };
 

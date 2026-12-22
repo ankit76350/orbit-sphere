@@ -170,6 +170,40 @@
         "description": "**POST** `/auth/verify-email` — endpoint #2 of the identity plan.\n\nThe 6-digit code from the email, **and the password**. The account becomes `ACTIVE` and the person is\n**signed in**: two cookies are set. They still have no school, so `needsSchoolSetup` is `true`.\n\n| Field | | |\n|---|---|---|\n| `emailAddress` | required | the one used at sign-up |\n| `code` | required | the 6 digits. In development they are in the backend log |\n| `password` | required | the one chosen at sign-up |\n\n**The password is asked as well**, so nobody can sign up with your email and have you open the account\nfor them by entering the code.\n\n**Every wrong answer is the same `CODE_INVALID`**: unknown email, wrong code, wrong password, a used code,\none older than 5 minutes, or one tried five times. Each wrong code or password counts as a try.\n\n**Cookies.** `idtoken` lasts 15 minutes and holds `accountDocsId` and `sessionDocsId`, but no\n`schoolId`. It replaces the one the school picker made, so the School screens answer\n`TENANT_NOT_RESOLVED` until a school is picked again. `refreshtoken` lasts 30 days and is sent only to\n`/auth`.\n"
        },
        "response": []
+      },
+      {
+       "name": "Who Am I",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "const b = pm.response.json();",
+           "pm.test('it says whether to set up a school', () => pm.expect(b.needsSchoolSetup).to.be.a('boolean'));",
+           "pm.test('memberships is a list', () => pm.expect(b.memberships).to.be.an('array'));",
+           "pm.test('no password comes back', () => pm.expect(b).to.not.have.any.keys('password', 'passwordHash'));"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+         "raw": "{{baseUrl}}/auth/me",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "auth",
+          "me"
+         ]
+        },
+        "description": "**GET** `/auth/me` — endpoint #5 of the identity plan.\n\nWho is signed in, and every school they belong to. **No body**: the account and the session come from\nthe `idtoken` cookie that Verify Email sets.\n\n| Field | What it answers |\n|---|---|\n| `needsSchoolSetup` | `true` when they belong to no school. The app shows \"Set up your school\". |\n| `current` | The school open in this sign-in, or `null`. |\n| `memberships` | Every school they belong to, by name, in any status. |\n| `mustChangePassword` | `true` means ask for a new password before anything else. |\n\n**The cookie is checked against the saved session**, so signing out, a session that ran out, or a\npassword change ends it at once.\n\n**The tester's school picker cookie is refused** with `NOT_SIGNED_IN`: it names a school but no account.\n\n### Test cases\n\nA `GET` has no body, so the cases are here.\n\n| # | Case | Expect | How |\n|---|---|---|---|\n| 01 | SIGNED IN, NO SCHOOL YET | `200 OK` | Run Sign Up and Verify Email first. OUT: memberships [], current null, needsSchoolSetup true. |\n| 02 | NO COOKIE | `401 NOT_SIGNED_IN` | Clear the idtoken cookie, or never sign in. |\n| 03 | THE SCHOOL PICKER'S COOKIE | `401 NOT_SIGNED_IN` | Run Session / Sign in (local-user). It names a school, not an account. |\n| 04 | AN EDITED COOKIE | `400 ID_TOKEN_INVALID` | Change one letter of the idtoken cookie. |\n| 05 | AN EXPIRED COOKIE | `400 ID_TOKEN_EXPIRED` | Wait 15 minutes after Verify Email. |\n| 06 | SIGNED OUT, RAN OUT, OR PASSWORD CHANGED | `401 NOT_SIGNED_IN` | The session is checked, not only the cookie. |\n| 07 | LOGIN TURNED OFF | `403 ACCOUNT_NOT_ACTIVE` | The account is SUSPENDED or DISABLED by the platform. |\n"
+       },
+       "response": []
       }
      ]
     }

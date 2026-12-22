@@ -41,6 +41,20 @@ public class ApiException extends RuntimeException {
     }
 
     /**
+     * Creates a 401 Unauthorized error, for somebody who is not signed in.
+     */
+    public static ApiException unauthorized(String code, String message) {
+        return new ApiException(HttpStatus.UNAUTHORIZED, code, message);
+    }
+
+    /**
+     * Creates a 403 Forbidden error, for somebody who is signed in but may not do this.
+     */
+    public static ApiException forbidden(String code, String message) {
+        return new ApiException(HttpStatus.FORBIDDEN, code, message);
+    }
+
+    /**
      * Creates a 429 Too Many Requests error, for something asked for too often.
      */
     public static ApiException tooManyRequests(String code, String message) {

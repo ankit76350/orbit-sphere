@@ -4,6 +4,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -17,13 +19,17 @@ import com.orbitastra.backend.dto.identity.auth.request.SignUpRequest;
 import com.orbitastra.backend.dto.identity.auth.request.VerifyEmailRequest;
 import com.orbitastra.backend.dto.identity.auth.response.MeResponse;
 import com.orbitastra.backend.dto.identity.auth.response.SignUpResponse;
+import com.orbitastra.backend.models.core.School;
 import com.orbitastra.backend.models.identity.AuthSession;
 import com.orbitastra.backend.models.identity.OneTimeCode;
+import com.orbitastra.backend.models.identity.SchoolMembership;
 import com.orbitastra.backend.models.identity.UserAccount;
 import com.orbitastra.backend.models.identity.enums.OneTimeCodePurpose;
 import com.orbitastra.backend.models.identity.enums.UserAccountStatus;
+import com.orbitastra.backend.repositories.core.school.SchoolRepository;
 import com.orbitastra.backend.repositories.identity.authsession.AuthSessionRepository;
 import com.orbitastra.backend.repositories.identity.onetimecode.OneTimeCodeRepository;
+import com.orbitastra.backend.repositories.identity.schoolmembership.SchoolMembershipRepository;
 import com.orbitastra.backend.repositories.identity.useraccount.UserAccountRepository;
 import com.orbitastra.backend.services.identity.utils.AuthServiceUtils;
 
@@ -40,6 +46,10 @@ import lombok.extern.slf4j.Slf4j;
 public class AuthService {
 
     // Short, so a code that leaks from an inbox is soon useless.
+    // What the idtoken calls the signed-in account and this session. #2 writes them, #5 reads them.
+    public static final String ACCOUNT_CLAIM = "accountDocsId";
+    public static final String SESSION_CLAIM = "sessionDocsId";
+
     private static final Duration EMAIL_CODE_WORKS_FOR = Duration.ofMinutes(5);
 
     // The idtoken is short, so a stolen copy stops working soon. The refresh token keeps them signed in.
@@ -55,6 +65,8 @@ public class AuthService {
     private final EmailSender emails;
     private final AuthSessionRepository sessions;
     private final IdTokenCookie idTokens;
+    private final SchoolMembershipRepository memberships;
+    private final SchoolRepository schools;
 
     // Slow on purpose: it makes guessing passwords from a stolen database take very long.
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
@@ -257,14 +269,77 @@ public class AuthService {
         //! Step 7 - the signed idtoken. It names the account and this session, and no school.
         Instant idTokenEnds = now.plus(ID_TOKEN_LASTS);
         String idToken = idTokens.sign(
-                Map.of("accountDocsId", account.getId(), "sessionDocsId", saved.getId()),
+                Map.of(ACCOUNT_CLAIM, account.getId(), SESSION_CLAIM, saved.getId()),
                 now, idTokenEnds);
 
         //! Step 8 - who they are. A new owner belongs to no school yet: invited staff use #13 instead.
-        MeResponse me = new MeResponse(account.getId(), account.getFullName(),
-                account.getNormalizedEmail(), account.getNormalizedPhone(), account.getStatus(),
-                null, List.of(), true, account.getMustChangePassword());
+        MeResponse me = utils.buildMe(account, List.of(), Map.of(), null);
 
         return new SignedIn(me, idToken, idTokenEnds, refreshToken, signInEnds);
+    }
+
+    /**
+     * Endpoint #5 — who is signed in, and every school they belong to. {@code needsSchoolSetup} tells
+     * the app to show "Set up your school".
+     *
+     * <p><b>The cookie is not enough on its own.</b> It is checked against the saved session, so
+     * signing out, a session running out, or a password change ends it at once, not 15 minutes later.
+     *
+     * @param accountDocsId from the idtoken, or null when there is none
+     * @param sessionDocsId from the idtoken, or null when there is none
+     */
+    public MeResponse me(String accountDocsId, String sessionDocsId) {
+
+        //! Step 1 - there has to be a sign-in. The tester's /local-user cookie names a school but
+        //! no account, so it is refused here.
+        log.info("[me] Step 1: Checking the sign-in for account {}", accountDocsId);
+        if (accountDocsId == null || sessionDocsId == null) {
+            throw ApiException.unauthorized("NOT_SIGNED_IN",
+                    "Nobody is signed in on this browser. Sign in first.");
+        }
+
+        //! Step 2 - the session must still be open, and must belong to this account
+        // TODO: read auth session
+        AuthSession session = sessions.findById(sessionDocsId).orElse(null);
+        Instant now = Instant.now();
+        boolean sessionOpen = session != null
+                && accountDocsId.equals(session.getUserAccountDocsId())
+                && Boolean.TRUE.equals(session.getActive())
+                && now.isBefore(session.getExpiresAt());
+
+        // TODO: read user account
+        UserAccount account = sessionOpen ? accounts.findById(accountDocsId).orElse(null) : null;
+
+        //! Step 3 - a password change ends every session that started before it
+        boolean startedBeforePasswordChange = account != null
+                && account.getPasswordChangedAt() != null
+                && session.getAuthenticatedAt().isBefore(account.getPasswordChangedAt());
+        if (account == null || startedBeforePasswordChange) {
+            throw ApiException.unauthorized("NOT_SIGNED_IN",
+                    "This sign-in has ended: you signed out, it ran out, or the password was "
+                            + "changed. Sign in again.");
+        }
+
+        //! Step 4 - a login the platform has turned off cannot be used
+        if (account.getStatus() == UserAccountStatus.SUSPENDED
+                || account.getStatus() == UserAccountStatus.DISABLED) {
+            throw ApiException.forbidden("ACCOUNT_NOT_ACTIVE",
+                    "This login has been turned off. Contact support.");
+        }
+
+        //! Step 5 - every school they belong to, and those schools' names
+        log.info("[me] Step 2: Reading the schools of account {}", accountDocsId);
+        // TODO: read school memberships
+        List<SchoolMembership> rows = memberships.findByUserAccountDocsId(accountDocsId);
+
+        List<String> schoolIds = rows.stream().map(SchoolMembership::getSchoolId).distinct().toList();
+        Map<String, School> schoolsById = Map.of();
+        if (!schoolIds.isEmpty()) {
+            // TODO: read schools
+            schoolsById = schools.findAllById(schoolIds).stream()
+                    .collect(Collectors.toMap(School::getId, Function.identity()));
+        }
+
+        return utils.buildMe(account, rows, schoolsById, session.getSchoolMembershipDocsId());
     }
 }

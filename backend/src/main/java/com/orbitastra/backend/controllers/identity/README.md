@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**Two of eighteen are built: [#1 sign up](#e1) and [#2 enter the code](#e2).** The rest are planned and are built one at a time, in
+**Three of eighteen are built: [#1 sign up](#e1), [#2 enter the code](#e2) and [#5 who am I](#e5).** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -67,7 +67,7 @@ quote them.
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 2 of them. |
+| **built** | It exists and answers. 3 of them. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -81,7 +81,7 @@ A person and their login. No school is needed for any of these, which is why the
 | <a id="t2"></a>#2 — **built** | [`POST /auth/verify-email`](#e2) | **Enter the emailed code.** The account becomes `ACTIVE` and the person is signed in, still with no school. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t3"></a>#3 — planned | [`POST /auth/resend-code`](#e3) | **Send a new code**, for sign-up or a password reset. At most one a minute and five an hour. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t4"></a>#4 — planned | [`POST /auth/sign-in`](#e4) | **Sign in** with an email or phone, and a password. Opens the school used most recently. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
-| <a id="t5"></a>#5 — planned | [`GET /auth/me`](#e5) | **Who am I.** Name, the open school, every school they belong to, and `needsSchoolSetup`, which tells the app to show "Set up your school". | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`schools`](../../models/core/School.java) |
+| <a id="t5"></a>#5 — **built** | [`GET /auth/me`](#e5) | **Who am I.** Name, the open school, every school they belong to, and `needsSchoolSetup`, which tells the app to show "Set up your school". | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`schools`](../../models/core/School.java) |
 | <a id="t6"></a>#6 — planned | [`POST /auth/sign-out`](#e6) | **Sign out** on this device. Other devices stay signed in. | [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t7"></a>#7 — planned | [`POST /auth/refresh`](#e7) | **Stay signed in.** Swaps both cookies for new ones. The app calls it quietly about every 15 minutes. | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java) |
 
@@ -130,7 +130,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 
 | Phase | What it gives you | Endpoints | |
 |---|---|---|---|
-| **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1, #2 built; #3–#7 | part |
+| **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1, #2, #5 built; #3, #4, #6, #7 | part |
 | **2** | The owner sets up their school, starts a trial and has full access | #8 | |
 | **3** | Forgot and change password | #9, #10, #11 | |
 | **4** | Staff join by invite, and the admin manages access | #12–#17 | |
@@ -331,7 +331,8 @@ they are built.
 | 400 | `PASSWORD_TOO_LONG` | Over 72 bytes, which is all BCrypt reads. |
 | 400 | `CODE_INVALID` | Wrong, used, expired, made for something else, or out of tries. |
 | 401 | `INVALID_CREDENTIALS` | Unknown email or phone, or wrong password. |
-| 401 | `NOT_SIGNED_IN` | No good `idtoken` where one is needed. |
+| 401 | `NOT_SIGNED_IN` | No sign-in where one is needed, or it has ended. |
+| 400 | `ID_TOKEN_INVALID` `ID_TOKEN_EXPIRED` | The `idtoken` cookie was edited, or is older than 15 minutes. |
 | 401 | `SESSION_ENDED` | [#7](#e7) with a session that was signed out, expired or replaced. |
 | 403 | `EMAIL_NOT_VERIFIED` | The right password, but the sign-up code was never entered. |
 | 403 | `ACCOUNT_NOT_ACTIVE` | The account is `SUSPENDED` or `DISABLED`. |
@@ -595,9 +596,10 @@ Sets the idtoken and refreshtoken cookies.
 `EMAIL_NOT_VERIFIED` and `ACCOUNT_NOT_ACTIVE` are said only after the right password.
 
 <a id="e5"></a>
-**[#5](#t5) · `GET /auth/me`** — planned
+**[#5](#t5) · `GET /auth/me`** — built
 
-- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `fullName`, `normalizedEmail`, `normalizedPhone`, `status`, `mustChangePassword`
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *reads*: `userAccountDocsId`, `active`, `expiresAt`, `authenticatedAt`, `schoolMembershipDocsId` — the session named in the cookie must still be open
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `fullName`, `normalizedEmail`, `normalizedPhone`, `status`, `mustChangePassword`, `passwordChangedAt`
 - [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: every row of this account
 - [`schools`](../../models/core/School.java) — *reads*: `schoolName`, `subdomain` of each of those schools
 
@@ -640,7 +642,11 @@ With a school, "current" is the open one, and
   "status": "ACTIVE"
 }
 
-401 NOT_SIGNED_IN
+401 NOT_SIGNED_IN      — no sign-in, or it has
+                         ended
+400 ID_TOKEN_INVALID   — the cookie was edited
+400 ID_TOKEN_EXPIRED   — older than 15 minutes
+403 ACCOUNT_NOT_ACTIVE — the login was turned off
 </pre></td>
 </tr>
 </table>
@@ -652,6 +658,24 @@ With a school, "current" is the open one, and
 | `needsSchoolSetup` | `true` when they belong to no school at all. The app shows the setup form ([#8](#e8)). |
 | `current` | The school that is open now, or `null`. |
 | `mustChangePassword` | `true` means ask for a new password ([#11](#e11)) before anything else. |
+
+**The cookie is not trusted on its own.** The session it names is read, and must belong to the same
+account, be `active`, not be past `expiresAt`, and have started after the last password change.
+Otherwise `401 NOT_SIGNED_IN`, at once rather than when the cookie runs out.
+
+**The school picker's `/local-user` cookie is refused**: it names a school but no account.
+
+**An edited or expired cookie answers `400`, not `401`.** That comes from
+[`IdTokenCookie`](../../common/current/IdTokenCookie.java), which every school endpoint shares. Changing
+it to `401` is for phase 5.
+
+**`needsSchoolSetup` is `true` when the list is empty.** A membership that has `ENDED` still counts as a
+school, the same rule [#8](#e8) uses.
+
+**Nothing is written.** `lastSeenAt` on the session is not updated here.
+
+**Tests.** 11 cases were run against the running app on 2026-12-22, including a membership with a school
+open, someone else's session id, and a password changed after signing in. There are no automated tests.
 
 <a id="e6"></a>
 **[#6](#t6) · `POST /auth/sign-out`** — planned

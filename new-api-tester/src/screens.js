@@ -165,8 +165,8 @@ export const SURFACES = [
             id: 'sign-up',
             readme: 'backend/src/main/java/com/orbitastra/backend/controllers/identity/README.md',
             label: 'Sign up',
-            // #1 signs up, #2 enters the emailed code.
-            endpoints: 2,
+            // #1 signs up, #2 enters the emailed code, #5 says who is signed in.
+            endpoints: 3,
             group: 'Identity / Sign in',
             screen: SignUp,
           },
