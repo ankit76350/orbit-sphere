@@ -228,6 +228,20 @@ asks for it yet. **Do not put the API on the internet before phases 5 and 6.**
 The limits are per email. Somebody could sign up with hundreds of different emails and use up the day's
 free emails (about 300). It needs a limit per internet address before launch.
 
+### The phone is never proved, but it already signs in
+
+Decided 2026-12-22: kept this way for now, and phone verification comes later. The email is proved
+with a code at [#2](#e2). The phone is only typed at sign-up, because an SMS costs money and sending to
+India needs a DLT registration. Yet [#4](#e4) accepts the phone as a login.
+
+So the phone on an account may not belong to that person. Somebody can sign up with another person's
+number, which then signs in to their own account and blocks the real owner's sign-up with
+`LOGIN_TAKEN`. It does not open anybody else's account, because the password is still theirs.
+
+**When phone verification is built:** an SMS code sets `phoneVerifiedAt`, and #4 refuses a phone
+whose `phoneVerifiedAt` is empty, the same as an unknown login. The unique phone index should then
+count only proved phones, so an unproved one cannot block the real owner.
+
 ### The unique indexes are not built automatically
 
 They are what stops two accounts sharing an email when two people press the button at the same moment.
