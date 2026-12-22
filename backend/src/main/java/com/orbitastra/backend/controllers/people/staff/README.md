@@ -1204,6 +1204,7 @@ Path:    {id}  the employment record's id
 | 404 | `EMPLOYMENT_NOT_FOUND` | no employment record with that id in this school |
 | 409 | `EMPLOYMENT_STATUS_UNCHANGED` | the record already has that status |
 | 409 | `EMPLOYMENT_NOT_CURRENT` | the record has already ended |
+| 409 | `ACCOUNT_OWNER_PROTECTED` | `TERMINATED` or `RETIRED` for the school's account owner |
 | 400 | `EMPLOYMENT_STATUS_REASON_REQUIRED` | the status needs a reason and none was sent |
 | 400 | `EMPLOYMENT_ENDS_BEFORE_IT_STARTS` | a terminal status with an `effectiveUntil` before the record's start |
 
@@ -1215,6 +1216,7 @@ Path:    {id}  the employment record's id
 - **Which is why this absorbed [#17](#e17).** Ending an employment is one status change among seven, and two endpoints that both close a record are two chances to close it differently.
 - **`409 EMPLOYMENT_STATUS_UNCHANGED`** for a change to the status it already has — a 200 for a write that did nothing hides a client sending the wrong id, and the reason attached would explain something that never happened.
 - **`409 EMPLOYMENT_NOT_CURRENT`** on a closed record. Its story is over; what happens next is a new record, which is [#16](#e16).
+- **`409 ACCOUNT_OWNER_PROTECTED`** for `TERMINATED` or `RETIRED` when the person's Staff record has `accountOwner` = `true`: the one who set up the school ([identity #8](../../identity/README.md#e8)). Ending their employment would leave the school with nobody who owns it. `ON_LEAVE`, `SUSPENDED` and `NOTICE_PERIOD` are still allowed, because they end nothing. Added 2026-12-22.
 
 <a id="e17"></a>
 **[#17](#t17) · ~~`POST /staff/{id}/separate`~~** — **absorbed into [18b](#e18b) on 2026-09-16**

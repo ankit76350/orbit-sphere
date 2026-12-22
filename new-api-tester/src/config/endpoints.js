@@ -23934,6 +23934,7 @@ record, which is #16.
         { status: 404, code: "EMPLOYMENT_NOT_FOUND", when: "No record with that id in this school — including another school's real id." },
         { status: 409, code: "EMPLOYMENT_STATUS_UNCHANGED", when: "It is already at that status. Refused rather than a quiet 200." },
         { status: 409, code: "EMPLOYMENT_NOT_CURRENT", when: "The record has already closed. What happens next is a new record — #16." },
+        { status: 409, code: "ACCOUNT_OWNER_PROTECTED", when: "TERMINATED or RETIRED for the school's account owner, who set it up." },
       ],
       examples: [
         { id: "01", name: "ON LEAVE, WITH A REASON", expect: "200 OK",
@@ -23966,6 +23967,9 @@ record, which is #16.
         { id: "11", name: "ANOTHER SCHOOL'S RECORD", expect: "404 Not Found",
           notes: `A REAL employment id belonging to a different school.`,
           body: { status: "SUSPENDED", reason: "x" } },
+        { id: "12", name: "ENDING THE ACCOUNT OWNER", expect: "409 Conflict",
+          notes: `The employment of whoever set up the school (identity #8).\n    OUT: ACCOUNT_OWNER_PROTECTED. ON_LEAVE, SUSPENDED and NOTICE_PERIOD\n    are still allowed: they end nothing.`,
+          body: { status: "TERMINATED", reason: "x" } },
       ],
     },
     {

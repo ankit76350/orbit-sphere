@@ -630,6 +630,20 @@ public class StaffService {
         //! status must move together or the record is finished and in force at once - which is
         //! what open item 2 warns about and nothing in the model stops.
         if (status.isTerminal()) {
+
+            //! THE ACCOUNT OWNER'S EMPLOYMENT IS NEVER ENDED. They set up the school (identity #8)
+            //! and the school would be left with nobody who owns it. Leave, suspension and notice
+            //! are still allowed: they do not end anything.
+            // TODO: read staff
+            boolean accountOwner = staff.findByIdAndSchoolId(record.getStaffDocsId(), school.getId())
+                    .map(person -> Boolean.TRUE.equals(person.getAccountOwner()))
+                    .orElse(false);
+            if (accountOwner) {
+                throw ApiException.conflict("ACCOUNT_OWNER_PROTECTED",
+                        "This person is the school's account owner, so their employment cannot be "
+                                + status + ". Hand the school to a new owner first.");
+            }
+
             LocalDate until = request.effectiveUntil() == null
                     ? LocalDate.now()
                     : request.effectiveUntil();
