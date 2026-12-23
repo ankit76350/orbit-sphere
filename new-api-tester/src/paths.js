@@ -93,5 +93,5 @@ export const grandchildPath = (surfaceId, moduleId, submoduleId, id, segment, ch
 export function surfaceOf(pathname) {
   const slug = String(pathname).split('/')[1] ?? ''
   const surface = slug.split('-')[0]
-  return surface === 'platform' || surface === 'school' ? surface : null
+  return surface === 'platform' || surface === 'school' || surface === 'global' ? surface : null
 }

@@ -121,7 +121,9 @@ const ROUTES = [
   ['/school-crm/offers', ['CRM', 'Offers', 'No school chosen']],
   ['/school-crm/inquiries', ['CRM', 'Inquiries', 'No school chosen']],
   ['/school-crm/inquiries/6ab11f64cff1b9275e224dc7', ['No school chosen']],
-  ['/platform-identity/sign-up', ['Platform', 'Identity', 'Sign up', '/auth/sign-up', 'Enter the code', '/auth/verify-email', 'Who am I', '/auth/me', 'Sign in', '/auth/sign-in', 'Sign out', '/auth/sign-out', 'Set up school', '/auth/school-setup', 'Stay signed in', '/auth/refresh', 'Send a new code', '/auth/resend-code', 'Forgot password', '/auth/forgot-password', 'Reset password', '/auth/reset-password', 'Change password', '/auth/change-password', 'Am I a platform user?', '/platform/auth/me', 'Add a platform user', '/platform/users', 'Platform users', 'Remove platform user', '/platform/users/{userAccountDocsId}', 'Reinvite', '/platform/users/{userAccountDocsId}/reinvite']],
+  ['/global-identity/sign-up', ['Global', 'Identity', 'Sign up', '/auth/sign-up', 'Enter the code', '/auth/verify-email', 'Who am I', '/auth/me', 'Sign in', '/auth/sign-in', 'Sign out', '/auth/sign-out', 'Set up school', '/auth/school-setup', 'Stay signed in', '/auth/refresh', 'Send a new code', '/auth/resend-code', 'Forgot password', '/auth/forgot-password', 'Reset password', '/auth/reset-password', 'Change password', '/auth/change-password']],
+  ['/platform-identity/platform-users', ['Platform', 'Identity', 'Am I a platform user?', '/platform/auth/me', 'Add a platform user', '/platform/users', 'Platform users', 'Remove platform user', '/platform/users/{userAccountDocsId}', 'Reinvite', '/platform/users/{userAccountDocsId}/reinvite']],
+  ['/school-identity/staff-access', ['School', 'Identity', 'Staff access', '/auth/accept-invite']],
   ['/nonsense', ['Page not found']],
 ]
 

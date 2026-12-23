@@ -19843,6 +19843,13 @@ password change ends it at once.
           body: null },
       ],
     },
+  ],
+};
+
+const GROUP_IDENTITY_PLATFORM_USERS = {
+  id: "identity-platform-users",
+  module: "Identity / Platform users",
+  endpoints: [
     {
       id: "platform-me",
       name: "Platform Me",
@@ -27256,6 +27263,7 @@ export const API_CATALOG = [
   GROUP_CRM_INQUIRIES,
   GROUP_STUDENT_STUDENTS,
   GROUP_IDENTITY_SIGN_IN,
+  GROUP_IDENTITY_PLATFORM_USERS,
   GROUP_LOCAL_USER,
 ];
 

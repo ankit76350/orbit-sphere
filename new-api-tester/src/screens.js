@@ -49,7 +49,9 @@ import InquiryDetail from './pages/school/crm/InquiryDetail.jsx'
 import StartApplicationFromLead from './pages/school/crm/StartApplicationFromLead.jsx'
 import ApplicationDetail from './pages/school/crm/ApplicationDetail.jsx'
 import ReviewDetail from './pages/school/crm/ReviewDetail.jsx'
-import SignUp from './pages/platform/identity/SignUp.jsx'
+import SignUp from './pages/global/identity/SignUp.jsx'
+import PlatformUsers from './pages/platform/identity/PlatformUsers.jsx'
+import StaffAccess from './pages/school/identity/StaffAccess.jsx'
 import { moduleSlug, screenPath, tabPath } from './paths.js'
 
 /**
@@ -91,13 +93,13 @@ export function readmeUrl(submodule) {
  */
 export const SURFACES = [
   {
-    id: 'platform',
-    label: 'Platform',
-    note: 'An operator, from outside the tenant. The school is named in the URL.',
+    id: 'global',
+    label: 'Global',
+    note: 'Everybody, before any school or platform work: signing up, signing in, passwords.',
     modules: [
       {
-        // A person's own login. It is on this side because nobody has a school yet when they sign
-        // up, and the school side needs one chosen before it can do anything.
+        // A person's own login. Nobody has a school yet when they sign up, and platform users and
+        // school staff sign in here too.
         id: 'identity',
         label: 'Identity',
         icon: KeyRound,
@@ -106,13 +108,37 @@ export const SURFACES = [
             id: 'sign-up',
             readme: 'backend/src/main/java/com/orbitastra/backend/controllers/identity/README.md',
             label: 'Sign up',
-            // #1 signs up, #2 enters the emailed code, #4 signs in, #5 says who is signed in, #6 signs out,
-            // #7 keeps them signed in, #8 sets up the school, #3 sends a new code,
-            // #9 is forgot password, #10 resets it, #11 changes it, #18 asks "am I a platform user?",
-            // #19 adds a platform user, #20 lists them, #21 removes one, #22 sends the invite again.
-            endpoints: 16,
+            // #1 signs up, #2 enters the emailed code, #3 sends a new code, #4 signs in, #5 says who
+            // is signed in, #6 signs out, #7 keeps them signed in, #8 sets up the school, #9 is
+            // forgot password, #10 resets it and #11 changes it.
+            endpoints: 11,
             group: 'Identity / Sign in',
             screen: SignUp,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'platform',
+    label: 'Platform',
+    note: 'An operator, from outside the tenant. The school is named in the URL.',
+    modules: [
+      {
+        // The platform users: who may run the platform. Signing in is on the Global side.
+        id: 'identity',
+        label: 'Identity',
+        icon: KeyRound,
+        submodules: [
+          {
+            id: 'platform-users',
+            readme: 'backend/src/main/java/com/orbitastra/backend/controllers/identity/README.md',
+            label: 'Platform users',
+            // #18 asks "am I a platform user?", #19 adds one, #20 lists them, #22 sends the invite
+            // again and #21 removes one.
+            endpoints: 5,
+            group: 'Identity / Platform users',
+            screen: PlatformUsers,
           },
         ],
       },
@@ -182,6 +208,22 @@ export const SURFACES = [
     label: 'School',
     note: 'A school acting on itself. It never names a school — the tenant header does.',
     modules: [
+      {
+        // Who can use this school: inviting staff and managing their access. Identity #12 to #17,
+        // not built yet.
+        id: 'identity',
+        label: 'Identity',
+        icon: KeyRound,
+        submodules: [
+          {
+            id: 'staff-access',
+            readme: 'backend/src/main/java/com/orbitastra/backend/controllers/identity/README.md',
+            label: 'Staff access',
+            endpoints: 0,
+            screen: StaffAccess,
+          },
+        ],
+      },
       {
         id: 'core',
         label: 'Core',
