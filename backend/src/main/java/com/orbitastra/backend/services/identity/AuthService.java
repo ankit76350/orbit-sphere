@@ -80,7 +80,8 @@ public class AuthService {
     public static final String SESSION_CLAIM = "sessionDocsId";
 
     // Short, so a code that leaks from an inbox is soon useless.
-    private static final Duration EMAIL_CODE_WORKS_FOR = Duration.ofMinutes(5);
+    // Also used by PlatformAuthService#addPlatformUser.
+    public static final Duration EMAIL_CODE_WORKS_FOR = Duration.ofMinutes(5);
     private static final Duration RESET_CODE_WORKS_FOR = Duration.ofMinutes(15);
 
     // The idtoken is short, so a stolen copy stops working soon. The refresh token keeps them signed in.
@@ -153,6 +154,13 @@ public class AuthService {
         if (unfinished != null && unfinished.getStatus() != UserAccountStatus.PENDING_VERIFICATION) {
             throw ApiException.conflict("LOGIN_TAKEN",
                     "There is already an account with this email. Sign in, or use 'Forgot password'.");
+        }
+        //! A platform user added by an admin (#19) is waiting for its code. Signing up over it would
+        //! change the password the admin emailed, so it is refused.
+        if (unfinished != null && Boolean.TRUE.equals(unfinished.getPlatformUser())) {
+            throw ApiException.conflict("LOGIN_TAKEN",
+                    "This email was added as a platform user. Use the code and password from that "
+                            + "email to verify it, or ask for a new code with 'Send a new code'.");
         }
 
         //! Step 3 - nor the phone. An unfinished sign-up does not get to keep a phone: somebody who
@@ -270,7 +278,7 @@ public class AuthService {
             throw ApiException.badRequest("CODE_INVALID",
                     "That code and password do not work. The code may be wrong, already used, more "
                             + "than " + EMAIL_CODE_WORKS_FOR.toMinutes() + " minutes old, or tried too "
-                            + "many times. To get a new code, sign up again with the same email.");
+                            + "many times. To get a new code, use 'Send a new code'.");
         }
 
         //! Step 3 - the code and the password must both be right. A wrong one counts as a wrong try.
@@ -285,7 +293,7 @@ public class AuthService {
             throw ApiException.badRequest("CODE_INVALID",
                     "That code and password do not work. The code may be wrong, already used, more "
                             + "than " + EMAIL_CODE_WORKS_FOR.toMinutes() + " minutes old, or tried too "
-                            + "many times. To get a new code, sign up again with the same email.");
+                            + "many times. To get a new code, use 'Send a new code'.");
         }
 
         //! Step 4 - the email is proved. Make the account usable.
@@ -767,8 +775,8 @@ public class AuthService {
         //! Step 5 - the password is right. Now it is safe to say why the account cannot be used.
         if (account.getStatus() == UserAccountStatus.PENDING_VERIFICATION) {
             throw ApiException.forbidden("EMAIL_NOT_VERIFIED",
-                    "Enter the 6-digit code we emailed you first. To get a new code, sign up again "
-                            + "with the same email.");
+                    "Enter the 6-digit code we emailed you first. To get a new code, use 'Send a "
+                            + "new code'.");
         }
         if (account.getStatus() == UserAccountStatus.SUSPENDED
                 || account.getStatus() == UserAccountStatus.DISABLED) {

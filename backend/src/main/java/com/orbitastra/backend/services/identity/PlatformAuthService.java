@@ -3,20 +3,26 @@ package com.orbitastra.backend.services.identity;
 import java.time.Instant;
 import java.util.List;
 
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.orbitastra.backend.common.error.exception.ApiException;
 import com.orbitastra.backend.common.mail.EmailSender;
 import com.orbitastra.backend.common.text.TextHelper;
-import com.orbitastra.backend.common.time.Dates;
 import com.orbitastra.backend.dto.identity.platform.response.PlatformMeResponse;
 import com.orbitastra.backend.dto.identity.platform.request.AddPlatformUserRequest;
+import com.orbitastra.backend.dto.identity.platform.response.AddPlatformUserResponse;
 import com.orbitastra.backend.dto.identity.platform.response.PlatformUserResponse;
 import com.orbitastra.backend.models.identity.AuthSession;
+import com.orbitastra.backend.models.identity.OneTimeCode;
 import com.orbitastra.backend.models.identity.UserAccount;
+import com.orbitastra.backend.models.identity.enums.OneTimeCodePurpose;
 import com.orbitastra.backend.models.identity.enums.UserAccountStatus;
 import com.orbitastra.backend.repositories.identity.authsession.AuthSessionRepository;
+import com.orbitastra.backend.repositories.identity.onetimecode.OneTimeCodeRepository;
 import com.orbitastra.backend.repositories.identity.useraccount.UserAccountRepository;
+import com.orbitastra.backend.services.identity.utils.AuthServiceUtils;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,7 +38,12 @@ public class PlatformAuthService {
 
     private final UserAccountRepository accounts;
     private final AuthSessionRepository sessions;
+    private final OneTimeCodeRepository codes;
+    private final AuthServiceUtils utils;
     private final EmailSender emails;
+
+    // The same as AuthService: BCrypt, made here rather than a Spring bean.
+    private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
 
     /**
      * Endpoint #18 — the signed-in platform user. The platform guard runs this same check before
@@ -86,56 +97,101 @@ public class PlatformAuthService {
     }
 
     /**
-     * Endpoint #19 — make an existing account a platform user. The platform guard has already checked
-     * that the caller is a platform user, before this runs.
+     * Endpoint #19 — make a NEW account that is a platform user. The platform guard has already
+     * checked that the caller is a platform user, before this runs.
      *
-     * <p>The person signs up and proves their email first (#1, #2), so only an ACTIVE account can be
-     * added. Nobody gets a new login or a password from here.
+     * <p>The admin chooses the first password. One email carries it and a 6-digit code. The person
+     * enters both with Verify Email (#2), which makes the account ACTIVE and signs them in. The account
+     * has {@code mustChangePassword} = true, so the app asks them to choose their own (#11).
+     *
+     * <p>An email that already has an account is refused: platform users added here are always new
+     * accounts.
+     *
+     * <p>{@code @Transactional}: the account and its code are saved together. The email is sent last.
      *
      * @param addedByDocsId the platform user doing it, from the idtoken
      */
-    public PlatformUserResponse addPlatformUser(String addedByDocsId, AddPlatformUserRequest request) {
+    @Transactional
+    public AddPlatformUserResponse addPlatformUser(String addedByDocsId, AddPlatformUserRequest request) {
 
-        //! Step 1 - find the account
-        String email = TextHelper.lowercaseOrNull(request.emailAddress());
+        //! Step 1 - check the email and the password
         log.info("[addPlatformUser] Step 1: Account {} is adding a platform user", addedByDocsId);
-        // TODO: read user account
-        UserAccount account = accounts.findByNormalizedEmail(email)
-                .orElseThrow(() -> ApiException.notFound("ACCOUNT_NOT_FOUND",
-                        "No account uses this email. Ask them to sign up and verify their email first, "
-                                + "then try again."));
+        String email = TextHelper.lowercaseOrNull(request.emailAddress());
+        utils.checkPassword(request.password(), email, null);
 
-        //! Step 2 - only an ACTIVE account, and not one that already is
-        if (account.getStatus() == UserAccountStatus.PENDING_VERIFICATION) {
-            throw ApiException.conflict("ACCOUNT_NOT_ACTIVE",
-                    "This account has not verified its email yet. Ask them to finish signing up, "
-                            + "then try again.");
-        }
-        if (account.getStatus() != UserAccountStatus.ACTIVE) {
-            throw ApiException.conflict("ACCOUNT_NOT_ACTIVE",
-                    "This account is " + account.getStatus() + ", so it cannot be made a platform user.");
-        }
-        if (Boolean.TRUE.equals(account.getPlatformUser())) {
-            throw ApiException.conflict("ALREADY_PLATFORM_USER",
-                    "This account is already a platform user, since "
-                            + Dates.readable(account.getPlatformUserSince()) + ".");
+        //! Step 2 - the email must not have an account yet
+        // TODO: check user account exists
+        boolean taken = accounts.findByNormalizedEmail(email).isPresent();
+        if (taken) {
+            throw ApiException.conflict("ACCOUNT_ALREADY_EXISTS",
+                    "This email already has an account. A platform user added here must be a new "
+                            + "account: use another email.");
         }
 
-        //! Step 3 - make them a platform user
-        account.setPlatformUser(true);
-        account.setPlatformUserSince(Instant.now());
-        account.setPlatformUserAddedByDocsId(addedByDocsId);
-        // TODO: update user account
+        //! Step 3 - get the account and its code ready
+        log.info("[addPlatformUser] Step 3: Preparing the account and a 6-digit code");
+        Instant now = Instant.now();
+        UserAccount account = UserAccount.builder()
+                .fullName(request.fullName().trim())
+                .normalizedEmail(email)
+                .passwordHash(passwords.encode(request.password()))
+                .passwordChangedAt(now)
+                .status(UserAccountStatus.PENDING_VERIFICATION)
+                .mustChangePassword(true)
+                .platformUser(true)
+                .platformUserSince(now)
+                .platformUserAddedByDocsId(addedByDocsId)
+                .build();
+
+        String code = utils.newCode();
+        OneTimeCode codeRow = OneTimeCode.builder()
+                .purpose(OneTimeCodePurpose.VERIFY_EMAIL)
+                .build();
+        utils.putNewCodeOn(codeRow, code, AuthService.EMAIL_CODE_WORKS_FOR, now);
+
+        //! Step 4 - save them together, so there is never an account without its code
+        // TODO: insert user account
         UserAccount saved = accounts.save(account);
-        log.info("[addPlatformUser] Step 3: Account {} is now a platform user", saved.getId());
 
-        //! Step 4 - tell them by email. Always the LAST thing: an email cannot be taken back.
-        emails.send(saved.getNormalizedEmail(), "You are now an Orbit Sphere platform user",
-                "Your account can now use the platform pages: plans, schools and subscriptions.\n\n"
+        codeRow.setUserAccountDocsId(saved.getId());
+        // TODO: insert one time code
+        codes.save(codeRow);
+        log.info("[addPlatformUser] Step 4: Platform user {} saved, waiting for the email to be verified",
+                saved.getId());
+
+        //! Step 5 - email the password and the code. Always the LAST thing: an email cannot be taken
+        //! back. With email switched off the email is written to the log, so the password is left out.
+        long minutes = AuthService.EMAIL_CODE_WORKS_FOR.toMinutes();
+        String passwordLine = emails.isEnabled()
+                ? request.password()
+                : "(not written to the log: the admin gives it to you)";
+        boolean sent = emails.send(email, "You are now an Orbit Sphere platform user",
+                "Hello " + saved.getFullName() + ",\n\n"
+                        + "You have been added as an Orbit Sphere platform user.\n\n"
+                        + "Your email: " + email + "\n"
+                        + "Your password: " + passwordLine + "\n"
+                        + "Your code is " + code + "\n\n"
+                        + "Enter your email, this code and this password to verify your email. The code "
+                        + "works for " + minutes + " minutes; if it runs out, ask for a new one with "
+                        + "'Send a new code'. Then choose a new password of your own.\n\n"
                         + "If you did not expect this, contact support.");
+        log.info("[addPlatformUser] Step 5: Email for account {} {}", saved.getId(), sent ? "sent" : "not sent");
 
-        return new PlatformUserResponse(saved.getId(), saved.getFullName(), saved.getNormalizedEmail(),
-                saved.getPlatformUserSince(), saved.getPlatformUserAddedByDocsId(), saved.getStatus());
+        String nextStep;
+        if (sent) {
+            nextStep = "We emailed " + email + " their password and a 6-digit code. The code works for "
+                    + minutes + " minutes. After they verify their email, they must choose a new password.";
+        } else if (emails.isEnabled()) {
+            nextStep = "The platform user is saved, but we could not send the email. Give them the "
+                    + "password yourself; they can ask for a new code with 'Send a new code'.";
+        } else {
+            nextStep = "Email is switched off on this server, so nothing was sent. The 6-digit code is in "
+                    + "the server log; the password is not. Give them the password yourself.";
+        }
+
+        return new AddPlatformUserResponse(saved.getId(), saved.getFullName(), saved.getNormalizedEmail(),
+                saved.getStatus(), saved.getPlatformUserSince(), saved.getPlatformUserAddedByDocsId(), sent,
+                nextStep);
     }
 
     /**

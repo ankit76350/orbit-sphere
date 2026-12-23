@@ -108,6 +108,7 @@ public class AuthServiceUtils {
      * <p>The message never repeats the password.
      *
      * Used by:
+     * - addPlatformUser()
      * - changePassword()
      * - resetPassword()
      * - signUp()
@@ -168,6 +169,7 @@ public class AuthServiceUtils {
      * hourly count. The caller saves the row.
      *
      * Used by:
+     * - addPlatformUser()
      * - resendCode()
      * - signUp()
      */
@@ -189,6 +191,7 @@ public class AuthServiceUtils {
      * Makes a new 6-digit code, such as "048213". Zeros at the front are kept.
      *
      * Used by:
+     * - addPlatformUser()
      * - resendCode()
      * - signUp()
      */

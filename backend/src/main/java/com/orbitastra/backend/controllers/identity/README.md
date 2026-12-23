@@ -122,7 +122,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
 | <a id="t18"></a>#18 — **built** | [`GET /platform/auth/me`](#e18) | **Am I a platform user?** The same check guards every `/platform/**` endpoint. Platform users sign in with [#4](#e4). | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java) |
-| <a id="t19"></a>#19 — **built** | [`POST /platform/users`](#e19) | **Make another platform user.** Only a platform user can. | [`user_accounts`](../../models/identity/UserAccount.java) |
+| <a id="t19"></a>#19 — **built** | [`POST /platform/users`](#e19) | **Make a new platform user.** Only a platform user can. Their password and a code are emailed; they verify with [#2](#e2), then change the password. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t20"></a>#20 — **built** | [`GET /platform/users`](#e20) | **Every platform user**, the oldest first. | [`user_accounts`](../../models/identity/UserAccount.java) |
 | <a id="t21"></a>#21 — **built** | [`DELETE /platform/users/{userAccountDocsId}`](#e21) | **Stop somebody being a platform user.** Their account stays. Never the last active one. | [`user_accounts`](../../models/identity/UserAccount.java) |
 
@@ -1457,9 +1457,10 @@ idtoken, the flag turned off (403 at once), after sign-out (401), the guard swit
 endpoint unchanged. There are no automated tests.
 
 <a id="e19"></a>
-**[#19](#t19) · `POST /platform/users`** — built
+**[#19](#t19) · `POST /platform/users`** — built (changed 2026-12-23: it makes a new account)
 
-- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail`, `status`, `platformUser`; *updates*: `platformUser` = true, `platformUserSince`, `platformUserAddedByDocsId`
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail`; *inserts*: the new account, PENDING_VERIFICATION, with `platformUser`, `platformUserSince`, `platformUserAddedByDocsId` and `mustChangePassword` = true
+- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *inserts*: a VERIFY_EMAIL code
 
 ### Request and response
 
@@ -1468,65 +1469,77 @@ endpoint unchanged. There are no automated tests.
 <tr valign="top">
 <td><pre>
 {
-  "emailAddress": "ravi@gmail.com"
+  "fullName": "Ravi Kumar",
+  "emailAddress": "ravi@gmail.com",
+  "password": "Welcome#2027"
 }
 
 Needs the idtoken cookie
 of a platform user.
 </pre></td>
 <td><pre>
-200 OK
+201 Created
 
 {
   "userAccountDocsId": "6765a1f0c2b3d4e5f6a7b8d1",
   "fullName": "Ravi Kumar",
   "emailAddress": "ravi@gmail.com",
+  "status": "PENDING_VERIFICATION",
   "platformUserSince": "2026-12-23T10:15:00Z",
-  "platformUserAddedByDocsId": "6765a1f0c2b3d4e5f6a7b8c9"
+  "platformUserAddedByDocsId": "6765a1f0c2b3d4e5f6a7b8c9",
+  "emailSent": true,
+  "nextStep": "We emailed ravi@gmail.com their password
+    and a 6-digit code. The code works for 5 minutes.
+    After they verify their email, they must choose
+    a new password."
 }
 
 400 VALIDATION_FAILED
+400 PASSWORD_TOO_WEAK
 401 NOT_SIGNED_IN          (the guard)
 403 NOT_PLATFORM_USER      (the guard)
-404 ACCOUNT_NOT_FOUND
-409 ACCOUNT_NOT_ACTIVE
-409 ALREADY_PLATFORM_USER
+409 ACCOUNT_ALREADY_EXISTS
 </pre></td>
 </tr>
 </table>
 
-**Make another platform user.** Only a platform user reaches it: it is under `/platform/**`, so the
-guard checks the caller first. After this, nobody needs to set the flag by hand again; only the first
-platform user was.
+**Decided 2026-12-23: a platform user added here is always a new account, and the admin chooses the
+first password.** The whole flow:
 
-**The person must already have an ACTIVE account.** They sign up ([#1](#e1)) and verify their email
-([#2](#e2)) first. This endpoint makes no login and sets no password, so there is nothing to invite
-and nothing to accept.
+1. A platform user types the person's name, email and a first password.
+2. A new account is saved: `PENDING_VERIFICATION`, `platformUser` = true, `mustChangePassword` = true,
+   with a VERIFY_EMAIL code. Both are saved together (`@Transactional`).
+3. **One email carries the password and the 6-digit code.** The code works for 5 minutes; if it runs
+   out they use Send a new code ([#3](#e3)).
+4. They verify with Enter the code ([#2](#e2)): email, code and that password. The account becomes
+   ACTIVE and they are signed in.
+5. Who am I ([#5](#e5)) says `mustChangePassword: true`, so the app asks them to choose their own
+   password with [#11](#e11), which sets it back to false.
 
-**The checks, in order:**
+**Why the forced change.** An email is not a safe place for a password: anyone who sees it could sign
+in as a platform user. Choosing their own straight away makes the emailed one useless.
 
-1. No account with that email → `404 ACCOUNT_NOT_FOUND`. Capitals in the email are fine.
-2. The email is not verified yet → `409 ACCOUNT_NOT_ACTIVE`, "ask them to finish signing up".
-   Suspended or disabled → `409 ACCOUNT_NOT_ACTIVE`, naming the status.
-3. Already a platform user (your own email too) → `409 ALREADY_PLATFORM_USER`, with since when.
-4. Saved: `platformUser` = true, `platformUserSince` = now, `platformUserAddedByDocsId` = you.
-5. They get an email saying so. They can use the platform pages on their very next request; they do
-   not need to sign in again, because the guard reads the account every time.
+**An email that already has an account is refused**, of any status: `409 ACCOUNT_ALREADY_EXISTS`.
 
-**The answer also has `status`**, the same as #20: only an ACTIVE account can sign in.
+**Sign-up cannot take over a waiting platform user.** Signing up with that email before it is verified
+answers `409 LOGIN_TAKEN`; otherwise it would change the password the admin emailed.
+
+**Email switched off (development).** The email is written to the server log, so the password is
+**left out** of it ("not written to the log"); the code is there. `emailSent` is false and `nextStep`
+says to give them the password yourself. The password is never logged.
 
 **`platformUserAddedByDocsId` records who did it.** `updatedByDocsId` cannot: every write in this
 backend is audited as `SYSTEM_PLATFORM`. For the first platform user, set by hand, it is empty.
 
 **Taking the flag away is [#21](#e21).**
 
-**Tests.** 13 cases were run against a copy of the app on 2026-12-23: not signed in (401), a normal
-login (403), empty and not-an-email (400), no account (404), an unverified account and a suspended one
-(409), an active one with capitals in the email (200, all three fields saved, the email sent), the
-same again and your own email (409 with the date), the new platform user using `/platform/auth/me` on
-the same session (200), the new platform user adding another (200, the right `addedBy`), and a
-platform user whose flag was taken away (403). The database counts were the same before and after.
-There are no automated tests.
+**Tests.** 16 cases were run on 2026-12-23 against a copy of the app using a separate, empty database,
+dropped afterwards: not signed in (401), empty (400), a weak password (400), an email that has an
+account, in capitals (409), a new email (201, PENDING_VERIFICATION, `emailSent` false, the code in the
+log and the password not), the same again (409), sign-up over it (409 `LOGIN_TAKEN`), the list showing
+it as PENDING_VERIFICATION, verify with a wrong password (400 `CODE_INVALID`), verify with the emailed
+password (200, signed in, `mustChangePassword` true, `platformUser` true), `/platform/auth/me` (200), and
+change password (204, `mustChangePassword` false). There are no automated tests.
 
 <a id="e20"></a>
 **[#20](#t20) · `GET /platform/users`** — built

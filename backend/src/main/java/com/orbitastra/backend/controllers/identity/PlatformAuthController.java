@@ -2,6 +2,7 @@ package com.orbitastra.backend.controllers.identity;
 
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.orbitastra.backend.common.current.IdTokenCookie;
 import com.orbitastra.backend.dto.identity.platform.request.AddPlatformUserRequest;
+import com.orbitastra.backend.dto.identity.platform.response.AddPlatformUserResponse;
 import com.orbitastra.backend.dto.identity.platform.response.PlatformMeResponse;
 import com.orbitastra.backend.dto.identity.platform.response.PlatformUserResponse;
 import com.orbitastra.backend.services.identity.AuthService;
@@ -49,15 +51,15 @@ public class PlatformAuthController {
     }
 
     /**
-     * Endpoint #19 — make an existing ACTIVE account a platform user. 200 with the account; 400 bad
-     * email; 404 ACCOUNT_NOT_FOUND; 409 ACCOUNT_NOT_ACTIVE or ALREADY_PLATFORM_USER. The guard
+     * Endpoint #19 — make a new account that is a platform user; its password and a code are emailed.
+     * 201 with the account; 400 bad field or PASSWORD_TOO_WEAK; 409 ACCOUNT_ALREADY_EXISTS. The guard
      * answers 401 NOT_SIGNED_IN and 403 NOT_PLATFORM_USER first.
      */
     @PostMapping("/users")
-    public ResponseEntity<PlatformUserResponse> addPlatformUser(@Valid @RequestBody AddPlatformUserRequest request,
+    public ResponseEntity<AddPlatformUserResponse> addPlatformUser(@Valid @RequestBody AddPlatformUserRequest request,
             HttpServletRequest httpRequest) {
         String addedByDocsId = idToken.claim(httpRequest, AuthService.ACCOUNT_CLAIM);
-        return ResponseEntity.ok(platformAuthService.addPlatformUser(addedByDocsId, request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(platformAuthService.addPlatformUser(addedByDocsId, request));
     }
 
     /**

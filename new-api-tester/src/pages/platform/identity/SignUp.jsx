@@ -18,6 +18,7 @@ const EMPTY_CODE = { emailAddress: '', code: '', password: '' }
 const EMPTY_SIGN_IN = { login: '', password: '' }
 const EMPTY_RESET = { login: '', code: '', newPassword: '' }
 const EMPTY_CHANGE = { currentPassword: '', newPassword: '' }
+const EMPTY_PLATFORM_USER = { fullName: '', emailAddress: '', password: '' }
 
 export default function SignUp() {
   const { call } = useApi()
@@ -132,36 +133,40 @@ export default function SignUp() {
 /* ------------------------------------------------------------- #19 add a platform user */
 
 /**
- * Make another account a platform user. Only a signed-in platform user can; never disabled, so the
- * 401 and 403 can be tried too.
+ * Add a new platform user. Their password and a 6-digit code are emailed; they verify with "Enter the
+ * code", then must choose their own password. Never disabled, so the 401 and 403 can be tried too.
  */
 function AddPlatformUser() {
   const { call } = useApi()
-  const [email, setEmail] = useState('')
-  const [error, setError] = useState(null)
+  const [form, setForm] = useState(EMPTY_PLATFORM_USER)
+  const [errors, setErrors] = useState({})
   const [answer, setAnswer] = useState(null)
   const [sending, setSending] = useState(false)
 
+  const set = (key) => (event) => setForm({ ...form, [key]: event.target.value })
+
   const submit = async (event) => {
     event.preventDefault()
-    setError(null)
+    setErrors({})
     setAnswer(null)
     setSending(true)
-    const body = email === '' ? {} : { emailAddress: email }
+    const body = Object.fromEntries(Object.entries(form).filter(([, value]) => value !== ''))
     const result = await call('add-platform-user', { label: 'Add a platform user', body })
     setSending(false)
 
     const fieldErrors = result.bodyJson?.fieldErrors
-    if (fieldErrors?.emailAddress) {
-      setError([].concat(fieldErrors.emailAddress)[0])
+    if (fieldErrors) {
+      setErrors(Object.fromEntries(
+        Object.entries(fieldErrors).map(([field, messages]) => [field, [].concat(messages)[0]]),
+      ))
       return
     }
-    if (result.ok) setEmail('')
+    if (result.ok) setForm(EMPTY_PLATFORM_USER)
     setAnswer({
       ok: result.ok,
-      title: result.ok ? 'Now a platform user' : result.bodyJson?.code || 'No answer',
+      title: result.ok ? 'Platform user added' : result.bodyJson?.code || 'No answer',
       text: result.ok
-        ? `${result.bodyJson.fullName} (${result.bodyJson.emailAddress}) can now use the platform pages.`
+        ? `${result.bodyJson.fullName} (${result.bodyJson.emailAddress}) is ${result.bodyJson.status}.\n${result.bodyJson.nextStep}`
         : result.bodyJson?.message || 'Nothing came back. Is the backend running on 3456?',
     })
   }
@@ -169,13 +174,21 @@ function AddPlatformUser() {
   return (
     <Card
       title="Add a platform user"
-      description="Only a platform user can. The person must already have an active account: signed up, email verified."
+      description="Only a platform user can. Makes a new account: the password and a 6-digit code are emailed. They verify with Enter the code, then choose their own password."
       action={<EndpointTag id="add-platform-user" name="Add a platform user" look="primary" />}
     >
       <form className="stack" onSubmit={submit} noValidate>
-        <Field label="Their email" required hint="The email they signed up with." error={error}>
-          <Input type="email" value={email} error={error} onChange={(event) => setEmail(event.target.value)} />
-        </Field>
+        <div className="field-grid">
+          <Field label="Full name" required error={errors.fullName}>
+            <Input value={form.fullName} error={errors.fullName} onChange={set('fullName')} />
+          </Field>
+          <Field label="Their email" required hint="Must not have an account yet." error={errors.emailAddress}>
+            <Input type="email" value={form.emailAddress} error={errors.emailAddress} onChange={set('emailAddress')} />
+          </Field>
+          <Field label="First password" required hint="Emailed to them. They must change it after signing in." error={errors.password}>
+            <Input type="password" value={form.password} error={errors.password} onChange={set('password')} autoComplete="new-password" />
+          </Field>
+        </div>
 
         {answer ? (
           <div className="resp" role="status">
@@ -188,7 +201,7 @@ function AddPlatformUser() {
 
         <div className="toolbar">
           <span className="toolbar-spacer" />
-          <Button look="primary" type="submit" busy={sending}>Make platform user</Button>
+          <Button look="primary" type="submit" busy={sending}>Add platform user</Button>
         </div>
       </form>
     </Card>
