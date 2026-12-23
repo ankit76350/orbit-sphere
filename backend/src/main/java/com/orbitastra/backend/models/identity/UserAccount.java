@@ -137,6 +137,18 @@ public class UserAccount extends AuditedDocument {
     // Last successful sign-in. Example: 2026-08-14T05:40:00Z
     private Instant lastLoginAt;
 
+    // True for somebody who runs the platform itself: plans, schools, subscriptions. Everything
+    // under /platform/** is refused to anybody else. It has nothing to do with schools: a platform
+    // user needs no membership, and gets none.
+    // NEVER read from a request body. The first one is set by hand in the database; later ones by a
+    // platform user, through #19. Example: false
+    @NotNull
+    @Builder.Default
+    private Boolean platformUser = false;
+
+    // When platformUser was made true. Null for everybody else. Example: 2026-12-23T06:20:00Z
+    private Instant platformUserSince;
+
     // Language this person wants the app and their messages in.
     // Example: SchoolLocale.EN_IN
     private SchoolLocale preferredLanguage;

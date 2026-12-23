@@ -19142,7 +19142,7 @@ one older than 5 minutes, or one tried five times. Each wrong code or password c
 }`,
       successStatus: 200,
       successNote: "Sets the idtoken and refreshtoken cookies.",
-      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "phoneNumber", "status", "current", "memberships", "needsSchoolSetup", "mustChangePassword"],
+      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "phoneNumber", "status", "current", "memberships", "needsSchoolSetup", "mustChangePassword", "platformUser"],
       captures: [],
       errors: [
         { status: 400, code: "VALIDATION_FAILED", when: "No email, code or password." },
@@ -19303,7 +19303,7 @@ screens work straight away. With no \`ACTIVE\` membership, nothing opens: \`curr
 }`,
       successStatus: 200,
       successNote: "Sets the idtoken and refreshtoken cookies.",
-      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "phoneNumber", "status", "current", "memberships", "needsSchoolSetup", "mustChangePassword"],
+      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "phoneNumber", "status", "current", "memberships", "needsSchoolSetup", "mustChangePassword", "platformUser"],
       captures: [],
       errors: [
         { status: 400, code: "VALIDATION_FAILED", when: "No login or password." },
@@ -19680,7 +19680,7 @@ for \`app.signup.trial-days\` (30), at price 0, not renewing. The subscription m
 }`,
       successStatus: 200,
       successNote: "Sets a new idtoken that carries the school.",
-      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "phoneNumber", "status", "current", "memberships", "needsSchoolSetup", "mustChangePassword"],
+      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "phoneNumber", "status", "current", "memberships", "needsSchoolSetup", "mustChangePassword", "platformUser"],
       captures: [],
       errors: [
         { status: 400, code: "VALIDATION_FAILED", when: "A required field is missing." },
@@ -19810,7 +19810,7 @@ password change ends it at once.
       body: null,
       successStatus: 200,
       successNote: "needsSchoolSetup says whether to show the school setup screen.",
-      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "phoneNumber", "status", "current", "memberships", "needsSchoolSetup", "mustChangePassword"],
+      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "phoneNumber", "status", "current", "memberships", "needsSchoolSetup", "mustChangePassword", "platformUser"],
       captures: [],
       errors: [
         { status: 401, code: "NOT_SIGNED_IN", when: "No sign-in, or it has ended." },
@@ -19840,6 +19840,55 @@ password change ends it at once.
           body: null },
         { id: "07", name: "LOGIN TURNED OFF", expect: "403 ACCOUNT_NOT_ACTIVE",
           notes: `The account is SUSPENDED or DISABLED by the platform.`,
+          body: null },
+      ],
+    },
+    {
+      id: "platform-me",
+      name: "Platform Me",
+      method: "GET",
+      path: "/platform/auth/me",
+      status: 'live',
+      summary: "Am I a platform user? The same check guards every /platform/** endpoint.",
+      schoolSurface: false,
+      docs: `**GET** \`/platform/auth/me\` — endpoint #18 of the identity plan.
+
+**Am I a platform user?** A platform user is a normal login (sign up, sign in) whose account has
+\`platformUser\` = true. The same check guards every \`/platform/**\` endpoint: plans, schools,
+subscriptions.
+
+The first platform user is set by hand in MongoDB:
+
+    db.user_accounts.updateOne({ normalizedEmail: "you@example.com" },
+      { $set: { platformUser: true, platformUserSince: new Date() } })
+
+The guard is always on; there is no setting to switch it off.
+`,
+      bodyNotes: "No body. Needs the idtoken cookie: sign in first.",
+      requiredFields: [],
+      pathParams: [],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: false,
+      body: null,
+      successStatus: 200,
+      successNote: "Who the platform user is.",
+      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "platformUserSince"],
+      captures: [],
+      errors: [
+        { status: 401, code: "NOT_SIGNED_IN", when: "No idtoken, or the sign-in has ended." },
+        { status: 403, code: "ACCOUNT_NOT_ACTIVE", when: "The account is suspended or disabled." },
+        { status: 403, code: "NOT_PLATFORM_USER", when: "Signed in, but platformUser is not true. Every /platform/** endpoint answers the same." },
+      ],
+      examples: [
+        { id: "01", name: "A PLATFORM USER", expect: "200 OK",
+          notes: `Sign in with an account that has platformUser = true.`,
+          body: null },
+        { id: "02", name: "A NORMAL LOGIN", expect: "403 NOT_PLATFORM_USER",
+          notes: `Signed in, but the flag is not set.`,
+          body: null },
+        { id: "03", name: "NOT SIGNED IN", expect: "401 NOT_SIGNED_IN",
+          notes: `Sign out first.`,
           body: null },
       ],
     },

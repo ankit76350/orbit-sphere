@@ -167,8 +167,8 @@ export const SURFACES = [
             label: 'Sign up',
             // #1 signs up, #2 enters the emailed code, #4 signs in, #5 says who is signed in, #6 signs out,
             // #7 keeps them signed in, #8 sets up the school, #3 sends a new code,
-            // #9 is forgot password, #10 resets it, #11 changes it.
-            endpoints: 11,
+            // #9 is forgot password, #10 resets it, #11 changes it, #18 asks "am I a platform user?".
+            endpoints: 12,
             group: 'Identity / Sign in',
             screen: SignUp,
           },

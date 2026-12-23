@@ -411,6 +411,37 @@
        "response": []
       },
       {
+       "name": "Platform Me",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+         "raw": "{{baseUrl}}/platform/auth/me",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "platform",
+          "auth",
+          "me"
+         ]
+        },
+        "description": "**GET** `/platform/auth/me` — endpoint #18 of the identity plan.\n\n**Am I a platform user?** A platform user is a normal login (sign up, sign in) whose account has\n`platformUser` = true. The same check guards every `/platform/**` endpoint: plans, schools,\nsubscriptions.\n\nThe first platform user is set by hand in MongoDB:\n\n    db.user_accounts.updateOne({ normalizedEmail: \"you@example.com\" },\n      { $set: { platformUser: true, platformUserSince: new Date() } })\n\nThe guard is always on; there is no setting to switch it off.\n\n| Case | Expect |\n|---|---|\n| 01 Signed in as a platform user | 200 OK |\n| 02 Signed in as a normal login | 403 NOT_PLATFORM_USER |\n| 03 Not signed in | 401 NOT_SIGNED_IN |\n\n**Every request in the Platform folders now needs this sign-in first**: run Sign In with a platform\nuser's email. Postman keeps the cookie.\n"
+       },
+       "response": []
+      },
+      {
        "name": "Refresh",
        "event": [
         {

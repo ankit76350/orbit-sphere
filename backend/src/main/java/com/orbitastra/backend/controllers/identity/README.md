@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**Eleven of eighteen are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10) and [change password](#e11).** The rest are planned and are built one at a time, in
+**Twelve of nineteen are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10), [change password](#e11) — and [#18 am I a platform user](#e18), with the guard on `/platform/**`.** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -60,14 +60,14 @@ the school is set up" rule, and it needs no new code.
 
 # The endpoints
 
-**The numbers are #1 to #18 and they are not renumbered**, because the code and the Postman collection
+**The numbers are #1 to #19 and they are not renumbered**, because the code and the Postman collection
 quote them.
 
 **What the marker in the `#` column means:**
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 11 of them. |
+| **built** | It exists and answers. 12 of them. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -117,11 +117,12 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | <a id="t16"></a>#16 — planned | [`POST /schools/current/memberships/{membershipId}/suspend`](#e16)<br>[`POST /schools/current/memberships/{membershipId}/resume`](#e16)<br>[`POST /schools/current/memberships/{membershipId}/end`](#e16) | **Stop, restart or finish** somebody's use of **this** school. Their other schools are not touched. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t17"></a>#17 — planned | [`POST /auth/switch-school`](#e17) | **Open another of my schools**, or my parent view of the same one. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 
-## 5. Platform sign-in · [Build order ↓](#build-order)
+## 5. Platform users · [Build order ↓](#build-order)
 
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
-| <a id="t18"></a>#18 — planned | [`POST /platform/auth/sign-in`](#e18) | **Your own sign-in**, as the owner of the platform, so `/platform/**` is protected too. | none |
+| <a id="t18"></a>#18 — **built** | [`GET /platform/auth/me`](#e18) | **Am I a platform user?** The same check guards every `/platform/**` endpoint. Platform users sign in with [#4](#e4). | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java) |
+| <a id="t19"></a>#19 — planned | [`POST /platform/users`](#e19) | **Make another platform user.** Only a platform user can. | [`user_accounts`](../../models/identity/UserAccount.java) |
 
 ---
 
@@ -135,7 +136,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | **3** | Forgot and change password | #9, #10, #11 built | done |
 | **4** | Staff join by invite, and the admin manages access | #12–#17 | |
 | **5** | Every school endpoint needs a sign-in | no new endpoint: the guard is switched on, `/local-user` becomes development-only, and the API tester's Sign in uses #4 | |
-| **6** | Your own platform sign-in | #18 | |
+| **6** | Platform users, and `/platform/**` guarded | #18 built (done early, 2026-12-23); #19 | part |
 
 **Why this order.** The guard comes after phases 1 to 4 on purpose. Switching it on first would lock
 everybody out of the API tester before there is a way back in.
@@ -946,8 +947,8 @@ suspending or ending their membership ([#16](#e16)), taking away `SCHOOL_ADMIN`,
 ending their Staff record. None of those endpoints exists yet, so the rule is written here for when
 they are built. Handing the school to a new owner is a separate, later endpoint.
 
-**No `PLATFORM_ADMIN` membership.** The platform owner is in no school; [#18](#e18) signs them in from
-the server settings.
+**No `PLATFORM_ADMIN` membership.** A platform user is in no school; they are a normal login with
+`platformUser` = true ([#18](#e18)).
 
 **It reuses the platform's own steps**, so a school set up here is the same as one an operator makes:
 `SchoolPlatformService.createNewSchool` (core #1, with `accountHolderName` = the account's `fullName`),
@@ -1384,25 +1385,80 @@ A new idtoken for the school just opened.
 |---|---|---|
 | `schoolMembershipDocsId` | **yes** | One of the rows from [#5](#e5). Not a school id, because one person can be both staff and a parent in one school. |
 
-## Platform sign-in  ·  #18
+## Platform users  ·  #18, #19
 
 <a id="e18"></a>
-**[#18](#t18) · `POST /platform/auth/sign-in`** — planned
+**[#18](#t18) · `GET /platform/auth/me`** — built, with the platform guard
 
-- Nothing in the database. The login comes from the server settings.
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *reads*: the session in the idtoken, the same check as [#5](#e5)
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `status`, `platformUser`, `platformUserSince`
 
 ### Request and response
 
 <table>
-<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr><th align="left">Request</th><th align="left">Response body</th></tr>
 <tr valign="top">
 <td><pre>
-Settled when it is built.
+No body.
+Needs the idtoken cookie.
 </pre></td>
 <td><pre>
-Settled when it is built.
+200 OK
+
+{
+  "userAccountDocsId": "6765a1f0c2b3d4e5f6a7b8c9",
+  "fullName": "Sunita Rao",
+  "emailAddress": "sunita@gmail.com",
+  "platformUserSince": "2026-12-23T06:20:00Z"
+}
+
+401 NOT_SIGNED_IN
+403 ACCOUNT_NOT_ACTIVE
+403 NOT_PLATFORM_USER
 </pre></td>
 </tr>
 </table>
 
-**The last phase on purpose.** There is one platform owner, so it needs no collection of its own.
+**Decided 2026-12-23: a platform user is a normal login with `platformUser` = true.** They sign up
+([#1](#e1)), prove the email ([#2](#e2)) and sign in ([#4](#e4)) like everybody else, and get forgot,
+reset and change password, the lock and sign-out for free. There is no second sign-in, no
+`PLATFORM_ADMIN` membership and no settings login, and there can be any number of platform users.
+
+**The platform guard.** Every `/platform/**` endpoint runs the same check as #18 before it starts
+([`PlatformGuardConfig`](../../config/PlatformGuardConfig.java)): no sign-in → `401 NOT_SIGNED_IN`;
+signed in but `platformUser` is not true → `403 NOT_PLATFORM_USER`. It reads the account on every
+request, so turning the flag off works on the very next request. One guard covers a new platform
+endpoint the day it is written. Not guarded: `/platform/auth/**`, which checks itself, and a browser's
+CORS preflight, which carries no cookie.
+
+**The guard is always on.** There is no setting to switch it off: to use the platform screens,
+sign in as a platform user.
+
+**`platformUser` is never read from a request.** Sign-up ignores it (tested: sending
+`"platformUser": true` saves `false`). The first platform user is set by hand in the database:
+
+```js
+db.user_accounts.updateOne(
+  { normalizedEmail: "you@example.com" },
+  { $set: { platformUser: true, platformUserSince: new Date() } })
+```
+
+**A platform user sees no school's data.** `/schools/current/...` still needs a membership. Running
+the platform and working in a school stay separate.
+
+**Who am I ([#5](#e5)) also returns `platformUser`**, so the app knows to show the platform menu.
+
+**Tests.** 16 cases were run against the running app on 2026-12-23: no cookie on a platform endpoint and
+on #18, sign-up sending `platformUser: true`, a normal user refused on both, who-am-i showing false then
+true, the flag set by hand and both answering 200, a POST through the guard, a CORS preflight, a bad
+idtoken, the flag turned off (403 at once), after sign-out (401), the guard switched off, and a school
+endpoint unchanged. There are no automated tests.
+
+<a id="e19"></a>
+**[#19](#t19) · `POST /platform/users`** — planned
+
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail`, `status`; *updates*: `platformUser` = true, `platformUserSince`
+
+**Make another platform user.** Only a platform user can call it, so the guard already protects it.
+The person must already have an ACTIVE account. Taking the flag away again is decided when it is built,
+with a rule that the last platform user cannot remove themself. Request and response settled then.

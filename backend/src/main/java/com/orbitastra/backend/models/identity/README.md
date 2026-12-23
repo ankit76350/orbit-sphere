@@ -241,11 +241,21 @@ service and DTO layer.
   never deleted or ended: `409 ACCOUNT_OWNER_PROTECTED`. Moving ownership to somebody else is a
   separate endpoint, not built yet.
 - `personType` stays `STAFF`. It names the collection `personDocsId` is in, not a rank, so there is
-  no `ACCOUNT_OWNER` or `PLATFORM_ADMIN` person type. The platform owner belongs to no school.
+  no `ACCOUNT_OWNER` or `PLATFORM_ADMIN` person type. A platform user belongs to no school.
+
+**Platform users**
+
+- `UserAccount.platformUser` = `true` lets a login use `/platform/**` (plans, schools,
+  subscriptions); `platformUserSince` says when. Everybody else gets `403 NOT_PLATFORM_USER`. There can
+  be any number of platform users, and they sign in like everybody else.
+- It is never read from a request body. The first platform user is set by hand in the database; later
+  ones only by a platform user, through identity #19.
+- It gives no access to any school: that still needs a membership.
 
 **Sessions**
 
-15. Changing a password ends every session on every device.
+15. Changing a password ends every session on every device, except that changing it while signed in
+    (identity #11) keeps the device that changed it.
 16. A session that started before `UserAccount.passwordChangedAt` is treated as
     closed, whatever its own `expiresAt` says.
 17. Suspending or closing an account ends all its sessions. Suspending or ending a

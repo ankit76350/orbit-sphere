@@ -305,7 +305,7 @@ public class AuthServiceUtils {
         return new MeResponse(account.getId(), account.getFullName(), account.getNormalizedEmail(),
                 PhoneNumbers.countryCodeOf(account.getNormalizedPhone()),
                 PhoneNumbers.nationalNumberOf(account.getNormalizedPhone()), account.getStatus(), current, rows, rows.isEmpty(),
-                account.getMustChangePassword());
+                account.getMustChangePassword(), Boolean.TRUE.equals(account.getPlatformUser()));
     }
 
     /** HMAC-SHA256 of the code with the server's secret. OneTimeCode says why a plain hash is not enough. */

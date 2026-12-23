@@ -545,6 +545,17 @@ function WhoAmI() {
       : { ok: false, title: body?.code || 'No answer', text: body?.message || 'Nothing came back. Is the backend running on 3456?' })
   }
 
+  // #18. Never disabled: a normal login asking is the 403 worth seeing.
+  const askPlatform = async () => {
+    setAsking(true)
+    const result = await call('platform-me', { label: 'Am I a platform user?' })
+    setAsking(false)
+    const body = result.bodyJson
+    setAnswer(result.ok
+      ? { ok: true, title: `Platform user · ${body.fullName}`, text: `${body.emailAddress}\nA platform user since ${body.platformUserSince ? new Date(body.platformUserSince).toLocaleString() : '(no date)'}.\nThe Platform screens work for this browser.` }
+      : { ok: false, title: body?.code || 'No answer', text: body?.message || 'Nothing came back. Is the backend running on 3456?' })
+  }
+
   const ask = async () => {
     setAsking(true)
     const result = await call('who-am-i', { label: 'Who am I' })
@@ -560,7 +571,8 @@ function WhoAmI() {
     setAnswer({
       ok: true,
       title: `${me.fullName} · ${me.status}`,
-      text: `${me.emailAddress}${me.phoneNumber ? ` · ${me.phoneCountryCode} ${me.phoneNumber}` : ''}\n\n`
+      text: `${me.emailAddress}${me.phoneNumber ? ` · ${me.phoneCountryCode} ${me.phoneNumber}` : ''}\n`
+        + `Platform user: ${me.platformUser ? 'yes, the Platform screens work' : 'no'}\n\n`
         + (schools.length ? schools.join('\n') : 'No school yet: the app would show "Set up your school".'),
     })
   }
@@ -569,7 +581,7 @@ function WhoAmI() {
     <Card
       title="Who am I"
       description="Who this browser is signed in as, and every school they belong to. Sign out ends this browser's session."
-      action={<><EndpointTag id="who-am-i" name="Who am I" /> <EndpointTag id="refresh" name="Stay signed in" /> <EndpointTag id="sign-out" name="Sign out" /></>}
+      action={<><EndpointTag id="who-am-i" name="Who am I" /> <EndpointTag id="platform-me" name="Am I a platform user?" /> <EndpointTag id="refresh" name="Stay signed in" /> <EndpointTag id="sign-out" name="Sign out" /></>}
     >
       <div className="stack">
         {answer ? (
@@ -584,6 +596,7 @@ function WhoAmI() {
           <span className="toolbar-spacer" />
           <Button onClick={signOut} busy={asking}>Sign out</Button>
           <Button onClick={refresh} busy={asking}>Stay signed in</Button>
+          <Button onClick={askPlatform} busy={asking}>Am I a platform user?</Button>
           <Button onClick={ask} busy={asking}>Who am I</Button>
         </div>
       </div>

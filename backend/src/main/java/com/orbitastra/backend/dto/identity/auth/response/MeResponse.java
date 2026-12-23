@@ -34,5 +34,8 @@ public record MeResponse(
         Boolean needsSchoolSetup,
 
         /** True means ask for a new password before anything else. */
-        Boolean mustChangePassword) {
+        Boolean mustChangePassword,
+
+        /** True for somebody who runs the platform. The app then shows the platform menu. */
+        Boolean platformUser) {
 }
