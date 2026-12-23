@@ -46,7 +46,7 @@ export default function AlreadyTaken({ by, value, linked, onLink }) {
   //! debounced one, so the moment a character changes the warning goes — it does not sit there
   //! naming somebody for a number that is no longer on screen while the next query runs.
   //!
-  //! Measured 2026-10-08 on live data: typing "07635046798" passes through "076350467", which is
+  //! Measured 2026-10-08 on live data: typing "09876501234" passes through "098765012", which is
   //! a genuine guardian in that school, so the stale box named a person whose number did not
   //! match the field.
   useEffect(() => { setFound(null); setOpen(false) }, [value, linked])

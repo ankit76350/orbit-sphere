@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.orbitastra.backend.common.current.IdTokenCookie;
 import com.orbitastra.backend.common.error.exception.ApiException;
 import com.orbitastra.backend.common.mail.EmailSender;
+import com.orbitastra.backend.common.text.PhoneNumbers;
 import com.orbitastra.backend.common.text.TextHelper;
 import com.orbitastra.backend.common.current.CurrentSchoolResolver;
 import com.orbitastra.backend.common.current.CurrentUserResolver;
@@ -136,7 +137,7 @@ public class AuthService {
         //! Step 1 - tidy what was typed, and check it
         log.info("[signUp] Step 1: Checking the email, phone and password");
         String email = TextHelper.lowercaseOrNull(request.emailAddress());
-        String phone = utils.normalisePhone(request.phoneNumber());
+        String phone = PhoneNumbers.join(request.phoneCountryCode(), request.phoneNumber());
         utils.checkPassword(request.password(), email, phone);
 
         //! Step 2 - the email must not belong to a finished account
@@ -576,7 +577,7 @@ public class AuthService {
         //! one given here when the account has none
         String ownerPhone = account.getNormalizedPhone() != null
                 ? account.getNormalizedPhone()
-                : utils.normalisePhone(request.you().phoneNumber());
+                : PhoneNumbers.join(request.you().phoneCountryCode(), request.you().phoneNumber());
         if (ownerPhone == null) {
             throw ApiException.badRequest("STAFF_PHONE_REQUIRED",
                     "Your staff record needs a phone number, and you did not give one at sign-up. "

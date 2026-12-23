@@ -18972,7 +18972,8 @@ school". The account starts \`PENDING_VERIFICATION\` and a 6-digit code is email
 |---|---|---|
 | \`fullName\` | required | up to 120 characters |
 | \`emailAddress\` | required | saved trimmed and in lower case |
-| \`phoneNumber\` | optional | \`9876543210\` is saved as \`+919876543210\`; another country needs its \`+\` code |
+| \`phoneCountryCode\` | with a phone | the dial code, such as \`+91\` |
+| \`phoneNumber\` | optional | digits only, without the country code. \`+91\` and \`98765 01234\` are saved as \`+919876501234\` |
 | \`password\` | required | 8 to 72 characters, and not the email or phone |
 
 **Signing up again before entering the code is allowed.** It replaces the name, phone and password and
@@ -18989,6 +18990,7 @@ makes a new code. Otherwise anybody could type somebody else's email and block t
       body: `{
   "fullName": "Sunita Rao",
   "emailAddress": "owner.one@example.com",
+  "phoneCountryCode": "+91",
   "phoneNumber": "98765 43210",
   "password": "Blue-Mango-42"
 }`,
@@ -18998,7 +19000,9 @@ makes a new code. Otherwise anybody could type somebody else's email and block t
       captures: [],
       errors: [
         { status: 400, code: "VALIDATION_FAILED", when: "No name, email or password, or the email is not an email." },
-        { status: 400, code: "PHONE_NUMBER_INVALID", when: "The phone is not a mobile number." },
+        { status: 400, code: "PHONE_COUNTRY_CODE_REQUIRED", when: "A phone number without phoneCountryCode." },
+        { status: 400, code: "PHONE_COUNTRY_CODE_INVALID", when: "phoneCountryCode is not a dial code, such as +91." },
+        { status: 400, code: "PHONE_NUMBER_INVALID", when: "Not digits, or not 10 digits starting 6-9 for +91." },
         { status: 400, code: "PASSWORD_TOO_WEAK", when: "Under 8 characters, or the same as the email or phone." },
         { status: 400, code: "PASSWORD_TOO_LONG", when: "Over 72 bytes." },
         { status: 409, code: "LOGIN_TAKEN", when: "A finished account already uses that email or phone." },
@@ -19026,15 +19030,17 @@ makes a new code. Otherwise anybody could type somebody else's email and block t
           body: `{
   "fullName": "Sunita Rao",
   "emailAddress": "owner.right@example.com",
+  "phoneCountryCode": "+91",
   "phoneNumber": "9876543210",
   "password": "Blue-Mango-42"
 }` },
         { id: "05", name: "A NUMBER FROM ANOTHER COUNTRY", expect: "201 Created",
-          notes: `Needs its + code. Only a 10-digit number is read as Indian.`,
+          notes: `phoneCountryCode is the other country's dial code.`,
           body: `{
   "fullName": "Sunita Rao",
   "emailAddress": "owner.uk@example.com",
-  "phoneNumber": "+44 7911 123456",
+  "phoneCountryCode": "+44",
+  "phoneNumber": "7911 123456",
   "password": "Blue-Mango-42"
 }` },
         { id: "06", name: "NOTHING SENT", expect: "400 VALIDATION_FAILED",
@@ -19052,7 +19058,16 @@ makes a new code. Otherwise anybody could type somebody else's email and block t
           body: `{
   "fullName": "Sunita Rao",
   "emailAddress": "owner.three@example.com",
+  "phoneCountryCode": "+91",
   "phoneNumber": "12345",
+  "password": "Blue-Mango-42"
+}` },
+        { id: "08b", name: "PHONE WITHOUT ITS COUNTRY CODE", expect: "400 PHONE_COUNTRY_CODE_REQUIRED",
+          notes: `"9876501234" could be from any country.`,
+          body: `{
+  "fullName": "Sunita Rao",
+  "emailAddress": "owner.three@example.com",
+  "phoneNumber": "9876501234",
   "password": "Blue-Mango-42"
 }` },
         { id: "09", name: "PASSWORD TOO SHORT", expect: "400 PASSWORD_TOO_WEAK",
@@ -19339,7 +19354,7 @@ and \`staffDocsId\`, so the School screens work straight away. The refresh token
 | \`school.schoolName\`, \`subdomain\`, \`defaultLocale\`, \`defaultTimeZone\`, \`countryCode\` | required | as core #1 |
 | \`school.addressLine\`, \`city\`, \`stateOrProvince\`, \`postalCode\` | optional | |
 | \`you.dateOfBirth\`, \`you.gender\` | required | a Staff record needs both |
-| \`you.phoneNumber\` | only if the account has no phone | otherwise ignored |
+| \`you.phoneCountryCode\`, \`you.phoneNumber\` | only if the account has no phone | otherwise ignored. The dial code, such as \`+91\`, and the digits |
 | \`you.emailAddress\` | only if the account has no email | otherwise ignored. Every account has one today |
 
 **From the account, not the request:** the school's \`accountHolderName\`, \`phoneNumber\` and
@@ -19369,6 +19384,7 @@ for \`app.signup.trial-days\` (30), at price 0, not renewing. The subscription m
   "you": {
     "dateOfBirth": "1980-04-12",
     "gender": "FEMALE",
+    "phoneCountryCode": "+91",
     "phoneNumber": "98765 43210",
     "emailAddress": "sunita@gmail.com"
   }
@@ -24803,7 +24819,7 @@ the module*: they exist to unblock CRM #33, the handover, and nothing else.
 
 **This is the opposite of what #1 did for its first day**, and the reason is a real session:
 
-> Admitting "Allo" created the guardian "Hero" on \`07635046798\`. Admitting a second child and
+> Admitting "Allo" created the guardian "Hero" on \`09876501234\`. Admitting a second child and
 > typing **"ANKIT KUMAR"** on that same number returned a child whose father was **"Hero"** — a
 > different person, with no warning.
 

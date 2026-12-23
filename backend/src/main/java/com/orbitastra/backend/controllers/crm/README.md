@@ -5172,13 +5172,13 @@ number; this one *links* it, because an admission form's guardians were typed by
 ago and refusing at the handover would strand a family who hold an accepted offer.
 
 But it was matching on the **stored string** while every other endpoint compared **digits** — so a
-form carrying `07635046798` against a school holding `+917635046798` wrote a **second row for one
+form carrying `09876501234` against a school holding `+919876501234` wrote a **second row for one
 man**. Measured and fixed the same day: it now links on the same loose comparison, and there is one
 notion of "the same number" across every endpoint that touches
 `school_guardian_phone_uniq`.
 
-**Verified end to end**: an application whose guardian read `+91 76350 46798`, enrolled against a
-school already holding `07635046798`, came back `matched: true` on the existing person and left the
+**Verified end to end**: an application whose guardian read `+91 98765 01234`, enrolled against a
+school already holding `09876501234`, came back `matched: true` on the existing person and left the
 guardian count unchanged.
 
 **The alternate number is not matched on**, here as everywhere. It is a shared family landline, so

@@ -666,7 +666,7 @@ expected state, not a half-finished one.
 
 **This is the opposite of what #1 did for its first day**, and the reason is a real session:
 
-> Admitting "Allo" created the guardian "Hero" on `07635046798`. Admitting a second child and typing
+> Admitting "Allo" created the guardian "Hero" on `09876501234`. Admitting a second child and typing
 > **"ANKIT KUMAR"** on that same number returned a child whose father was **"Hero"** — a different
 > person, with no warning. The caller had typed one name and been given another.
 
@@ -688,7 +688,7 @@ the request, because it is not the family's choice — it is a fact about which 
 through.
 
 **And it links on the same loose comparison, since 2026-10-07.** It used to match the stored string,
-so an application carrying `07635046798` against a school holding `+917635046798` wrote a *second
+so an application carrying `09876501234` against a school holding `+919876501234` wrote a *second
 row for one man* — the duplicate this module exists to prevent, arriving through the one door that
 was not looking for it. There is now **one notion of "the same number"** everywhere:
 

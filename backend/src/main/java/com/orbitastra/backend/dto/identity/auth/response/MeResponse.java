@@ -16,6 +16,10 @@ public record MeResponse(
 
         String emailAddress,
 
+        /** Example: "+91". Null when they have no phone. */
+        String phoneCountryCode,
+
+        /** Without the country code. Example: "9876501234" */
         String phoneNumber,
 
         UserAccountStatus status,

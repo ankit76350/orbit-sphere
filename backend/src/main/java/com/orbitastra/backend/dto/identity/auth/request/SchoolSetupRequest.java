@@ -49,7 +49,9 @@ public record SchoolSetupRequest(
             /** Example: "1980-04-12" */
             @NotNull @Past LocalDate dateOfBirth,
             @NotNull Gender gender,
-            /** Used only when the account has no phone. Example: "98765 43210" */
+            /** Needed with phoneNumber. Example: "+91" */
+            @Size(max = 5) String phoneCountryCode,
+            /** Used only when the account has no phone. Digits only. Example: "9876501234" */
             @Size(max = 30) String phoneNumber,
             /** Used only when the account has no email. Example: "sunita@gmail.com" */
             @Email @Size(max = 254) String emailAddress) {

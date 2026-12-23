@@ -171,6 +171,15 @@ Both are `HttpOnly` (scripts on the page cannot read them), `SameSite=Lax`, and 
 | `idtoken` | The signed token every endpoint already reads, made by [`IdTokenCookie`](../../common/current/IdTokenCookie.java): `accountDocsId`, `sessionDocsId`, and once a school is open `membershipDocsId`, `schoolId` and, for staff, `staffDocsId` | **15 minutes**, so a stolen copy stops working soon |
 | `refreshtoken` | A long random value. Only its hash is saved. Swapped for a new one on every refresh, and sent only to `/auth/*` | **30 days** |
 
+### Phone numbers
+
+**A phone is always sent in two parts**, `phoneCountryCode` (`+91`) and `phoneNumber` (`9876501234`),
+and **stored as one**, `+919876501234`. Responses give the two parts back. The rules live in one place,
+[`PhoneNumbers`](../../common/text/PhoneNumbers.java), which every module uses. Decided 2026-12-22.
+
+The sign-in box ([#4](#e4)) is the exception: it takes an email or a phone in one box, where a plain
+10-digit number is read as Indian.
+
 ### Passwords
 
 Stored with BCrypt, never as text, never logged and never sent back. 8 characters to 72 bytes, and not
@@ -341,7 +350,9 @@ they are built.
 | Status | Code | When |
 |---|---|---|
 | 400 | `VALIDATION_FAILED` | A needed field is missing, or is the wrong shape. `fieldErrors` names each one. |
-| 400 | `PHONE_NUMBER_INVALID` | The phone is not a mobile number. |
+| 400 | `PHONE_COUNTRY_CODE_REQUIRED` | A phone number was sent without `phoneCountryCode`. |
+| 400 | `PHONE_COUNTRY_CODE_INVALID` | `phoneCountryCode` is not a dial code, such as `+91`. |
+| 400 | `PHONE_NUMBER_INVALID` | Not digits only, or for `+91` not 10 digits starting 6 to 9. Sign-in: no @, and not a phone. |
 | 400 | `PASSWORD_TOO_WEAK` | Under 8 characters, or the same as the email or phone. |
 | 400 | `PASSWORD_TOO_LONG` | Over 72 bytes, which is all BCrypt reads. |
 | 400 | `CODE_INVALID` | Wrong, used, expired, made for something else, or out of tries. |
@@ -388,6 +399,7 @@ they are built.
   "emailAddress": "sunita@gmail.com",  // REQUIRED, max 254
   "password": "Blue-Mango-42",         // REQUIRED, 8 to 72
 
+  "phoneCountryCode": "+91",           // with a phone
   "phoneNumber": "98765 43210"         // optional, max 30
 }
 </pre></td>
@@ -402,6 +414,9 @@ they are built.
 }
 
 400 VALIDATION_FAILED        — a field is missing
+400 PHONE_COUNTRY_CODE_REQUIRED — a phone with no
+                                  phoneCountryCode
+400 PHONE_COUNTRY_CODE_INVALID  — not a dial code
 400 PHONE_NUMBER_INVALID     — not a mobile number
 400 PASSWORD_TOO_WEAK        — under 8, or it is the
                                email or phone
@@ -423,7 +438,8 @@ they are built.
 | `fullName` | **yes** | Max 120. The person's own name, not the school's. |
 | `emailAddress` | **yes** | Saved trimmed and in lower case, so `Sunita@Gmail.com` and `sunita@gmail.com` are one login. The code goes here. |
 | `password` | **yes** | At least 8 characters, at most 72 bytes, and not the email or phone. Only its BCrypt hash is saved. It is never logged and never sent back. |
-| `phoneNumber` | no | `98765 43210` is saved as `+919876543210`. A 10-digit number is read as Indian; any other country needs its `+` code. Left out means they sign in by email only. |
+| `phoneCountryCode` | with a phone | The dial code, such as `+91` or `+44`. Required whenever `phoneNumber` is sent. |
+| `phoneNumber` | no | Digits only, without the country code; spaces and a leading 0 are fine. `+91` and `98765 43210` are saved as one value, `+919876543210`. Left out means they sign in by email only. |
 
 **Signing up again before entering the code is allowed.** It changes the unfinished account: new name,
 phone and password, and a new code. The id stays the same. Nobody has proved the email is theirs yet,
@@ -470,7 +486,8 @@ Sets the idtoken and refreshtoken cookies.
   "userAccountDocsId": "6b23c24fc583b4b9a6ef3c6b",
   "fullName": "Sunita Rao",
   "emailAddress": "sunita@gmail.com",
-  "phoneNumber": "+919876543210",
+  "phoneCountryCode": "+91",
+  "phoneNumber": "9876543210",
   "status": "ACTIVE",
   "current": null,
   "memberships": [],
@@ -665,7 +682,8 @@ No body — GET.
   "userAccountDocsId": "6b23c24fc583b4b9a6ef3c6b",
   "fullName": "Sunita Rao",
   "emailAddress": "sunita@gmail.com",
-  "phoneNumber": "+919876543210",
+  "phoneCountryCode": "+91",
+  "phoneNumber": "9876543210",
   "status": "ACTIVE",
   "current": null,
   "memberships": [],
@@ -828,6 +846,7 @@ Sets the idtoken and refreshtoken cookies.
   "you": {
     "dateOfBirth": "1980-04-12",          // REQUIRED
     "gender": "FEMALE",                   // REQUIRED
+    "phoneCountryCode": "+91",            // with you.phoneNumber
     "phoneNumber": "98765 43210",         // if the account has none
     "emailAddress": "sunita@gmail.com"    // if the account has none
   }
@@ -857,7 +876,7 @@ A new idtoken that carries the schoolId.
 |---|---|---|
 | `school` | **yes** | The same fields and rules as [core #1](../core/README.md#e1), without `accountHolderName`, `phoneNumber` and `emailAddress`: those come from the account. |
 | `you.dateOfBirth`, `you.gender` | **yes** | A Staff record needs both, and sign-up did not ask. |
-| `you.phoneNumber` | only if the account has none | A Staff record needs a phone. Ignored when the account has one. |
+| `you.phoneCountryCode`, `you.phoneNumber` | only if the account has none | A Staff record needs a phone. Ignored when the account has one. |
 | `you.emailAddress` | only if the account has none | Ignored when the account has one, and every account has one today: sign-up requires it. For phone-only accounts later. |
 
 **All or nothing.** If one part fails, no school is left half made.

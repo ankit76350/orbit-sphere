@@ -13,7 +13,7 @@ import { Button, Card, Field, Input } from '../../../components/ui/Kit.jsx'
  * The button is never blocked. Every refusal has to be reachable from here, so an empty form can be
  * sent and the server's own answer is shown.
  */
-const EMPTY = { fullName: '', emailAddress: '', phoneNumber: '', password: '' }
+const EMPTY = { fullName: '', emailAddress: '', phoneCountryCode: '+91', phoneNumber: '', password: '' }
 const EMPTY_CODE = { emailAddress: '', code: '', password: '' }
 const EMPTY_SIGN_IN = { login: '', password: '' }
 
@@ -40,8 +40,10 @@ export default function SignUp() {
     setErrors({})
     setAnswer(null)
     setSending(true)
-    // An empty box is left out, so "no phone" is sent as no phone and not as "".
+    // An empty box is left out, so "no phone" is sent as no phone and not as "". The country code
+    // goes only with a number.
     const body = Object.fromEntries(Object.entries(form).filter(([, value]) => value !== ''))
+    if (!body.phoneNumber) delete body.phoneCountryCode
     const result = await call('sign-up', { label: 'Sign up', body })
     setSending(false)
 
@@ -79,7 +81,10 @@ export default function SignUp() {
             <Field label="Email" required hint="The 6-digit code goes here." error={errors.emailAddress}>
               <Input value={form.emailAddress} error={errors.emailAddress} onChange={set('emailAddress')} autoComplete="email" />
             </Field>
-            <Field label="Phone" hint="Optional. 10 digits, or the full number with + for another country." error={errors.phoneNumber}>
+            <Field label="Country code" hint="With a phone. +91 for India." error={errors.phoneCountryCode}>
+              <Input value={form.phoneCountryCode} error={errors.phoneCountryCode} onChange={set('phoneCountryCode')} autoComplete="tel-country-code" />
+            </Field>
+            <Field label="Phone" hint="Optional. Digits only, without the country code." error={errors.phoneNumber}>
               <Input value={form.phoneNumber} error={errors.phoneNumber} onChange={set('phoneNumber')} autoComplete="tel" />
             </Field>
             <Field label="Password" required hint="At least 8 characters." error={errors.password}>
@@ -198,7 +203,7 @@ function SignIn({ onSignedIn }) {
 
 const EMPTY_SETUP = {
   schoolName: '', subdomain: '', defaultLocale: 'en-IN', defaultTimeZone: 'Asia/Kolkata', countryCode: 'IN',
-  city: '', dateOfBirth: '', gender: 'FEMALE', phoneNumber: '', emailAddress: '',
+  city: '', dateOfBirth: '', gender: 'FEMALE', phoneCountryCode: '+91', phoneNumber: '', emailAddress: '',
 }
 
 /**
@@ -213,6 +218,7 @@ function SchoolSetup({ signedInAs }) {
   const { call } = useApi()
   const [form, setForm] = useState({
     ...EMPTY_SETUP,
+    phoneCountryCode: signedInAs?.phoneCountryCode || '+91',
     phoneNumber: signedInAs?.phoneNumber || '',
     emailAddress: signedInAs?.emailAddress || '',
   })
@@ -236,6 +242,7 @@ function SchoolSetup({ signedInAs }) {
       },
       you: {
         dateOfBirth: orNothing(form.dateOfBirth), gender: orNothing(form.gender),
+        phoneCountryCode: form.phoneNumber ? orNothing(form.phoneCountryCode) : undefined,
         phoneNumber: orNothing(form.phoneNumber), emailAddress: orNothing(form.emailAddress),
       },
     }
@@ -267,7 +274,7 @@ function SchoolSetup({ signedInAs }) {
     <Card
       title="Set up your school"
       description={signedInAs
-        ? `Signed in as ${signedInAs.fullName} · ${signedInAs.emailAddress}${signedInAs.phoneNumber ? ` · ${signedInAs.phoneNumber}` : ''}. These become the school's account holder, email and phone, and your staff record.`
+        ? `Signed in as ${signedInAs.fullName} · ${signedInAs.emailAddress}${signedInAs.phoneNumber ? ` · ${signedInAs.phoneCountryCode} ${signedInAs.phoneNumber}` : ''}. These become the school's account holder, email and phone, and your staff record.`
         : 'Nobody is signed in: use Enter the code or Sign in first. Makes the school, a free trial, and you as its admin.'}
       action={<EndpointTag id="school-setup" name="Set up school" look="primary" />}
     >
@@ -299,6 +306,9 @@ function SchoolSetup({ signedInAs }) {
           </Field>
           <Field label="Your email" hint={signedInAs?.emailAddress ? 'Your login has one, so this is not used.' : 'Your login has no email, so this is needed.'} error={errors.emailAddress}>
             <Input value={form.emailAddress} error={errors.emailAddress} onChange={set('emailAddress')} />
+          </Field>
+          <Field label="Your country code" hint="With your phone. +91 for India." error={errors.phoneCountryCode}>
+            <Input value={form.phoneCountryCode} error={errors.phoneCountryCode} onChange={set('phoneCountryCode')} />
           </Field>
           <Field label="Your phone" hint={signedInAs?.phoneNumber ? 'Your login has one, so this is not used.' : 'Your login has no phone, so this is needed.'} error={errors.phoneNumber}>
             <Input value={form.phoneNumber} error={errors.phoneNumber} onChange={set('phoneNumber')} />
@@ -358,7 +368,7 @@ function WhoAmI() {
     setAnswer({
       ok: true,
       title: `${me.fullName} · ${me.status}`,
-      text: `${me.emailAddress}${me.phoneNumber ? ` · ${me.phoneNumber}` : ''}\n\n`
+      text: `${me.emailAddress}${me.phoneNumber ? ` · ${me.phoneCountryCode} ${me.phoneNumber}` : ''}\n\n`
         + (schools.length ? schools.join('\n') : 'No school yet: the app would show "Set up your school".'),
     })
   }

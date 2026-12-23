@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import com.orbitastra.backend.common.error.exception.ApiException;
+import com.orbitastra.backend.common.text.PhoneNumbers;
 import com.orbitastra.backend.dto.identity.auth.response.MeResponse;
 import com.orbitastra.backend.dto.identity.auth.response.MembershipResponse;
 import com.orbitastra.backend.models.core.School;
@@ -74,9 +75,7 @@ public class AuthServiceUtils {
      * other country has to be given with its "+" code, so we never guess one. Blank gives null.
      *
      * Used by:
-     * - setupSchool()
      * - signIn()
-     * - signUp()
      */
     public String normalisePhone(String typed) {
         if (typed == null || typed.isBlank()) {
@@ -292,7 +291,8 @@ public class AuthServiceUtils {
                 .orElse(null);
 
         return new MeResponse(account.getId(), account.getFullName(), account.getNormalizedEmail(),
-                account.getNormalizedPhone(), account.getStatus(), current, rows, rows.isEmpty(),
+                PhoneNumbers.countryCodeOf(account.getNormalizedPhone()),
+                PhoneNumbers.nationalNumberOf(account.getNormalizedPhone()), account.getStatus(), current, rows, rows.isEmpty(),
                 account.getMustChangePassword());
     }
 

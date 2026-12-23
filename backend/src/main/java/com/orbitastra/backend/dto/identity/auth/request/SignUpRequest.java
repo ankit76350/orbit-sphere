@@ -17,7 +17,10 @@ public record SignUpRequest(
         /** Needed, because the 6-digit code goes here. Example: "sunita@gmail.com" */
         @NotBlank @Email @Size(max = 254) String emailAddress,
 
-        /** Optional. "9876543210" is read as an Indian number; any other country needs its "+" code. */
+        /** Needed when phoneNumber is given. Example: "+91" */
+        @Size(max = 5) String phoneCountryCode,
+
+        /** Optional. Digits only, without the country code. Example: "9876501234" */
         @Size(max = 30) String phoneNumber,
 
         /**
@@ -38,6 +41,7 @@ public record SignUpRequest(
     @Override
     public String toString() {
         return "SignUpRequest[fullName=" + fullName + ", emailAddress=" + emailAddress
-                + ", phoneNumber=" + phoneNumber + ", password=(hidden)]";
+                + ", phoneCountryCode=" + phoneCountryCode + ", phoneNumber=" + phoneNumber
+                + ", password=(hidden)]";
     }
 }
