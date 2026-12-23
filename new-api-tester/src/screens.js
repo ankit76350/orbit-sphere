@@ -96,6 +96,27 @@ export const SURFACES = [
     note: 'An operator, from outside the tenant. The school is named in the URL.',
     modules: [
       {
+        // A person's own login. It is on this side because nobody has a school yet when they sign
+        // up, and the school side needs one chosen before it can do anything.
+        id: 'identity',
+        label: 'Identity',
+        icon: KeyRound,
+        submodules: [
+          {
+            id: 'sign-up',
+            readme: 'backend/src/main/java/com/orbitastra/backend/controllers/identity/README.md',
+            label: 'Sign up',
+            // #1 signs up, #2 enters the emailed code, #4 signs in, #5 says who is signed in, #6 signs out,
+            // #7 keeps them signed in, #8 sets up the school, #3 sends a new code,
+            // #9 is forgot password, #10 resets it, #11 changes it, #18 asks "am I a platform user?",
+            // #19 adds a platform user, #20 lists them, #21 removes one, #22 sends the invite again.
+            endpoints: 16,
+            group: 'Identity / Sign in',
+            screen: SignUp,
+          },
+        ],
+      },
+      {
         id: 'core',
         label: 'Core',
         icon: Building2,
@@ -151,26 +172,6 @@ export const SURFACES = [
             endpoints: 1,
             group: 'Plans / All subscriptions',
             screen: AllSubscriptions,
-          },
-        ],
-      },
-      {
-        // A person's own login. It is on this side because nobody has a school yet when they sign
-        // up, and the school side needs one chosen before it can do anything.
-        id: 'identity',
-        label: 'Identity',
-        icon: KeyRound,
-        submodules: [
-          {
-            id: 'sign-up',
-            readme: 'backend/src/main/java/com/orbitastra/backend/controllers/identity/README.md',
-            label: 'Sign up',
-            // #1 signs up, #2 enters the emailed code, #4 signs in, #5 says who is signed in, #6 signs out,
-            // #7 keeps them signed in, #8 sets up the school, #3 sends a new code,
-            // #9 is forgot password, #10 resets it, #11 changes it, #18 asks "am I a platform user?".
-            endpoints: 16,
-            group: 'Identity / Sign in',
-            screen: SignUp,
           },
         ],
       },
