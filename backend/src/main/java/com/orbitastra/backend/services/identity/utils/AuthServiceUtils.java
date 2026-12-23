@@ -139,6 +139,7 @@ public class AuthServiceUtils {
      * It also stops somebody filling another person's inbox.
      *
      * Used by:
+     * - resendCode()
      * - signUp()
      */
     public void checkCodeNotAskedTooOften(OneTimeCode waiting, Instant now) {
@@ -164,6 +165,7 @@ public class AuthServiceUtils {
      * hourly count. The caller saves the row.
      *
      * Used by:
+     * - resendCode()
      * - signUp()
      */
     public void putNewCodeOn(OneTimeCode row, String code, Duration worksFor, Instant now) {
@@ -184,6 +186,7 @@ public class AuthServiceUtils {
      * Makes a new 6-digit code, such as "048213". Zeros at the front are kept.
      *
      * Used by:
+     * - resendCode()
      * - signUp()
      */
     public String newCode() {

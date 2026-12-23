@@ -24,12 +24,14 @@ import com.orbitastra.backend.common.text.TextHelper;
 import com.orbitastra.backend.common.current.CurrentSchoolResolver;
 import com.orbitastra.backend.common.current.CurrentUserResolver;
 import com.orbitastra.backend.dto.core.platform.request.SchoolCreateRequest;
+import com.orbitastra.backend.dto.identity.auth.request.ResendCodeRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SchoolSetupRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SignInRequest;
 import com.orbitastra.backend.dto.plans.subscription.request.SubscriptionCreateRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SignUpRequest;
 import com.orbitastra.backend.dto.identity.auth.request.VerifyEmailRequest;
 import com.orbitastra.backend.dto.identity.auth.response.MeResponse;
+import com.orbitastra.backend.dto.identity.auth.response.ResendCodeResponse;
 import com.orbitastra.backend.dto.identity.auth.response.SignUpResponse;
 import com.orbitastra.backend.models.core.School;
 import com.orbitastra.backend.models.identity.AuthSession;
@@ -76,6 +78,7 @@ public class AuthService {
 
     // Short, so a code that leaks from an inbox is soon useless.
     private static final Duration EMAIL_CODE_WORKS_FOR = Duration.ofMinutes(5);
+    private static final Duration RESET_CODE_WORKS_FOR = Duration.ofMinutes(15);
 
     // The idtoken is short, so a stolen copy stops working soon. The refresh token keeps them signed in.
     private static final Duration ID_TOKEN_LASTS = Duration.ofMinutes(15);
@@ -324,6 +327,89 @@ public class AuthService {
         MeResponse me = utils.buildMe(account, List.of(), Map.of(), null);
 
         return new SignedIn(me, idToken, idTokenEnds, refreshToken, signInEnds);
+    }
+
+    /**
+     * Endpoint #3 — a new 6-digit code, for sign-up (VERIFY_EMAIL) or a password reset
+     * (RESET_PASSWORD). The old code stops working at once.
+     *
+     * <p><b>The answer says what really happened</b>: a code was sent, there was nothing to send, or
+     * (429 CODE_REQUESTED_TOO_OFTEN) it is too soon, with the seconds or minutes to wait.
+     *
+     * <p>Who gets a code: VERIFY_EMAIL only while the account is PENDING_VERIFICATION, and
+     * RESET_PASSWORD only for an ACTIVE account. Same limits as sign-up: one a minute, five an hour.
+     */
+    @Transactional
+    public ResendCodeResponse resendCode(ResendCodeRequest request) {
+
+        //! Step 1 - an invite is sent again by the school, not by the person
+        OneTimeCodePurpose purpose = request.purpose();
+        if (purpose == OneTimeCodePurpose.INVITE) {
+            throw ApiException.badRequest("PURPOSE_NOT_ALLOWED",
+                    "An invite code is sent again by the school, not asked for here. Ask the "
+                            + "school's admin to invite you again.");
+        }
+
+        //! Step 2 - the account, which must be waiting for this kind of code
+        log.info("[resendCode] Step 1: Looking up the account for a new {} code", purpose);
+        String email = TextHelper.lowercaseOrNull(request.emailAddress());
+        // TODO: read user account
+        UserAccount account = accounts.findByNormalizedEmail(email).orElse(null);
+        boolean waitingForThis = account != null
+                && (purpose == OneTimeCodePurpose.VERIFY_EMAIL
+                        ? account.getStatus() == UserAccountStatus.PENDING_VERIFICATION
+                        : account.getStatus() == UserAccountStatus.ACTIVE);
+        if (!waitingForThis) {
+            log.info("[resendCode] Step 2: Nothing to send");
+            String nextStep = purpose == OneTimeCodePurpose.VERIFY_EMAIL
+                    ? "No code was sent: this email is not waiting for a sign-up code. Sign in if you "
+                            + "already finished signing up, or sign up first."
+                    : "No code was sent: this email does not belong to an active account.";
+            return new ResendCodeResponse(false, nextStep);
+        }
+
+        //! Step 3 - not too soon, and not too many. Refuses with how long to wait.
+        Instant now = Instant.now();
+        // TODO: read one time code
+        OneTimeCode codeRow = codes.findByUserAccountDocsIdAndPurpose(account.getId(), purpose).orElse(null);
+        if (codeRow != null) {
+            utils.checkCodeNotAskedTooOften(codeRow, now);
+        }
+
+        //! Step 4 - a new code on the row. The old one stops working, because only the new hash is kept.
+        //! A row deleted by the database after it ran out is made again.
+        log.info("[resendCode] Step 3: Making a new code for account {}", account.getId());
+        Duration worksFor = purpose == OneTimeCodePurpose.VERIFY_EMAIL ? EMAIL_CODE_WORKS_FOR : RESET_CODE_WORKS_FOR;
+        String code = utils.newCode();
+        if (codeRow == null) {
+            codeRow = OneTimeCode.builder().userAccountDocsId(account.getId()).purpose(purpose).build();
+        }
+        utils.putNewCodeOn(codeRow, code, worksFor, now);
+        // TODO: insert or update one time code
+        codes.save(codeRow);
+
+        //! Step 5 - send it. Always the LAST thing: an email cannot be taken back.
+        long minutes = worksFor.toMinutes();
+        String what = purpose == OneTimeCodePurpose.VERIFY_EMAIL
+                ? "Enter it to finish signing up."
+                : "Enter it to choose a new password.";
+        boolean sent = emails.send(email, "Your new Orbit Sphere code", "Your code is " + code + "\n\n"
+                + what + " It works for " + minutes + " minutes. Any code we sent before no longer "
+                + "works.\n\nIf you did not ask for this, you can ignore this email.");
+        log.info("[resendCode] Step 4: Code for account {} {}", account.getId(), sent ? "emailed" : "not emailed");
+
+        String nextStep;
+        if (sent) {
+            nextStep = "We sent a new 6-digit code to " + email + ". It works for " + minutes
+                    + " minutes. Any code we sent before no longer works.";
+        } else if (emails.isEnabled()) {
+            nextStep = "A new code was made, but we could not send the email. Wait a minute, then "
+                    + "ask again.";
+        } else {
+            nextStep = "Email is switched off on this server, so the new 6-digit code is in the server "
+                    + "log. It works for " + minutes + " minutes. Any code before it no longer works.";
+        }
+        return new ResendCodeResponse(sent || !emails.isEnabled(), nextStep);
     }
 
     /**

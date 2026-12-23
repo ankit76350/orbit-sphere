@@ -172,6 +172,46 @@
        "response": []
       },
       {
+       "name": "Resend Code",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 or 429 as documented', () => pm.expect(pm.response.code).to.be.oneOf([200, 429]));",
+           "if (pm.response.code === 200) pm.test('says whether a code went out', () => pm.expect(pm.response.json().codeSent).to.be.a('boolean'));"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"emailAddress\": \"{{signUpEmail}}\",\n  \"purpose\": \"VERIFY_EMAIL\"\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /auth/resend-code\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//\n//  Run Sign Up first: the body above asks for a new code for the email it\n//  remembered in {{signUpEmail}}. Wait a minute, or it answers 429.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n// 01  A NEW SIGN-UP CODE                               -> 200 OK\n//     Signed up more than a minute ago. A new code is in the server log; the old one stops working.\n//\n// ---------------------------------------------------------------------------\n// 02  TOO SOON                                         -> 429 CODE_REQUESTED_TOO_OFTEN\n//     Within a minute. Says how many seconds to wait. Nothing is sent.\n//\n// ---------------------------------------------------------------------------\n// 03  AN EMAIL WITH NO ACCOUNT                         -> 200 OK\n//     The same answer. Nothing is sent.\n// {\n//   \"emailAddress\": \"nobody.here@example.com\",\n//   \"purpose\": \"VERIFY_EMAIL\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 04  A RESET CODE                                     -> 200 OK\n//     An ACTIVE account. Works for 15 minutes; used by reset-password (#10, not built yet).\n// {\n//   \"emailAddress\": \"owner.one@example.com\",\n//   \"purpose\": \"RESET_PASSWORD\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 05  INVITE                                           -> 400 PURPOSE_NOT_ALLOWED\n//     The school sends an invite again.\n// {\n//   \"emailAddress\": \"owner.one@example.com\",\n//   \"purpose\": \"INVITE\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 06  EMPTY                                            -> 400 VALIDATION_FAILED\n// {}\n//"
+        },
+        "url": {
+         "raw": "{{baseUrl}}/auth/resend-code",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "auth",
+          "resend-code"
+         ]
+        },
+        "description": "**POST** `/auth/resend-code` — endpoint #3 of the identity plan.\n\n**A new 6-digit code**, for sign-up (`VERIFY_EMAIL`) or a password reset (`RESET_PASSWORD`). The old code\nstops working at once.\n\n| Field | | |\n|---|---|---|\n| `emailAddress` | required | where the code goes |\n| `purpose` | required | `VERIFY_EMAIL` or `RESET_PASSWORD`. `INVITE` is refused: the school sends that again |\n\n**The answer says what happened**: `codeSent: true` when a code went out, `codeSent: false` with the reason\nwhen there was nothing to send, or `429 CODE_REQUESTED_TOO_OFTEN` with how long to wait.\n\n`VERIFY_EMAIL` works only while the account is `PENDING_VERIFICATION` (5 minutes); `RESET_PASSWORD` only\nfor an `ACTIVE` one (15 minutes). In development the code is in the server log.\n"
+       },
+       "response": []
+      },
+      {
        "name": "Sign In",
        "event": [
         {

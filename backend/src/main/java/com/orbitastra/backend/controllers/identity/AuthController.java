@@ -15,12 +15,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.orbitastra.backend.common.current.IdTokenCookie;
+import com.orbitastra.backend.dto.identity.auth.request.ResendCodeRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SchoolSetupRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SignInRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SignUpRequest;
 import com.orbitastra.backend.dto.identity.auth.request.VerifyEmailRequest;
 import com.orbitastra.backend.dto.identity.auth.response.MeResponse;
 import com.orbitastra.backend.dto.identity.auth.response.RefreshResponse;
+import com.orbitastra.backend.dto.identity.auth.response.ResendCodeResponse;
 import com.orbitastra.backend.dto.identity.auth.response.SignUpResponse;
 import com.orbitastra.backend.services.identity.AuthService;
 import com.orbitastra.backend.services.identity.SignedIn;
@@ -111,6 +113,14 @@ public class AuthController {
         String accountDocsId = idToken.claim(httpRequest, AuthService.ACCOUNT_CLAIM);
         String sessionDocsId = idToken.claim(httpRequest, AuthService.SESSION_CLAIM);
         return ResponseEntity.ok(authService.me(accountDocsId, sessionDocsId));
+    }
+
+    /**
+     * Endpoint #3 — a new 6-digit code. 200 says whether one was sent; 429 says how long to wait.
+     */
+    @PostMapping("/resend-code")
+    public ResponseEntity<ResendCodeResponse> resendCode(@Valid @RequestBody ResendCodeRequest request) {
+        return ResponseEntity.ok(authService.resendCode(request));
     }
 
     /**

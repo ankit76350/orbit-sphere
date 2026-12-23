@@ -424,6 +424,24 @@ function EnterCode({ email, onSignedIn }) {
   const [errors, setErrors] = useState({})
   const [answer, setAnswer] = useState(null)
   const [sending, setSending] = useState(false)
+  const [resending, setResending] = useState(false)
+
+  // #3. Never blocked: asking twice within a minute is a case worth trying, and the server answers
+  // 429 with how long to wait.
+  const resend = async () => {
+    setResending(true)
+    const result = await call('resend-code', {
+      label: 'Send a new code',
+      body: { emailAddress: form.emailAddress || undefined, purpose: 'VERIFY_EMAIL' },
+    })
+    setResending(false)
+    const body = result.bodyJson
+    setAnswer({
+      ok: result.ok && body?.codeSent,
+      title: result.ok ? (body.codeSent ? 'New code sent' : 'No code sent') : body?.code || 'No answer',
+      text: result.ok ? body.nextStep : body?.message || 'Nothing came back. Is the backend running on 3456?',
+    })
+  }
 
   const set = (key) => (event) => setForm({ ...form, [key]: event.target.value })
 
@@ -459,7 +477,7 @@ function EnterCode({ email, onSignedIn }) {
     <Card
       title="Enter the code"
       description="The 6 digits from the email. While email is switched off, they are in the backend log."
-      action={<EndpointTag id="verify-email" name="Enter the code" look="primary" />}
+      action={<><EndpointTag id="verify-email" name="Enter the code" look="primary" /> <EndpointTag id="resend-code" name="Send a new code" /></>}
     >
       <form className="stack" onSubmit={submit} noValidate>
         <div className="field-grid">
@@ -485,6 +503,7 @@ function EnterCode({ email, onSignedIn }) {
 
         <div className="toolbar">
           <span className="toolbar-spacer" />
+          <Button onClick={resend} busy={resending}>Send a new code</Button>
           <Button look="primary" type="submit" busy={sending}>Enter the code</Button>
         </div>
       </form>

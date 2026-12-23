@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**Seven of eighteen are built: [#1 sign up](#e1), [#2 enter the code](#e2), [#4 sign in](#e4), [#5 who am I](#e5), [#6 sign out](#e6), [#7 stay signed in](#e7) and [#8 set up the school](#e8).** The rest are planned and are built one at a time, in
+**Eight of eighteen are built: [#1 sign up](#e1), [#2 enter the code](#e2), [#3 send a new code](#e3), [#4 sign in](#e4), [#5 who am I](#e5), [#6 sign out](#e6), [#7 stay signed in](#e7) and [#8 set up the school](#e8).** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -67,7 +67,7 @@ quote them.
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 7 of them. |
+| **built** | It exists and answers. 8 of them. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -79,7 +79,7 @@ A person and their login. No school is needed for any of these, which is why the
 |---|---|---|---|
 | <a id="t1"></a>#1 — **built** | [`POST /auth/sign-up`](#e1) | **Sign up.** A school owner makes their own login: name, email, optional phone and a password. It has no school yet. A 6-digit code is emailed. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t2"></a>#2 — **built** | [`POST /auth/verify-email`](#e2) | **Enter the emailed code.** The account becomes `ACTIVE` and the person is signed in, still with no school. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
-| <a id="t3"></a>#3 — planned | [`POST /auth/resend-code`](#e3) | **Send a new code**, for sign-up or a password reset. At most one a minute and five an hour. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
+| <a id="t3"></a>#3 — **built** | [`POST /auth/resend-code`](#e3) | **Send a new code**, for sign-up or a password reset. At most one a minute and five an hour. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t4"></a>#4 — **built** | [`POST /auth/sign-in`](#e4) | **Sign in** with an email or phone, and a password. Opens the school used most recently. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t5"></a>#5 — **built** | [`GET /auth/me`](#e5) | **Who am I.** Name, the open school, every school they belong to, and `needsSchoolSetup`, which tells the app to show "Set up your school". | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`schools`](../../models/core/School.java) |
 | <a id="t6"></a>#6 — **built** | [`POST /auth/sign-out`](#e6) | **Sign out** on this device. Other devices stay signed in. | [`auth_sessions`](../../models/identity/AuthSession.java) |
@@ -130,7 +130,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 
 | Phase | What it gives you | Endpoints | |
 |---|---|---|---|
-| **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1, #2, #4, #5, #6, #7 built; #3 | part |
+| **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1–#7 built | done |
 | **2** | The owner sets up their school, starts a trial and has full access | #8 built | done |
 | **3** | Forgot and change password | #9, #10, #11 | |
 | **4** | Staff join by invite, and the admin manages access | #12–#17 | |
@@ -195,8 +195,8 @@ refused within a minute of the last or after five in an hour.
 ### Never say which part was wrong
 
 `INVALID_CREDENTIALS` covers an unknown email and a wrong password. `CODE_INVALID` covers wrong, used,
-expired and out of tries. [#9](#e9) always gives the same answer. Sign-up is the one exception: it has
-to say that an email is taken.
+expired and out of tries. [#9](#e9) always gives the same answer. Sign-up and [#3](#e3) are the exceptions: sign-up has to
+say that an email is taken, and #3 says whether a code was sent or how long to wait.
 
 ### Email in development costs nothing
 
@@ -375,7 +375,8 @@ they are built.
 | 409 | `BELONGS_TO_ANOTHER_SCHOOL` | [#14](#e14) for somebody with another school. |
 | 409 | `LAST_ADMIN` | [#16](#e16) on the only person who can manage access. |
 | 409 | `ACCOUNT_OWNER_PROTECTED` | [#16](#e16), a role change or a staff delete on the school's account owner. |
-| 429 | `CODE_REQUESTED_TOO_OFTEN` | A new code within a minute of the last, or a sixth in an hour. |
+| 429 | `CODE_REQUESTED_TOO_OFTEN` | [#1](#e1), [#3](#e3): a new code within a minute of the last, or a sixth in an hour. The message says how long to wait. |
+| 400 | `PURPOSE_NOT_ALLOWED` | [#3](#e3) asked for an `INVITE` code. |
 
 ## Sign up and sign in  ·  #1–#7
 
@@ -546,7 +547,7 @@ at the same moment (one session was made) and checking that the cookie's refresh
 saved hash. There are no automated tests.
 
 <a id="e3"></a>
-**[#3](#t3) · `POST /auth/resend-code`** — planned
+**[#3](#t3) · `POST /auth/resend-code`** — built
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail`, `status`
 - [`one_time_codes`](../../models/identity/OneTimeCode.java) — *reads*: `lastRequestedAt`, `requestCount`, `requestCountStartedAt`
@@ -567,10 +568,17 @@ saved hash. There are no automated tests.
 200 OK
 
 {
-  "nextStep": "If that email is waiting for a code, a new one is on its way."
+  "codeSent": true,
+  "nextStep": "We sent a new 6-digit code to
+               sunita@gmail.com. It works for 5 minutes. ..."
 }
 
-429 CODE_REQUESTED_TOO_OFTEN
+codeSent false — nothing to send, and why
+
+429 CODE_REQUESTED_TOO_OFTEN — "try again in
+                               58 second(s)"
+400 VALIDATION_FAILED   — no email or purpose
+400 PURPOSE_NOT_ALLOWED — INVITE
 </pre></td>
 </tr>
 </table>
@@ -584,7 +592,23 @@ saved hash. There are no automated tests.
 
 **The old code stops working** as soon as a new one is made.
 
-**To settle when it is built:** the `429` shows that an email has an account, which [#9](#e9) takes care not to show. Either both hide it or neither does.
+**Settled 2026-12-23: the answer says what really happened.** `codeSent: true` with the email and how
+long the code works; `codeSent: false` with why nothing was sent; or `429 CODE_REQUESTED_TOO_OFTEN`
+saying how many seconds (or minutes, after five in an hour) to wait. This does show whether an email
+has an account, as sign-up already does; the limits below stop anybody using it to fill an inbox.
+
+**Who gets a code.** `VERIFY_EMAIL` only while the account is `PENDING_VERIFICATION` (5 minutes);
+`RESET_PASSWORD` only for an `ACTIVE` account (15 minutes). The limits are sign-up's: one a minute,
+five an hour, counted on the code row.
+
+**A row the database already deleted is made again.** The TTL removes a code row an hour after it runs
+out, so somebody who comes back the next day still gets a code.
+
+**`RESET_PASSWORD` works already**, but the code can only be used once [#10](#e10) is built.
+
+**Tests.** 12 cases were run against the running app on 2026-12-23: too soon (no email), after a minute
+(the old code refused, the new one works), unknown email, `INVITE`, a sixth in the hour, a deleted row,
+an active account asking for `VERIFY_EMAIL`, a reset code and a reset code again at once. There are no automated tests.
 
 <a id="e4"></a>
 **[#4](#t4) · `POST /auth/sign-in`** — built

@@ -19190,6 +19190,80 @@ one older than 5 minutes, or one tried five times. Each wrong code or password c
       ],
     },
     {
+      id: "resend-code",
+      name: "Resend Code",
+      method: "POST",
+      path: "/auth/resend-code",
+      status: 'live',
+      summary: "A new 6-digit code for sign-up or a password reset. Says if it was sent, or how long to wait.",
+      schoolSurface: false,
+      docs: `**POST** \`/auth/resend-code\` — endpoint #3 of the identity plan.
+
+**A new 6-digit code**, for sign-up (\`VERIFY_EMAIL\`) or a password reset (\`RESET_PASSWORD\`). The old code
+stops working at once.
+
+| Field | | |
+|---|---|---|
+| \`emailAddress\` | required | where the code goes |
+| \`purpose\` | required | \`VERIFY_EMAIL\` or \`RESET_PASSWORD\`. \`INVITE\` is refused: the school sends that again |
+
+**The answer says what happened**: \`codeSent: true\` when a code went out, \`codeSent: false\` with the reason
+when there was nothing to send, or \`429 CODE_REQUESTED_TOO_OFTEN\` with how long to wait.
+
+\`VERIFY_EMAIL\` works only while the account is \`PENDING_VERIFICATION\` (5 minutes); \`RESET_PASSWORD\` only
+for an \`ACTIVE\` one (15 minutes). In development the code is in the server log.
+`,
+      bodyNotes: "No cookie needed. In development the code is in the server log.",
+      requiredFields: ["emailAddress", "purpose"],
+      pathParams: [],
+      queryParams: [],
+      headers: [{ key: "Content-Type", value: "application/json", enabled: true }],
+      bodyAllowed: true,
+      body: `{
+  "emailAddress": "owner.one@example.com",
+  "purpose": "VERIFY_EMAIL"
+}`,
+      successStatus: 200,
+      successNote: "codeSent says whether a code went out.",
+      responseFields: ["codeSent", "nextStep"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "No email or purpose." },
+        { status: 400, code: "INVALID_VALUE", when: "purpose is not one of VERIFY_EMAIL, RESET_PASSWORD, INVITE." },
+        { status: 400, code: "PURPOSE_NOT_ALLOWED", when: "purpose is INVITE." },
+        { status: 429, code: "CODE_REQUESTED_TOO_OFTEN", when: "Within a minute of the last code, or a sixth in an hour. Says how long to wait." },
+      ],
+      examples: [
+        { id: "01", name: "A NEW SIGN-UP CODE", expect: "200 OK",
+          notes: `Signed up more than a minute ago. A new code is in the server log; the old one stops working.`,
+          body: null },
+        { id: "02", name: "TOO SOON", expect: "429 CODE_REQUESTED_TOO_OFTEN",
+          notes: `Within a minute. Says how many seconds to wait. Nothing is sent.`,
+          body: null },
+        { id: "03", name: "AN EMAIL WITH NO ACCOUNT", expect: "200 OK",
+          notes: `codeSent false: nothing to send.`,
+          body: `{
+  "emailAddress": "nobody.here@example.com",
+  "purpose": "VERIFY_EMAIL"
+}` },
+        { id: "04", name: "A RESET CODE", expect: "200 OK",
+          notes: `An ACTIVE account. Works for 15 minutes; used by reset-password (#10, not built yet).`,
+          body: `{
+  "emailAddress": "owner.one@example.com",
+  "purpose": "RESET_PASSWORD"
+}` },
+        { id: "05", name: "INVITE", expect: "400 PURPOSE_NOT_ALLOWED",
+          notes: `The school sends an invite again.`,
+          body: `{
+  "emailAddress": "owner.one@example.com",
+  "purpose": "INVITE"
+}` },
+        { id: "06", name: "EMPTY", expect: "400 VALIDATION_FAILED",
+          notes: ``,
+          body: `{}` },
+      ],
+    },
+    {
       id: "sign-in",
       name: "Sign In",
       method: "POST",
