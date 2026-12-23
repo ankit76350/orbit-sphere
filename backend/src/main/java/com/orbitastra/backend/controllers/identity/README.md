@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**Six of eighteen are built: [#1 sign up](#e1), [#2 enter the code](#e2), [#4 sign in](#e4), [#5 who am I](#e5), [#6 sign out](#e6) and [#8 set up the school](#e8).** The rest are planned and are built one at a time, in
+**Seven of eighteen are built: [#1 sign up](#e1), [#2 enter the code](#e2), [#4 sign in](#e4), [#5 who am I](#e5), [#6 sign out](#e6), [#7 stay signed in](#e7) and [#8 set up the school](#e8).** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -67,7 +67,7 @@ quote them.
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 6 of them. |
+| **built** | It exists and answers. 7 of them. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -83,7 +83,7 @@ A person and their login. No school is needed for any of these, which is why the
 | <a id="t4"></a>#4 — **built** | [`POST /auth/sign-in`](#e4) | **Sign in** with an email or phone, and a password. Opens the school used most recently. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t5"></a>#5 — **built** | [`GET /auth/me`](#e5) | **Who am I.** Name, the open school, every school they belong to, and `needsSchoolSetup`, which tells the app to show "Set up your school". | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`schools`](../../models/core/School.java) |
 | <a id="t6"></a>#6 — **built** | [`POST /auth/sign-out`](#e6) | **Sign out** on this device. Other devices stay signed in. | [`auth_sessions`](../../models/identity/AuthSession.java) |
-| <a id="t7"></a>#7 — planned | [`POST /auth/refresh`](#e7) | **Stay signed in.** Swaps both cookies for new ones. The app calls it quietly about every 15 minutes. | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java) |
+| <a id="t7"></a>#7 — **built** | [`POST /auth/refresh`](#e7) | **Stay signed in.** Swaps both cookies for new ones. The app calls it quietly about every 15 minutes. | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java) |
 
 ## 2. Set up the school · [Build order ↓](#build-order)
 
@@ -130,8 +130,8 @@ A school inviting its people and managing who can use it. The `/schools/current`
 
 | Phase | What it gives you | Endpoints | |
 |---|---|---|---|
-| **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1, #2, #4, #5, #6 built; #3, #7 | part |
-| **2** | The owner sets up their school, starts a trial and has full access | #8 | |
+| **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1, #2, #4, #5, #6, #7 built; #3 | part |
+| **2** | The owner sets up their school, starts a trial and has full access | #8 built | done |
 | **3** | Forgot and change password | #9, #10, #11 | |
 | **4** | Staff join by invite, and the admin manages access | #12–#17 | |
 | **5** | Every school endpoint needs a sign-in | no new endpoint: the guard is switched on, `/local-user` becomes development-only, and the API tester's Sign in uses #4 | |
@@ -780,12 +780,12 @@ phase 5.
 account: only the one signed out ended. There are no automated tests.
 
 <a id="e7"></a>
-**[#7](#t7) · `POST /auth/refresh`** — planned
+**[#7](#t7) · `POST /auth/refresh`** — built
 
 - [`auth_sessions`](../../models/identity/AuthSession.java) — *reads*: `refreshTokenHash`, `active`, `expiresAt`, `authenticatedAt`
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `status`, `passwordChangedAt` — a session older than the last password change is refused
 - [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: `status` — is the open school still allowed
-- [`auth_sessions`](../../models/identity/AuthSession.java) — *updates*: `refreshTokenHash`, `lastSeenAt`
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *updates*: `refreshTokenHash`, `lastSeenAt`, `expiresAt` = 30 days from now; `schoolId` and `schoolMembershipDocsId` cleared when that membership is no longer `ACTIVE`
 
 ### Request and response
 
@@ -801,14 +801,44 @@ No body — POST with nothing.
 200 OK
 Sets the idtoken and refreshtoken cookies.
 
-{ "expiresAt": "2026-12-17T11:21:56Z" }
+{
+  "idTokenExpiresAt": "2026-12-23T06:50:47Z",
+  "signInExpiresAt": "2027-01-22T06:35:47Z"
+}
 
-401 SESSION_ENDED — signed out, expired or replaced
+401 SESSION_ENDED      — no cookie, signed out, ran
+                         out, replaced, or the
+                         password changed
+403 ACCOUNT_NOT_ACTIVE — the login was turned off
 </pre></td>
 </tr>
 </table>
 
 **No request fields.** This is the moment a suspension or a new password reaches a device that is already signed in.
+
+**The refresh token is swapped on every call.** The old one finds no session afterwards, so a copied
+token stops working the next time the real device refreshes.
+
+**The sign-in slides.** `expiresAt` becomes 30 days from now on every refresh, so somebody who opens the
+app at least once a month is never asked to sign in again. 30 days without it and they are.
+
+**The open school is checked.** If that membership is no longer `ACTIVE`, the school is taken off the
+session and the new `idtoken` carries no `schoolId`: they stay signed in, with no school open.
+
+**A refusal writes nothing and clears no cookie.** Two tabs refresh at once with the same token: one
+gets `200`, the other `401`. The browser already holds the winner's new cookies, so clearing them on
+the `401` would sign out somebody who is fine. The app should retry once before showing "sign in again".
+
+**The answer is small**, `idTokenExpiresAt` and `signInExpiresAt`, not "who am I": it runs every 15
+minutes and the app already knows who it is.
+
+**Not yet: catching a stolen token.** An old refresh token is simply refused. Ending the whole session
+when an old one comes back (a sign of theft) needs the previous hash kept, and would also catch the
+two-tabs case above, so it is left for later.
+
+**Tests.** 12 cases were run against the running app on 2026-12-23: the swap, the old token again, two
+tabs at once, ran out, turned off, password changed, a school open, its membership suspended, and
+after sign-out. There are no automated tests.
 
 ## Set up the school  ·  #8
 

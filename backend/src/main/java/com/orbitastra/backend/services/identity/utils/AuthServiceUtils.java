@@ -221,6 +221,7 @@ public class AuthServiceUtils {
      * is saved.
      *
      * Used by:
+     * - refresh()
      * - signIn()
      * - verifyEmail()
      */
@@ -237,6 +238,7 @@ public class AuthServiceUtils {
      * nobody can try them all.
      *
      * Used by:
+     * - refresh()
      * - signIn()
      * - signOut()
      * - verifyEmail()

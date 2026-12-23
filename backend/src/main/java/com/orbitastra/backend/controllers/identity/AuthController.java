@@ -20,6 +20,7 @@ import com.orbitastra.backend.dto.identity.auth.request.SignInRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SignUpRequest;
 import com.orbitastra.backend.dto.identity.auth.request.VerifyEmailRequest;
 import com.orbitastra.backend.dto.identity.auth.response.MeResponse;
+import com.orbitastra.backend.dto.identity.auth.response.RefreshResponse;
 import com.orbitastra.backend.dto.identity.auth.response.SignUpResponse;
 import com.orbitastra.backend.services.identity.AuthService;
 import com.orbitastra.backend.services.identity.SignedIn;
@@ -64,7 +65,7 @@ public class AuthController {
     @PostMapping("/verify-email")
     public ResponseEntity<MeResponse> verifyEmail(@Valid @RequestBody VerifyEmailRequest request, HttpServletRequest httpRequest) {
         SignedIn signedIn = authService.verifyEmail(request, httpRequest.getHeader(HttpHeaders.USER_AGENT), httpRequest.getRemoteAddr());
-        return withSignInCookies(signedIn, httpRequest);
+        return withSignInCookies(signedIn, httpRequest, signedIn.me());
     }
 
     /**
@@ -118,7 +119,21 @@ public class AuthController {
     @PostMapping("/sign-in")
     public ResponseEntity<MeResponse> signIn(@Valid @RequestBody SignInRequest request, HttpServletRequest httpRequest) {
         SignedIn signedIn = authService.signIn(request, httpRequest.getHeader(HttpHeaders.USER_AGENT), httpRequest.getRemoteAddr());
-        return withSignInCookies(signedIn, httpRequest);
+        return withSignInCookies(signedIn, httpRequest, signedIn.me());
+    }
+
+    /**
+     * Endpoint #7 — stay signed in. No body: the session comes from the refreshtoken cookie. Sets
+     * both cookies again. A refusal clears no cookie, so a second tab refreshing at the same moment
+     * does not sign out the first.
+     */
+    @PostMapping("/refresh")
+    public ResponseEntity<RefreshResponse> refresh(
+            @CookieValue(name = REFRESH_COOKIE_NAME, required = false) String refreshToken,
+            HttpServletRequest httpRequest) {
+        SignedIn signedIn = authService.refresh(refreshToken);
+        return withSignInCookies(signedIn, httpRequest,
+                new RefreshResponse(signedIn.idTokenExpiresAt(), signedIn.refreshTokenExpiresAt()));
     }
 
     /**
@@ -130,7 +145,7 @@ public class AuthController {
         String accountDocsId = idToken.claim(httpRequest, AuthService.ACCOUNT_CLAIM);
         String sessionDocsId = idToken.claim(httpRequest, AuthService.SESSION_CLAIM);
         SignedIn signedIn = authService.setupSchool(accountDocsId, sessionDocsId, request);
-        return withSignInCookies(signedIn, httpRequest);
+        return withSignInCookies(signedIn, httpRequest, signedIn.me());
     }
 
     /**
@@ -138,11 +153,12 @@ public class AuthController {
      * refresh token, only the idtoken is set.
      *
      * Used by:
+     * - refresh()
      * - setupSchool()
      * - signIn()
      * - verifyEmail()
      */
-    private ResponseEntity<MeResponse> withSignInCookies(SignedIn signedIn, HttpServletRequest httpRequest) {
+    private <T> ResponseEntity<T> withSignInCookies(SignedIn signedIn, HttpServletRequest httpRequest, T body) {
 
         // Secure only over HTTPS: a browser drops a Secure cookie on a plain http:// page, so in
         // development the cookies would never arrive.
@@ -160,7 +176,7 @@ public class AuthController {
         if (signedIn.refreshToken() == null) {
             return ResponseEntity.ok()
                     .header(HttpHeaders.SET_COOKIE, idCookie.toString())
-                    .body(signedIn.me());
+                    .body(body);
         }
 
         ResponseCookie refreshCookie = ResponseCookie.from(REFRESH_COOKIE_NAME, signedIn.refreshToken())
@@ -174,6 +190,6 @@ public class AuthController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, idCookie.toString())
                 .header(HttpHeaders.SET_COOKIE, refreshCookie.toString())
-                .body(signedIn.me());
+                .body(body);
     }
 }

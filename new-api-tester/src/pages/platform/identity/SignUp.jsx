@@ -6,7 +6,7 @@ import { Button, Card, Field, Input } from '../../../components/ui/Kit.jsx'
 /**
  * Identity / Sign up. Endpoint #1 — a school owner makes their own login — and #2, entering the
  * emailed code, which finishes it and signs them in — #4, signing in again later — #5, who is
- * signed in now — and #6, signing out.
+ * signed in now — #6, signing out — #7, staying signed in — and #8, setting up the school.
  *
  * No school is needed, which is why it is on the platform side: at this point there is none.
  *
@@ -353,6 +353,16 @@ function WhoAmI() {
       : { ok: false, title: result.bodyJson?.code || 'No answer', text: result.bodyJson?.message || 'Nothing came back. Is the backend running on 3456?' })
   }
 
+  const refresh = async () => {
+    setAsking(true)
+    const result = await call('refresh', { label: 'Stay signed in' })
+    setAsking(false)
+    const body = result.bodyJson
+    setAnswer(result.ok
+      ? { ok: true, title: 'Cookies swapped for new ones', text: `The new idtoken works until ${new Date(body.idTokenExpiresAt).toLocaleTimeString()}.\nThis sign-in now lasts until ${new Date(body.signInExpiresAt).toLocaleDateString()}, unless it is used again before then.` }
+      : { ok: false, title: body?.code || 'No answer', text: body?.message || 'Nothing came back. Is the backend running on 3456?' })
+  }
+
   const ask = async () => {
     setAsking(true)
     const result = await call('who-am-i', { label: 'Who am I' })
@@ -377,7 +387,7 @@ function WhoAmI() {
     <Card
       title="Who am I"
       description="Who this browser is signed in as, and every school they belong to. Sign out ends this browser's session."
-      action={<><EndpointTag id="who-am-i" name="Who am I" /> <EndpointTag id="sign-out" name="Sign out" /></>}
+      action={<><EndpointTag id="who-am-i" name="Who am I" /> <EndpointTag id="refresh" name="Stay signed in" /> <EndpointTag id="sign-out" name="Sign out" /></>}
     >
       <div className="stack">
         {answer ? (
@@ -391,6 +401,7 @@ function WhoAmI() {
         <div className="toolbar">
           <span className="toolbar-spacer" />
           <Button onClick={signOut} busy={asking}>Sign out</Button>
+          <Button onClick={refresh} busy={asking}>Stay signed in</Button>
           <Button onClick={ask} busy={asking}>Who am I</Button>
         </div>
       </div>

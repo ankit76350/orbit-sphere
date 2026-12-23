@@ -501,6 +501,102 @@ public class AuthService {
     }
 
     /**
+     * Endpoint #7 — stay signed in. Swaps both cookies for new ones. The app calls it quietly when
+     * the 15-minute idtoken is about to run out.
+     *
+     * <p><b>This is where changes reach a device that is already signed in.</b> A sign-out, a new
+     * password, a login turned off, or a school membership that has ended all take effect here.
+     *
+     * <p><b>The refresh token is swapped on every call</b>, so an old copy stops working. The sign-in
+     * is extended to 30 days from now: somebody who uses the app at least once a month stays signed in.
+     *
+     * <p><b>A refusal writes nothing and clears no cookie.</b> Two tabs can refresh at the same moment
+     * with the same token; the second is refused, but the browser already holds the first one's new
+     * cookies, so clearing them would sign out a person who is fine.
+     *
+     * @param refreshToken the refreshtoken cookie, or null when there is none
+     */
+    @Transactional
+    public SignedIn refresh(String refreshToken) {
+
+        //! Step 1 - there has to be a refresh cookie
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw ApiException.unauthorized("SESSION_ENDED",
+                    "This browser is not signed in, or the sign-in has ended. Sign in again.");
+        }
+
+        //! Step 2 - its session must still be open. A token that was already swapped finds nothing.
+        // TODO: read auth session
+        AuthSession session = sessions.findByRefreshTokenHash(utils.hashRefreshToken(refreshToken)).orElse(null);
+        Instant now = Instant.now();
+        boolean sessionOpen = session != null
+                && Boolean.TRUE.equals(session.getActive())
+                && now.isBefore(session.getExpiresAt());
+
+        //! Step 3 - the account must exist, and its password must not have changed since sign-in
+        // TODO: read user account
+        UserAccount account = sessionOpen ? accounts.findById(session.getUserAccountDocsId()).orElse(null) : null;
+        boolean startedBeforePasswordChange = account != null
+                && account.getPasswordChangedAt() != null
+                && session.getAuthenticatedAt().isBefore(account.getPasswordChangedAt());
+        if (account == null || startedBeforePasswordChange) {
+            log.info("[refresh] Step 1: Refused, the session is unknown, ended or out of date");
+            throw ApiException.unauthorized("SESSION_ENDED",
+                    "This sign-in has ended: you signed out, it ran out, it was replaced, or the "
+                            + "password was changed. Sign in again.");
+        }
+        log.info("[refresh] Step 1: Refreshing session {} of account {}", session.getId(), account.getId());
+
+        //! Step 4 - a login the platform has turned off cannot be used
+        if (account.getStatus() == UserAccountStatus.SUSPENDED
+                || account.getStatus() == UserAccountStatus.DISABLED) {
+            throw ApiException.forbidden("ACCOUNT_NOT_ACTIVE",
+                    "This login has been turned off. Contact support.");
+        }
+
+        //! Step 5 - the open school must still be allowed. If its membership is no longer ACTIVE,
+        //! the school is closed in this session; they stay signed in, with no school open.
+        SchoolMembership opened = null;
+        if (session.getSchoolMembershipDocsId() != null) {
+            // TODO: read school membership
+            opened = memberships.findById(session.getSchoolMembershipDocsId())
+                    .filter(one -> account.getId().equals(one.getUserAccountDocsId()))
+                    .filter(one -> one.getStatus() == MembershipStatus.ACTIVE)
+                    .orElse(null);
+            if (opened == null) {
+                log.info("[refresh] Step 2: The open school is no longer allowed, closing it");
+                session.setSchoolId(null);
+                session.setSchoolMembershipDocsId(null);
+            }
+        }
+
+        //! Step 6 - a new refresh token, and 30 more days
+        String newRefreshToken = utils.newRefreshToken();
+        Instant signInEnds = now.plus(SIGN_IN_LASTS);
+        session.setRefreshTokenHash(utils.hashRefreshToken(newRefreshToken));
+        session.setLastSeenAt(now);
+        session.setExpiresAt(signInEnds);
+        // TODO: update auth session
+        sessions.save(session);
+
+        //! Step 7 - a new idtoken, with the school and staff id when a school is open
+        Map<String, String> claims = new HashMap<>();
+        claims.put(ACCOUNT_CLAIM, account.getId());
+        claims.put(SESSION_CLAIM, session.getId());
+        if (opened != null) {
+            claims.put(CurrentSchoolResolver.SCHOOL_CLAIM, opened.getSchoolId());
+            if (opened.getPersonType() == PersonType.STAFF) {
+                claims.put(CurrentUserResolver.STAFF_CLAIM, opened.getPersonDocsId());
+            }
+        }
+        Instant idTokenEnds = now.plus(ID_TOKEN_LASTS);
+        String idToken = idTokens.sign(claims, now, idTokenEnds);
+
+        // No "who am I" here: refresh runs every 15 minutes and the app already knows.
+        return new SignedIn(null, idToken, idTokenEnds, newRefreshToken, signInEnds);
+    }
+
+    /**
      * Endpoint #8 — a signed-in owner sets up their school. Makes the school, its roles and number
      * sequences, a free trial, the owner's Staff record and their membership, and opens that school
      * in this session.

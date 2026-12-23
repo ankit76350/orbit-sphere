@@ -249,6 +249,39 @@
        "response": []
       },
       {
+       "name": "Refresh",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "const b = pm.response.json();",
+           "pm.test('says when to refresh again', () => pm.expect(b.idTokenExpiresAt).to.be.a('string'));",
+           "pm.test('a new refresh cookie was set', () => pm.expect(pm.response.headers.all().some(h => h.key.toLowerCase() === 'set-cookie' && /^refreshtoken=./.test(h.value))).to.be.true);"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+         "raw": "{{baseUrl}}/auth/refresh",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "auth",
+          "refresh"
+         ]
+        },
+        "description": "**POST** `/auth/refresh` — endpoint #7 of the identity plan.\n\n**Stay signed in.** Swaps both cookies for new ones. The app calls it quietly when the 15-minute\n`idtoken` is about to run out. **No body**: the session comes from the `refreshtoken` cookie.\n\n- **The refresh token is swapped every time**, so an old copy stops working: `401 SESSION_ENDED`.\n- **The sign-in is extended to 30 days from now**, so somebody who uses the app at least once a month\n  stays signed in.\n- **This is where changes reach a signed-in device**: a sign-out, a new password or a login turned off\n  are refused here; a school membership that is no longer `ACTIVE` closes that school, and they stay\n  signed in with no school open.\n- **A refusal clears no cookie.** Two tabs refreshing at the same moment: one gets 200, the other 401,\n  and the browser keeps the first one's new cookies.\n\n### Test cases\n\nThere is no body, so the cases are here.\n\n| # | Case | Expect | How |\n|---|---|---|---|\n| 01 | SIGNED IN | `200 OK` | Run Verify Email or Sign In first. OUT: idTokenExpiresAt (15 minutes) and signInExpiresAt (30 days). Both cookies are new. |\n| 02 | THE SAME TOKEN TWICE | `401 SESSION_ENDED` | The first call swapped it. Postman keeps the new cookie, so copy the old value by hand. |\n| 03 | NO COOKIE | `401 SESSION_ENDED` | Never signed in, or cookies cleared. |\n| 04 | AFTER SIGN OUT | `401 SESSION_ENDED` | Run Sign Out, then this. |\n| 05 | LOGIN TURNED OFF | `403 ACCOUNT_NOT_ACTIVE` | The account is SUSPENDED or DISABLED. |\n| 06 | SCHOOL ACCESS ENDED | `200 OK` | The open school's membership is no longer ACTIVE. OUT: the new idtoken has no schoolId; they stay signed in. |\n"
+       },
+       "response": []
+      },
+      {
        "name": "Sign Out",
        "event": [
         {

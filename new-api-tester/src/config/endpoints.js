@@ -19432,6 +19432,64 @@ for \`app.signup.trial-days\` (30), at price 0, not renewing. The subscription m
       ],
     },
     {
+      id: "refresh",
+      name: "Refresh",
+      method: "POST",
+      path: "/auth/refresh",
+      status: 'live',
+      summary: "Stay signed in: swaps both cookies for new ones.",
+      schoolSurface: false,
+      docs: `**POST** \`/auth/refresh\` — endpoint #7 of the identity plan.
+
+**Stay signed in.** Swaps both cookies for new ones. The app calls it quietly when the 15-minute
+\`idtoken\` is about to run out. **No body**: the session comes from the \`refreshtoken\` cookie.
+
+- **The refresh token is swapped every time**, so an old copy stops working: \`401 SESSION_ENDED\`.
+- **The sign-in is extended to 30 days from now**, so somebody who uses the app at least once a month
+  stays signed in.
+- **This is where changes reach a signed-in device**: a sign-out, a new password or a login turned off
+  are refused here; a school membership that is no longer \`ACTIVE\` closes that school, and they stay
+  signed in with no school open.
+- **A refusal clears no cookie.** Two tabs refreshing at the same moment: one gets 200, the other 401,
+  and the browser keeps the first one's new cookies.
+`,
+      pathParams: [],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: false,
+      body: null,
+      successStatus: 200,
+      successNote: "Sets new idtoken and refreshtoken cookies.",
+      responseFields: ["idTokenExpiresAt", "signInExpiresAt"],
+      captures: [],
+      errors: [
+        { status: 401, code: "SESSION_ENDED", when: "No refresh cookie, or the sign-in has ended: signed out, ran out, replaced, or the password changed." },
+        { status: 403, code: "ACCOUNT_NOT_ACTIVE", when: "The login was turned off." },
+      ],
+      examples: [
+        { id: "01", name: "SIGNED IN", expect: "200 OK",
+          notes: `Run Verify Email or Sign In first.
+    OUT: idTokenExpiresAt (15 minutes) and signInExpiresAt (30 days). Both cookies are new.`,
+          body: null },
+        { id: "02", name: "THE SAME TOKEN TWICE", expect: "401 SESSION_ENDED",
+          notes: `The first call swapped it. Postman keeps the new cookie, so copy the old value by hand.`,
+          body: null },
+        { id: "03", name: "NO COOKIE", expect: "401 SESSION_ENDED",
+          notes: `Never signed in, or cookies cleared.`,
+          body: null },
+        { id: "04", name: "AFTER SIGN OUT", expect: "401 SESSION_ENDED",
+          notes: `Run Sign Out, then this.`,
+          body: null },
+        { id: "05", name: "LOGIN TURNED OFF", expect: "403 ACCOUNT_NOT_ACTIVE",
+          notes: `The account is SUSPENDED or DISABLED.`,
+          body: null },
+        { id: "06", name: "SCHOOL ACCESS ENDED", expect: "200 OK",
+          notes: `The open school's membership is no longer ACTIVE.
+    OUT: the new idtoken has no schoolId; they stay signed in.`,
+          body: null },
+      ],
+    },
+    {
       id: "who-am-i",
       name: "Who Am I",
       method: "GET",
