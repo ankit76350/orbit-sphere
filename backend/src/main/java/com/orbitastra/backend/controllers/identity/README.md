@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**Eight of eighteen are built: [#1 sign up](#e1), [#2 enter the code](#e2), [#3 send a new code](#e3), [#4 sign in](#e4), [#5 who am I](#e5), [#6 sign out](#e6), [#7 stay signed in](#e7) and [#8 set up the school](#e8).** The rest are planned and are built one at a time, in
+**Nine of eighteen are built: [#1 sign up](#e1), [#2 enter the code](#e2), [#3 send a new code](#e3), [#4 sign in](#e4), [#5 who am I](#e5), [#6 sign out](#e6), [#7 stay signed in](#e7), [#8 set up the school](#e8) and [#9 forgot password](#e9).** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -67,7 +67,7 @@ quote them.
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 8 of them. |
+| **built** | It exists and answers. 9 of them. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -99,7 +99,7 @@ All by email, because SMS costs money.
 
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
-| <a id="t9"></a>#9 — planned | [`POST /auth/forgot-password`](#e9) | **Forgot password.** Emails a reset code. The answer is always the same, whether or not the email has an account. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
+| <a id="t9"></a>#9 — **built** | [`POST /auth/forgot-password`](#e9) | **Forgot password.** Emails a reset code. Says whether a code was sent, or how long to wait. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t10"></a>#10 — planned | [`POST /auth/reset-password`](#e10) | **Choose a new password** with the code. Every device is signed out, then this one is signed in. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t11"></a>#11 — planned | [`POST /auth/change-password`](#e11) | **Change password** while signed in. Every **other** device is signed out. | [`user_accounts`](../../models/identity/UserAccount.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 
@@ -132,7 +132,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 |---|---|---|---|
 | **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1–#7 built | done |
 | **2** | The owner sets up their school, starts a trial and has full access | #8 built | done |
-| **3** | Forgot and change password | #9, #10, #11 | |
+| **3** | Forgot and change password | #9 built; #10, #11 | part |
 | **4** | Staff join by invite, and the admin manages access | #12–#17 | |
 | **5** | Every school endpoint needs a sign-in | no new endpoint: the guard is switched on, `/local-user` becomes development-only, and the API tester's Sign in uses #4 | |
 | **6** | Your own platform sign-in | #18 | |
@@ -195,8 +195,9 @@ refused within a minute of the last or after five in an hour.
 ### Never say which part was wrong
 
 `INVALID_CREDENTIALS` covers an unknown email and a wrong password. `CODE_INVALID` covers wrong, used,
-expired and out of tries. [#9](#e9) always gives the same answer. Sign-up and [#3](#e3) are the exceptions: sign-up has to
-say that an email is taken, and #3 says whether a code was sent or how long to wait.
+expired and out of tries. Sign-up, [#3](#e3) and [#9](#e9) are the exceptions: sign-up has to say that an email is taken,
+and #3 and #9 say whether a code was sent or how long to wait (decided 2026-12-23: no answer that
+pretends).
 
 ### Email in development costs nothing
 
@@ -977,7 +978,7 @@ School endpoint called with the new cookie. There are no automated tests.
 ## Forgot and change password  ·  #9–#11
 
 <a id="e9"></a>
-**[#9](#t9) · `POST /auth/forgot-password`** — planned
+**[#9](#t9) · `POST /auth/forgot-password`** — built
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail`, `status` — a code is made only for an `ACTIVE` account
 - [`one_time_codes`](../../models/identity/OneTimeCode.java) — *insert or updates*: `purpose` = `RESET_PASSWORD`, `codeHash`, `expiresAt` and the count
@@ -993,11 +994,18 @@ School endpoint called with the new cookie. There are no automated tests.
 }
 </pre></td>
 <td><pre>
-200 OK — always
+200 OK
 
 {
-  "nextStep": "If that email has an account, a code is on its way."
+  "codeSent": true,
+  "nextStep": "We sent a new 6-digit code to
+               sunita@gmail.com. It works for 15 minutes. ..."
 }
+
+codeSent false — no ACTIVE account with that email
+
+400 VALIDATION_FAILED        — no email, or not an email
+429 CODE_REQUESTED_TOO_OFTEN — "try again in 57 second(s)"
 </pre></td>
 </tr>
 </table>
@@ -1008,7 +1016,19 @@ School endpoint called with the new cookie. There are no automated tests.
 |---|---|---|
 | `emailAddress` | **yes** | Where the code goes. Somebody with no email asks their school for a code, [#14](#e14). |
 
+**It is [#3](#e3) with `purpose` = `RESET_PASSWORD`.** `forgotPassword` runs `resendCode`, so the two
+give the same answers and keep the same limits (one a minute, five an hour). The code works for 15
+minutes. The app calls #9 from "Forgot password?", and #3 for "Send a new code" on the next screen.
+
+**The answer is truthful, not "if that email has an account…"** (decided 2026-12-23). It shows whether an
+email has an active account, as sign-up already does; the limits stop anybody filling an inbox.
+`PENDING_VERIFICATION`, `SUSPENDED` and `DISABLED` accounts get `codeSent: false`.
+
 **No phone, because SMS costs money in India.** It comes later, when there are paying schools.
+
+**Tests.** 7 cases were run against the running app on 2026-12-23: an unverified account, an active one
+(capitals in the email), again at once (429), no account, empty, not an email, and a suspended account.
+There are no automated tests.
 
 <a id="e10"></a>
 **[#10](#t10) · `POST /auth/reset-password`** — planned

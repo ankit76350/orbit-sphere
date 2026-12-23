@@ -255,6 +255,46 @@
        "response": []
       },
       {
+       "name": "Forgot Password",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 or 429 as documented', () => pm.expect(pm.response.code).to.be.oneOf([200, 429]));",
+           "if (pm.response.code === 200) pm.test('says whether a code went out', () => pm.expect(pm.response.json().codeSent).to.be.a('boolean'));"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"emailAddress\": \"{{signUpEmail}}\"\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /auth/forgot-password\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//\n//  The body above uses the email Sign Up remembered in {{signUpEmail}}.\n//  Finish Verify Email first: only an ACTIVE account gets a code.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n// 01  AN ACTIVE ACCOUNT                                -> 200 OK\n//     codeSent true. The code is in the server log and works for 15 minutes.\n//\n// ---------------------------------------------------------------------------\n// 02  AGAIN AT ONCE                                    -> 429 CODE_REQUESTED_TOO_OFTEN\n//     Says how many seconds to wait. Nothing is sent.\n//\n// ---------------------------------------------------------------------------\n// 03  AN EMAIL WITH NO ACCOUNT                         -> 200 OK\n//     codeSent false, with the reason.\n// {\n//   \"emailAddress\": \"nobody.here@example.com\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 04  NOT AN EMAIL                                     -> 400 VALIDATION_FAILED\n//     A phone number is not taken here.\n// {\n//   \"emailAddress\": \"9876501234\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 05  EMPTY                                            -> 400 VALIDATION_FAILED\n// {}\n//"
+        },
+        "url": {
+         "raw": "{{baseUrl}}/auth/forgot-password",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "auth",
+          "forgot-password"
+         ]
+        },
+        "description": "**POST** `/auth/forgot-password` — endpoint #9 of the identity plan.\n\n**Emails a 6-digit code to choose a new password.** The code works for 15 minutes and is used by\nreset-password (#10, not built yet).\n\n| Field | | |\n|---|---|---|\n| `emailAddress` | required | the account's email |\n\nThe same as Resend Code with `purpose` = `RESET_PASSWORD`, and the same answers: `codeSent: true` when a\ncode went out, `codeSent: false` when there is no ACTIVE account with that email, or\n`429 CODE_REQUESTED_TOO_OFTEN` with how long to wait. One code a minute, five an hour.\n\nIn development the code is in the server log.\n"
+       },
+       "response": []
+      },
+      {
        "name": "Who Am I",
        "event": [
         {

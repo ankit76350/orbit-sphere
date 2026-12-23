@@ -134,6 +134,27 @@ function SignIn({ onSignedIn }) {
 
   const set = (key) => (event) => setForm({ ...form, [key]: event.target.value })
 
+  const [asking, setAsking] = useState(false)
+
+  // #9. Sends whatever is in the login box, even a phone or nothing, so those refusals can be tried.
+  const forgot = async () => {
+    setErrors({})
+    setAsking(true)
+    const result = await call('forgot-password', {
+      label: 'Forgot password',
+      body: { emailAddress: form.login || undefined },
+    })
+    setAsking(false)
+    const body = result.bodyJson
+    setAnswer({
+      ok: result.ok && body?.codeSent,
+      title: result.ok ? (body.codeSent ? 'Reset code sent' : 'No code sent') : body?.code || 'No answer',
+      text: result.ok
+        ? `${body.nextStep}\nChoosing the new password is reset-password (#10), not built yet.`
+        : body?.fieldErrors?.emailAddress?.[0] || body?.message || 'Nothing came back. Is the backend running on 3456?',
+    })
+  }
+
   const submit = async (event) => {
     event.preventDefault()
     setErrors({})
@@ -169,7 +190,7 @@ function SignIn({ onSignedIn }) {
     <Card
       title="Sign in"
       description="An email or phone, and the password. Opens the school used most recently."
-      action={<EndpointTag id="sign-in" name="Sign in" look="primary" />}
+      action={<><EndpointTag id="sign-in" name="Sign in" look="primary" /> <EndpointTag id="forgot-password" name="Forgot password?" /></>}
     >
       <form className="stack" onSubmit={submit} noValidate>
         <div className="field-grid">
@@ -192,6 +213,7 @@ function SignIn({ onSignedIn }) {
 
         <div className="toolbar">
           <span className="toolbar-spacer" />
+          <Button onClick={forgot} busy={asking}>Forgot password?</Button>
           <Button look="primary" type="submit" busy={sending}>Sign in</Button>
         </div>
       </form>

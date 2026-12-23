@@ -24,6 +24,7 @@ import com.orbitastra.backend.common.text.TextHelper;
 import com.orbitastra.backend.common.current.CurrentSchoolResolver;
 import com.orbitastra.backend.common.current.CurrentUserResolver;
 import com.orbitastra.backend.dto.core.platform.request.SchoolCreateRequest;
+import com.orbitastra.backend.dto.identity.auth.request.ForgotPasswordRequest;
 import com.orbitastra.backend.dto.identity.auth.request.ResendCodeRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SchoolSetupRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SignInRequest;
@@ -364,7 +365,8 @@ public class AuthService {
             String nextStep = purpose == OneTimeCodePurpose.VERIFY_EMAIL
                     ? "No code was sent: this email is not waiting for a sign-up code. Sign in if you "
                             + "already finished signing up, or sign up first."
-                    : "No code was sent: this email does not belong to an active account.";
+                    : "No code was sent: this email does not belong to an active account. If you never "
+                            + "finished signing up, sign up again.";
             return new ResendCodeResponse(false, nextStep);
         }
 
@@ -410,6 +412,20 @@ public class AuthService {
                     + "log. It works for " + minutes + " minutes. Any code before it no longer works.";
         }
         return new ResendCodeResponse(sent || !emails.isEnabled(), nextStep);
+    }
+
+    /**
+     * Endpoint #9 — forgot password. Emails a 6-digit code (15 minutes) to an ACTIVE account, to
+     * use with reset-password (#10).
+     *
+     * <p>The same work as asking #3 for a RESET_PASSWORD code, so it runs that, with the same answers:
+     * {@code codeSent} true or false with the reason, or 429 CODE_REQUESTED_TOO_OFTEN with how long
+     * to wait. Two copies would drift apart.
+     */
+    @Transactional
+    public ResendCodeResponse forgotPassword(ForgotPasswordRequest request) {
+        log.info("[forgotPassword] Step 1: Asking for a reset code");
+        return resendCode(new ResendCodeRequest(request.emailAddress(), OneTimeCodePurpose.RESET_PASSWORD));
     }
 
     /**

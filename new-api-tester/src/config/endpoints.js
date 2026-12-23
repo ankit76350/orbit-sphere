@@ -19360,6 +19360,68 @@ screens work straight away. With no \`ACTIVE\` membership, nothing opens: \`curr
       ],
     },
     {
+      id: "forgot-password",
+      name: "Forgot Password",
+      method: "POST",
+      path: "/auth/forgot-password",
+      status: 'live',
+      summary: "Emails a code to choose a new password. Says if it was sent, or how long to wait.",
+      schoolSurface: false,
+      docs: `**POST** \`/auth/forgot-password\` — endpoint #9 of the identity plan.
+
+**Emails a 6-digit code to choose a new password.** The code works for 15 minutes and is used by
+reset-password (#10, not built yet).
+
+| Field | | |
+|---|---|---|
+| \`emailAddress\` | required | the account's email |
+
+The same as Resend Code with \`purpose\` = \`RESET_PASSWORD\`, and the same answers: \`codeSent: true\` when a
+code went out, \`codeSent: false\` when there is no ACTIVE account with that email, or
+\`429 CODE_REQUESTED_TOO_OFTEN\` with how long to wait. One code a minute, five an hour.
+
+In development the code is in the server log.
+`,
+      bodyNotes: "No cookie needed. In development the code is in the server log.",
+      requiredFields: ["emailAddress"],
+      pathParams: [],
+      queryParams: [],
+      headers: [{ key: "Content-Type", value: "application/json", enabled: true }],
+      bodyAllowed: true,
+      body: `{
+  "emailAddress": "owner.one@example.com"
+}`,
+      successStatus: 200,
+      successNote: "codeSent says whether a code went out.",
+      responseFields: ["codeSent", "nextStep"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "No email, or not an email." },
+        { status: 429, code: "CODE_REQUESTED_TOO_OFTEN", when: "Within a minute of the last code, or a sixth in an hour. Says how long to wait." },
+      ],
+      examples: [
+        { id: "01", name: "AN ACTIVE ACCOUNT", expect: "200 OK",
+          notes: `codeSent true. The code is in the server log and works for 15 minutes.`,
+          body: null },
+        { id: "02", name: "AGAIN AT ONCE", expect: "429 CODE_REQUESTED_TOO_OFTEN",
+          notes: `Says how many seconds to wait. Nothing is sent.`,
+          body: null },
+        { id: "03", name: "AN EMAIL WITH NO ACCOUNT", expect: "200 OK",
+          notes: `codeSent false, with the reason.`,
+          body: `{
+  "emailAddress": "nobody.here@example.com"
+}` },
+        { id: "04", name: "NOT AN EMAIL", expect: "400 VALIDATION_FAILED",
+          notes: `A phone number is not taken here.`,
+          body: `{
+  "emailAddress": "9876501234"
+}` },
+        { id: "05", name: "EMPTY", expect: "400 VALIDATION_FAILED",
+          notes: ``,
+          body: `{}` },
+      ],
+    },
+    {
       id: "sign-out",
       name: "Sign Out",
       method: "POST",

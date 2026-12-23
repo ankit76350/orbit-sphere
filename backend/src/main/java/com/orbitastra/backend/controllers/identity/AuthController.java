@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.orbitastra.backend.common.current.IdTokenCookie;
+import com.orbitastra.backend.dto.identity.auth.request.ForgotPasswordRequest;
 import com.orbitastra.backend.dto.identity.auth.request.ResendCodeRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SchoolSetupRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SignInRequest;
@@ -121,6 +122,14 @@ public class AuthController {
     @PostMapping("/resend-code")
     public ResponseEntity<ResendCodeResponse> resendCode(@Valid @RequestBody ResendCodeRequest request) {
         return ResponseEntity.ok(authService.resendCode(request));
+    }
+
+    /**
+     * Endpoint #9 — forgot password. 200 says whether a code was sent; 429 says how long to wait.
+     */
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ResendCodeResponse> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        return ResponseEntity.ok(authService.forgotPassword(request));
     }
 
     /**
