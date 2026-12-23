@@ -1,6 +1,7 @@
 package com.orbitastra.backend.services.identity;
 
 import java.time.Instant;
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 
@@ -134,6 +135,73 @@ public class PlatformAuthService {
                         + "If you did not expect this, contact support.");
 
         return new PlatformUserResponse(saved.getId(), saved.getFullName(), saved.getNormalizedEmail(),
-                saved.getPlatformUserSince(), saved.getPlatformUserAddedByDocsId());
+                saved.getPlatformUserSince(), saved.getPlatformUserAddedByDocsId(), saved.getStatus());
+    }
+
+    /**
+     * Endpoint #20 — every platform user, the oldest first. The platform guard has already checked the
+     * caller. There are only ever a few, so it is not paged.
+     */
+    public List<PlatformUserResponse> listPlatformUsers() {
+
+        //! Step 1 - read every platform user
+        log.info("[listPlatformUsers] Step 1: Reading the platform users");
+        // TODO: read user accounts
+        List<UserAccount> platformUsers = accounts.findByPlatformUserTrueOrderByPlatformUserSinceAsc();
+
+        return platformUsers.stream()
+                .map(account -> new PlatformUserResponse(account.getId(), account.getFullName(),
+                        account.getNormalizedEmail(), account.getPlatformUserSince(),
+                        account.getPlatformUserAddedByDocsId(), account.getStatus()))
+                .toList();
+    }
+
+    /**
+     * Endpoint #21 — stop an account being a platform user. The account itself stays: they can still
+     * sign in, they just cannot use the platform pages. It works on their very next request.
+     *
+     * <p>There must always be one ACTIVE platform user left, or nobody could add one again.
+     *
+     * @param removedByDocsId the platform user doing it, from the idtoken
+     */
+    public void removePlatformUser(String removedByDocsId, String userAccountDocsId) {
+
+        //! Step 1 - the account must be a platform user
+        log.info("[removePlatformUser] Step 1: Account {} is removing platform user {}", removedByDocsId,
+                userAccountDocsId);
+        // TODO: read user account
+        UserAccount account = accounts.findById(userAccountDocsId).orElse(null);
+        if (account == null || !Boolean.TRUE.equals(account.getPlatformUser())) {
+            throw ApiException.notFound("PLATFORM_USER_NOT_FOUND",
+                    "There is no platform user with this id.");
+        }
+
+        //! Step 2 - never the last ACTIVE platform user
+        // TODO: read user accounts
+        List<UserAccount> platformUsers = accounts.findByPlatformUserTrueOrderByPlatformUserSinceAsc();
+        long othersActive = platformUsers.stream()
+                .filter(other -> !other.getId().equals(account.getId()))
+                .filter(other -> other.getStatus() == UserAccountStatus.ACTIVE)
+                .count();
+        if (othersActive == 0) {
+            throw ApiException.conflict("LAST_PLATFORM_USER",
+                    "This is the last active platform user, so it cannot be removed. Add another "
+                            + "platform user first.");
+        }
+
+        //! Step 3 - take the flag away
+        account.setPlatformUser(false);
+        account.setPlatformUserSince(null);
+        account.setPlatformUserAddedByDocsId(null);
+        // TODO: update user account
+        accounts.save(account);
+        log.info("[removePlatformUser] Step 3: Account {} is no longer a platform user", account.getId());
+
+        //! Step 4 - tell them by email. Always the LAST thing: an email cannot be taken back.
+        if (account.getNormalizedEmail() != null) {
+            emails.send(account.getNormalizedEmail(), "You are no longer an Orbit Sphere platform user",
+                    "Your account can no longer use the platform pages. You can still sign in.\n\n"
+                            + "If you did not expect this, contact support.");
+        }
     }
 }

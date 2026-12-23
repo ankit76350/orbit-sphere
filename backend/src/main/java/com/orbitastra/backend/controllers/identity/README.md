@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**Thirteen of nineteen are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10), [change password](#e11) — [#18 am I a platform user](#e18), with the guard on `/platform/**`, and [#19 add a platform user](#e19).** The rest are planned and are built one at a time, in
+**Fifteen of twenty-one are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10), [change password](#e11) — [#18 am I a platform user](#e18), with the guard on `/platform/**`, [#19 add](#e19), [#20 list](#e20) and [#21 remove a platform user](#e21).** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -60,14 +60,14 @@ the school is set up" rule, and it needs no new code.
 
 # The endpoints
 
-**The numbers are #1 to #19 and they are not renumbered**, because the code and the Postman collection
+**The numbers are #1 to #21 and they are not renumbered** (#20 and #21 were added 2026-12-23), because the code and the Postman collection
 quote them.
 
 **What the marker in the `#` column means:**
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 13 of them. |
+| **built** | It exists and answers. 15 of them. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -123,6 +123,8 @@ A school inviting its people and managing who can use it. The `/schools/current`
 |---|---|---|---|
 | <a id="t18"></a>#18 — **built** | [`GET /platform/auth/me`](#e18) | **Am I a platform user?** The same check guards every `/platform/**` endpoint. Platform users sign in with [#4](#e4). | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java) |
 | <a id="t19"></a>#19 — **built** | [`POST /platform/users`](#e19) | **Make another platform user.** Only a platform user can. | [`user_accounts`](../../models/identity/UserAccount.java) |
+| <a id="t20"></a>#20 — **built** | [`GET /platform/users`](#e20) | **Every platform user**, the oldest first. | [`user_accounts`](../../models/identity/UserAccount.java) |
+| <a id="t21"></a>#21 — **built** | [`DELETE /platform/users/{userAccountDocsId}`](#e21) | **Stop somebody being a platform user.** Their account stays. Never the last active one. | [`user_accounts`](../../models/identity/UserAccount.java) |
 
 ---
 
@@ -136,7 +138,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | **3** | Forgot and change password | #9, #10, #11 built | done |
 | **4** | Staff join by invite, and the admin manages access | #12–#17 | |
 | **5** | Every school endpoint needs a sign-in | no new endpoint: the guard is switched on, `/local-user` becomes development-only, and the API tester's Sign in uses #4 | |
-| **6** | Platform users, and `/platform/**` guarded | #18, #19 built (done early, 2026-12-23) | done |
+| **6** | Platform users, and `/platform/**` guarded | #18 to #21 built (done early, 2026-12-23) | done |
 
 **Why this order.** The guard comes after phases 1 to 4 on purpose. Switching it on first would lock
 everybody out of the API tester before there is a way back in.
@@ -1385,7 +1387,7 @@ A new idtoken for the school just opened.
 |---|---|---|
 | `schoolMembershipDocsId` | **yes** | One of the rows from [#5](#e5). Not a school id, because one person can be both staff and a parent in one school. |
 
-## Platform users  ·  #18, #19
+## Platform users  ·  #18 to #21
 
 <a id="e18"></a>
 **[#18](#t18) · `GET /platform/auth/me`** — built, with the platform guard
@@ -1511,12 +1513,12 @@ and nothing to accept.
 5. They get an email saying so. They can use the platform pages on their very next request; they do
    not need to sign in again, because the guard reads the account every time.
 
+**The answer also has `status`**, the same as #20: only an ACTIVE account can sign in.
+
 **`platformUserAddedByDocsId` records who did it.** `updatedByDocsId` cannot: every write in this
 backend is audited as `SYSTEM_PLATFORM`. For the first platform user, set by hand, it is empty.
 
-**Taking the flag away is not built.** For now, set `platformUser` to false by hand in MongoDB; it
-works on that person's next request. If an endpoint for it is added later, it must refuse to remove
-the last platform user.
+**Taking the flag away is [#21](#e21).**
 
 **Tests.** 13 cases were run against a copy of the app on 2026-12-23: not signed in (401), a normal
 login (403), empty and not-an-email (400), no account (404), an unverified account and a suspended one
@@ -1525,3 +1527,103 @@ same again and your own email (409 with the date), the new platform user using `
 the same session (200), the new platform user adding another (200, the right `addedBy`), and a
 platform user whose flag was taken away (403). The database counts were the same before and after.
 There are no automated tests.
+
+<a id="e20"></a>
+**[#20](#t20) · `GET /platform/users`** — built
+
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: every account with `platformUser` = true
+
+### Request and response
+
+<table>
+<tr><th align="left">Request</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+No body.
+Needs the idtoken cookie
+of a platform user.
+</pre></td>
+<td><pre>
+200 OK
+
+[
+  {
+    "userAccountDocsId": "6765a1f0c2b3d4e5f6a7b8c9",
+    "fullName": "Sunita Rao",
+    "emailAddress": "sunita@gmail.com",
+    "platformUserSince": "2026-12-23T06:20:00Z",
+    "platformUserAddedByDocsId": null,
+    "status": "ACTIVE"
+  },
+  {
+    "userAccountDocsId": "6765a1f0c2b3d4e5f6a7b8d1",
+    "fullName": "Ravi Kumar",
+    "emailAddress": "ravi@gmail.com",
+    "platformUserSince": "2026-12-23T10:15:00Z",
+    "platformUserAddedByDocsId": "6765a1f0c2b3d4e5f6a7b8c9",
+    "status": "ACTIVE"
+  }
+]
+
+401 NOT_SIGNED_IN          (the guard)
+403 NOT_PLATFORM_USER      (the guard)
+</pre></td>
+</tr>
+</table>
+
+**Every platform user, the oldest first.** Not paged: there are only ever a few. `platformUserAddedByDocsId`
+is null for the first one, who was set by hand. A suspended platform user is listed with their
+`status`; they cannot sign in, so they cannot use the platform pages.
+
+**Index.** `account_platform_user` on `platformUserSince`, partial on `platformUser` = true, so it holds
+only the platform users, however many accounts there are. Built with `app.mongo.sync-indexes=true`,
+like every other index.
+
+<a id="e21"></a>
+**[#21](#t21) · `DELETE /platform/users/{userAccountDocsId}`** — built
+
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: the account and every platform user; *updates*: `platformUser` = false, `platformUserSince` and `platformUserAddedByDocsId` cleared
+
+### Request and response
+
+<table>
+<tr><th align="left">Request</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+No body. The id is from #20.
+Needs the idtoken cookie
+of a platform user.
+</pre></td>
+<td><pre>
+204 No Content
+
+401 NOT_SIGNED_IN          (the guard)
+403 NOT_PLATFORM_USER      (the guard)
+404 PLATFORM_USER_NOT_FOUND
+409 LAST_PLATFORM_USER
+</pre></td>
+</tr>
+</table>
+
+**It removes the platform user, not the account.** They can still sign in, change their password and
+use any school they belong to. They just cannot use the platform pages, from their very next request:
+the guard reads the account every time, so no sign-out is needed.
+
+**The checks, in order:**
+
+1. No account with that id, or it is not a platform user → `404 PLATFORM_USER_NOT_FOUND`.
+2. **No other ACTIVE platform user** → `409 LAST_PLATFORM_USER`. Without one, nobody could ever add a
+   platform user again except by hand in the database. A suspended platform user does not count,
+   because they cannot sign in.
+3. Saved: `platformUser` = false; `platformUserSince` and `platformUserAddedByDocsId` cleared.
+4. They get an email saying so.
+
+**Removing yourself is allowed**, when another active platform user is left.
+
+**Tests for #20 and #21.** 18 cases were run on 2026-12-23 against a copy of the app using a separate,
+empty database (so the real platform users did not count), dropped afterwards: not signed in (401), a
+normal login on both (403), the list with one and with two (oldest first), removing the only one (409),
+an unknown id and an account that is not a platform user (404), removing yourself while the only other
+one is suspended (409), removing another (204, the flag cleared, the email sent, their next request
+403, they can still sign in), the removed one added again and then removing the one who added them
+(204), and the last one removing themself (409). There are no automated tests.

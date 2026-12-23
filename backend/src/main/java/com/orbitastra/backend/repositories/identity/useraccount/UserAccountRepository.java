@@ -1,5 +1,6 @@
 package com.orbitastra.backend.repositories.identity.useraccount;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.mongodb.repository.MongoRepository;
@@ -19,4 +20,7 @@ public interface UserAccountRepository extends MongoRepository<UserAccount, Stri
 
     /** The account with this phone. Tidy the phone first: "+919876543210". */
     Optional<UserAccount> findByNormalizedPhone(String normalizedPhone);
+
+    /** Every platform user, the oldest first. */
+    List<UserAccount> findByPlatformUserTrueOrderByPlatformUserSinceAsc();
 }

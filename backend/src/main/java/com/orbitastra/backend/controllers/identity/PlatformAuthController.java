@@ -1,7 +1,11 @@
 package com.orbitastra.backend.controllers.identity;
 
+import java.util.List;
+
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -54,5 +58,26 @@ public class PlatformAuthController {
             HttpServletRequest httpRequest) {
         String addedByDocsId = idToken.claim(httpRequest, AuthService.ACCOUNT_CLAIM);
         return ResponseEntity.ok(platformAuthService.addPlatformUser(addedByDocsId, request));
+    }
+
+    /**
+     * Endpoint #20 — every platform user, the oldest first. 200 with the list. The guard answers 401
+     * NOT_SIGNED_IN and 403 NOT_PLATFORM_USER first.
+     */
+    @GetMapping("/users")
+    public ResponseEntity<List<PlatformUserResponse>> listPlatformUsers() {
+        return ResponseEntity.ok(platformAuthService.listPlatformUsers());
+    }
+
+    /**
+     * Endpoint #21 — stop an account being a platform user; the account stays. 204; 404
+     * PLATFORM_USER_NOT_FOUND; 409 LAST_PLATFORM_USER. The guard answers 401 and 403 first.
+     */
+    @DeleteMapping("/users/{userAccountDocsId}")
+    public ResponseEntity<Void> removePlatformUser(@PathVariable String userAccountDocsId,
+            HttpServletRequest httpRequest) {
+        String removedByDocsId = idToken.claim(httpRequest, AuthService.ACCOUNT_CLAIM);
+        platformAuthService.removePlatformUser(removedByDocsId, userAccountDocsId);
+        return ResponseEntity.noContent().build();
     }
 }

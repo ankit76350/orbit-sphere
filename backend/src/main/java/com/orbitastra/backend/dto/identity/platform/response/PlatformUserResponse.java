@@ -2,8 +2,10 @@ package com.orbitastra.backend.dto.identity.platform.response;
 
 import java.time.Instant;
 
+import com.orbitastra.backend.models.identity.enums.UserAccountStatus;
+
 /**
- * The account that was just made a platform user. Endpoint #19.
+ * One platform user. Endpoints #19 and #20.
  */
 public record PlatformUserResponse(
 
@@ -19,6 +21,9 @@ public record PlatformUserResponse(
         /** When they became a platform user. Example: 2026-12-23T10:15:00Z */
         Instant platformUserSince,
 
-        /** The platform user who added them. Example: "6765a1f0c2b3d4e5f6a7b8c0" */
-        String platformUserAddedByDocsId) {
+        /** The platform user who added them. Null for the first one, set by hand. Example: "6765a1f0c2b3d4e5f6a7b8c0" */
+        String platformUserAddedByDocsId,
+
+        /** Only an ACTIVE account can sign in and use the platform pages. Example: ACTIVE */
+        UserAccountStatus status) {
 }

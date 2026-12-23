@@ -123,6 +123,8 @@ export default function SignUp() {
       <ChangePassword />
 
       <AddPlatformUser />
+
+      <PlatformUsers />
     </div>
   )
 }
@@ -189,6 +191,111 @@ function AddPlatformUser() {
           <Button look="primary" type="submit" busy={sending}>Make platform user</Button>
         </div>
       </form>
+    </Card>
+  )
+}
+
+/* ------------------------------------------------- #20 list and #21 remove platform users */
+
+/**
+ * Every platform user, with a Remove button on each. Remove takes away the platform user flag only;
+ * the account stays. Nothing is disabled, so every refusal can be tried.
+ */
+function PlatformUsers() {
+  const { call } = useApi()
+  const [rows, setRows] = useState(null)
+  const [answer, setAnswer] = useState(null)
+  const [busy, setBusy] = useState(null)
+
+  const load = async () => {
+    setBusy('list')
+    const result = await call('list-platform-users', { label: 'Platform users' })
+    setBusy(null)
+    if (result.ok) {
+      setRows(result.bodyJson)
+      return true
+    }
+    setRows(null)
+    setAnswer({ ok: false, title: result.bodyJson?.code || 'No answer',
+      text: result.bodyJson?.message || 'Nothing came back. Is the backend running on 3456?' })
+    return false
+  }
+
+  const show = async () => {
+    setAnswer(null)
+    await load()
+  }
+
+  const remove = async (row) => {
+    setAnswer(null)
+    setBusy(row.userAccountDocsId)
+    const result = await call('remove-platform-user', {
+      label: 'Remove platform user',
+      pathParams: { userAccountDocsId: row.userAccountDocsId },
+    })
+    setBusy(null)
+    setAnswer({
+      ok: result.ok,
+      title: result.ok ? 'Removed' : result.bodyJson?.code || 'No answer',
+      text: result.ok
+        ? `${row.fullName} is no longer a platform user. Their account stays; they can still sign in.`
+        : result.bodyJson?.message || 'Nothing came back. Is the backend running on 3456?',
+    })
+    if (result.ok) await load()
+  }
+
+  return (
+    <Card
+      title="Platform users"
+      description="Everybody who can use the platform pages. Remove takes away the platform user only; the account stays."
+      action={<><EndpointTag id="list-platform-users" name="Platform users" /> <EndpointTag id="remove-platform-user" name="Remove platform user" /></>}
+    >
+      <div className="stack">
+        {rows ? (
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Status</th>
+                  <th>Since</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.userAccountDocsId}>
+                    <td>{row.fullName}</td>
+                    <td className="mono">{row.emailAddress}</td>
+                    <td>{row.status}</td>
+                    <td className="muted">
+                      {row.platformUserSince ? new Date(row.platformUserSince).toLocaleString() : '—'}
+                    </td>
+                    <td>
+                      <Button busy={busy === row.userAccountDocsId} onClick={() => remove(row)}>Remove</Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+
+        {answer ? (
+          <div className="resp" role="status">
+            <div className="resp-head">
+              <span className="resp-status" data-ok={answer.ok}>{answer.title}</span>
+            </div>
+            <pre className="resp-body">{answer.text}</pre>
+          </div>
+        ) : null}
+
+        <div className="toolbar">
+          <span className="toolbar-spacer" />
+          <Button look="primary" busy={busy === 'list'} onClick={show}>Show platform users</Button>
+        </div>
+      </div>
     </Card>
   )
 }

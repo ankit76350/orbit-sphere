@@ -19953,6 +19953,97 @@ next request: no new sign-in needed.
           body: { emailAddress: "ravi@gmail.com" } },
       ],
     },
+    {
+      id: "list-platform-users",
+      name: "List Platform Users",
+      method: "GET",
+      path: "/platform/users",
+      status: 'live',
+      summary: "Every platform user, the oldest first.",
+      schoolSurface: false,
+      docs: `**GET** \`/platform/users\` — endpoint #20 of the identity plan.
+
+**Every platform user, the oldest first.** Not paged: there are only ever a few.
+\`platformUserAddedByDocsId\` is null for the first one, who was set by hand. A suspended platform user
+is listed with their \`status\`.
+`,
+      bodyNotes: "No body. Needs the idtoken cookie of a platform user: sign in first.",
+      requiredFields: [],
+      pathParams: [],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: false,
+      body: null,
+      successStatus: 200,
+      successNote: "A list of platform users.",
+      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "platformUserSince", "platformUserAddedByDocsId", "status"],
+      captures: [],
+      errors: [
+        { status: 401, code: "NOT_SIGNED_IN", when: "No idtoken, or the sign-in has ended. From the guard." },
+        { status: 403, code: "NOT_PLATFORM_USER", when: "You are signed in, but you are not a platform user. From the guard." },
+      ],
+      examples: [
+        { id: "01", name: "A PLATFORM USER", expect: "200 OK",
+          notes: `The oldest first.`,
+          body: null },
+        { id: "02", name: "A NORMAL LOGIN", expect: "403 NOT_PLATFORM_USER",
+          notes: ``,
+          body: null },
+        { id: "03", name: "NOT SIGNED IN", expect: "401 NOT_SIGNED_IN",
+          notes: `Sign out first.`,
+          body: null },
+      ],
+    },
+    {
+      id: "remove-platform-user",
+      name: "Remove Platform User",
+      method: "DELETE",
+      path: "/platform/users/{userAccountDocsId}",
+      status: 'live',
+      summary: "Stop somebody being a platform user. Their account stays.",
+      schoolSurface: false,
+      docs: `**DELETE** \`/platform/users/{userAccountDocsId}\` — endpoint #21 of the identity plan.
+
+**It removes the platform user, not the account.** They can still sign in; they just cannot use the
+platform pages, from their very next request.
+
+There must always be another ACTIVE platform user left: removing the last one answers
+\`409 LAST_PLATFORM_USER\`. Removing yourself is allowed when another is left.
+`,
+      bodyNotes: "No body. Needs the idtoken cookie of a platform user. The id is from List Platform Users.",
+      requiredFields: [],
+      pathParams: [
+        { name: "userAccountDocsId", value: "6765a1f0c2b3d4e5f6a7b8d1", description: "The platform user's account id, from List Platform Users." },
+      ],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: false,
+      body: null,
+      successStatus: 204,
+      successNote: "No body. They are no longer a platform user.",
+      responseFields: [],
+      captures: [],
+      errors: [
+        { status: 401, code: "NOT_SIGNED_IN", when: "No idtoken, or the sign-in has ended. From the guard." },
+        { status: 403, code: "NOT_PLATFORM_USER", when: "You are signed in, but you are not a platform user. From the guard." },
+        { status: 404, code: "PLATFORM_USER_NOT_FOUND", when: "No account with this id, or it is not a platform user." },
+        { status: 409, code: "LAST_PLATFORM_USER", when: "No other ACTIVE platform user would be left." },
+      ],
+      examples: [
+        { id: "01", name: "ANOTHER PLATFORM USER", expect: "204 No Content",
+          notes: `Their next platform request answers 403.`,
+          body: null },
+        { id: "02", name: "THE LAST ACTIVE ONE", expect: "409 LAST_PLATFORM_USER",
+          notes: `Add another platform user first.`,
+          body: null },
+        { id: "03", name: "NOT A PLATFORM USER", expect: "404 PLATFORM_USER_NOT_FOUND",
+          notes: `Or an id that does not exist.`,
+          body: null },
+        { id: "04", name: "NOT SIGNED IN", expect: "401 NOT_SIGNED_IN",
+          notes: `Sign out first.`,
+          body: null },
+      ],
+    },
   ],
 };
 

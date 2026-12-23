@@ -74,7 +74,12 @@ import lombok.experimental.SuperBuilder;
                 name = "account_phone_uniq",
                 def = "{'normalizedPhone': 1}",
                 unique = true,
-                partialFilter = "{'normalizedPhone': {'$type': 'string'}}")
+                partialFilter = "{'normalizedPhone': {'$type': 'string'}}"),
+        // The platform users list (#20). Only platform users are in it, so it stays tiny.
+        @CompoundIndex(
+                name = "account_platform_user",
+                def = "{'platformUserSince': 1}",
+                partialFilter = "{'platformUser': true}")
 })
 @Data
 @EqualsAndHashCode(callSuper = true)
