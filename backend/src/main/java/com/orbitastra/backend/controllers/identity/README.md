@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**Nine of eighteen are built: [#1 sign up](#e1), [#2 enter the code](#e2), [#3 send a new code](#e3), [#4 sign in](#e4), [#5 who am I](#e5), [#6 sign out](#e6), [#7 stay signed in](#e7), [#8 set up the school](#e8) and [#9 forgot password](#e9).** The rest are planned and are built one at a time, in
+**Ten of eighteen are built: [#1 sign up](#e1), [#2 enter the code](#e2), [#3 send a new code](#e3), [#4 sign in](#e4), [#5 who am I](#e5), [#6 sign out](#e6), [#7 stay signed in](#e7), [#8 set up the school](#e8), [#9 forgot password](#e9) and [#10 reset password](#e10).** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -67,7 +67,7 @@ quote them.
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 9 of them. |
+| **built** | It exists and answers. 10 of them. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -100,7 +100,7 @@ All by email, because SMS costs money.
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
 | <a id="t9"></a>#9 — **built** | [`POST /auth/forgot-password`](#e9) | **Forgot password.** Emails a reset code. Says whether a code was sent, or how long to wait. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
-| <a id="t10"></a>#10 — planned | [`POST /auth/reset-password`](#e10) | **Choose a new password** with the code. Every device is signed out, then this one is signed in. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t10"></a>#10 — **built** | [`POST /auth/reset-password`](#e10) | **Choose a new password** with the code. Every device is signed out, then this one is signed in. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t11"></a>#11 — planned | [`POST /auth/change-password`](#e11) | **Change password** while signed in. Every **other** device is signed out. | [`user_accounts`](../../models/identity/UserAccount.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 
 ## 4. Staff access · [Build order ↓](#build-order)
@@ -132,7 +132,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 |---|---|---|---|
 | **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1–#7 built | done |
 | **2** | The owner sets up their school, starts a trial and has full access | #8 built | done |
-| **3** | Forgot and change password | #9 built; #10, #11 | part |
+| **3** | Forgot and change password | #9, #10 built; #11 | part |
 | **4** | Staff join by invite, and the admin manages access | #12–#17 | |
 | **5** | Every school endpoint needs a sign-in | no new endpoint: the guard is switched on, `/local-user` becomes development-only, and the API tester's Sign in uses #4 | |
 | **6** | Your own platform sign-in | #18 | |
@@ -605,7 +605,7 @@ five an hour, counted on the code row.
 **A row the database already deleted is made again.** The TTL removes a code row an hour after it runs
 out, so somebody who comes back the next day still gets a code.
 
-**`RESET_PASSWORD` works already**, but the code can only be used once [#10](#e10) is built.
+**`RESET_PASSWORD`** codes are used by [#10](#e10).
 
 **Tests.** 12 cases were run against the running app on 2026-12-23: too soon (no email), after a minute
 (the old code refused, the new one works), unknown email, `INVITE`, a sixth in the hour, a deleted row,
@@ -1031,7 +1031,7 @@ email has an active account, as sign-up already does; the limits stop anybody fi
 There are no automated tests.
 
 <a id="e10"></a>
-**[#10](#t10) · `POST /auth/reset-password`** — planned
+**[#10](#t10) · `POST /auth/reset-password`** — built
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail` or `normalizedPhone`, `status`
 - [`one_time_codes`](../../models/identity/OneTimeCode.java) — *reads*: `codeHash`, `expiresAt`, `wrongTries`; *deleted* once used
@@ -1054,9 +1054,13 @@ There are no automated tests.
 200 OK — the same body as #5
 Sets the idtoken and refreshtoken cookies.
 
+400 VALIDATION_FAILED    — a field missing
 400 CODE_INVALID
 400 PASSWORD_TOO_WEAK
 400 PASSWORD_TOO_LONG
+400 PHONE_NUMBER_INVALID — login is neither
+403 ACCOUNT_NOT_ACTIVE   — right code, but
+                           suspended or disabled
 </pre></td>
 </tr>
 </table>
@@ -1068,6 +1072,22 @@ Sets the idtoken and refreshtoken cookies.
 | `login` | **yes** | A phone works too, for somebody whose code came from their school. |
 | `code` | **yes** | From the email, or from the school ([#14](#e14)). |
 | `newPassword` | **yes** | The same rules as [#1](#e1). |
+
+**The order of the checks.** The code first: a wrong one counts as a wrong try, and five end it, like
+[#2](#e2). Only after a right code does it say `ACCOUNT_NOT_ACTIVE`. Then the new password's rules: a
+weak password does not use up the code, so the person can try another.
+
+**What a reset changes.** The new password and `passwordChangedAt`; `mustChangePassword` off; the
+sign-in lock and wrong-password count cleared, since proving the email is a better check than waiting
+15 minutes. The code is deleted. Every open session ends with `endReason` = `PASSWORD_CHANGED`, so
+whoever knew the old password is out on every device. Then this device is signed in, in the school used
+most recently, as [#4](#e4) does. Last, an email says the password was changed.
+
+**Tests.** 12 cases were run against the running app on 2026-12-23: a wrong code (one wrong try), a weak
+password with the right code (code kept), empty, no account, the right code by phone on a locked account
+(lock cleared, code deleted, both old sessions ended, two cookies), the same code again, the old devices
+refused, the new device's who-am-i, the old password refused and the new one working, five wrong tries
+ending the code, a suspended account, and a bad phone. There are no automated tests.
 
 <a id="e11"></a>
 **[#11](#t11) · `POST /auth/change-password`** — planned

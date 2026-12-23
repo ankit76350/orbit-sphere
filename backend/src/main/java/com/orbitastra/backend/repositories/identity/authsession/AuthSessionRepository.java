@@ -1,5 +1,6 @@
 package com.orbitastra.backend.repositories.identity.authsession;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.mongodb.repository.MongoRepository;
@@ -14,4 +15,7 @@ public interface AuthSessionRepository extends MongoRepository<AuthSession, Stri
      * Unique, by the session_refresh_token_uniq index.
      */
     Optional<AuthSession> findByRefreshTokenHash(String refreshTokenHash);
+
+    /** Every device an account is still signed in on. Uses the account_session_active_idx index. */
+    List<AuthSession> findByUserAccountDocsIdAndActiveTrue(String userAccountDocsId);
 }

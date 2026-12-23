@@ -26,6 +26,7 @@ import com.orbitastra.backend.common.current.CurrentUserResolver;
 import com.orbitastra.backend.dto.core.platform.request.SchoolCreateRequest;
 import com.orbitastra.backend.dto.identity.auth.request.ForgotPasswordRequest;
 import com.orbitastra.backend.dto.identity.auth.request.ResendCodeRequest;
+import com.orbitastra.backend.dto.identity.auth.request.ResetPasswordRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SchoolSetupRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SignInRequest;
 import com.orbitastra.backend.dto.plans.subscription.request.SubscriptionCreateRequest;
@@ -426,6 +427,160 @@ public class AuthService {
     public ResendCodeResponse forgotPassword(ForgotPasswordRequest request) {
         log.info("[forgotPassword] Step 1: Asking for a reset code");
         return resendCode(new ResendCodeRequest(request.emailAddress(), OneTimeCodePurpose.RESET_PASSWORD));
+    }
+
+    /**
+     * Endpoint #10 — choose a new password with the code from forgot password (#9). Every device
+     * is signed out, then this one is signed in, in the school used most recently.
+     *
+     * <p><b>A wrong code counts as a wrong try</b>, and five wrong tries end the code, like
+     * {@link #verifyEmail}. {@code noRollbackFor = ApiException.class} keeps that count when it refuses.
+     *
+     * <p><b>It also clears a sign-in lock</b>: proving the email is a better check than waiting
+     * 15 minutes.
+     *
+     * @param userAgent the browser's own name for itself, or null
+     * @param ipAddress where the request came from
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public SignedIn resetPassword(ResetPasswordRequest request, String userAgent, String ipAddress) {
+
+        //! Step 1 - find the account by email, or by phone when there is no @
+        log.info("[resetPassword] Step 1: Looking up the account and its reset code");
+        String login = request.login().trim();
+        // TODO: read user account
+        UserAccount account = login.contains("@")
+                ? accounts.findByNormalizedEmail(TextHelper.lowercaseOrNull(login)).orElse(null)
+                : accounts.findByNormalizedPhone(utils.normalisePhone(login)).orElse(null);
+
+        //! Step 2 - its reset code, which must not be too old or tried too often
+        OneTimeCode codeRow = null;
+        if (account != null) {
+            // TODO: read one time code
+            codeRow = codes.findByUserAccountDocsIdAndPurpose(account.getId(), OneTimeCodePurpose.RESET_PASSWORD).orElse(null);
+        }
+        Instant now = Instant.now();
+        if (codeRow == null || !utils.codeStillUsable(codeRow, now)) {
+            throw ApiException.badRequest("CODE_INVALID",
+                    "That code does not work. It may be wrong, already used, more than "
+                            + RESET_CODE_WORKS_FOR.toMinutes() + " minutes old, or tried too many "
+                            + "times. Ask for a new one with forgot password.");
+        }
+
+        //! Step 3 - the code must be right. A wrong one counts as a wrong try.
+        log.info("[resetPassword] Step 2: Checking the code for account {}", account.getId());
+        if (!utils.codeMatches(codeRow, request.code())) {
+            codeRow.setWrongTries(codeRow.getWrongTries() + 1);
+            // TODO: update one time code
+            codes.save(codeRow);
+            throw ApiException.badRequest("CODE_INVALID",
+                    "That code does not work. It may be wrong, already used, more than "
+                            + RESET_CODE_WORKS_FOR.toMinutes() + " minutes old, or tried too many "
+                            + "times. Ask for a new one with forgot password.");
+        }
+
+        //! Step 4 - the code is right. Now it is safe to say why the account cannot be used.
+        if (account.getStatus() != UserAccountStatus.ACTIVE) {
+            throw ApiException.forbidden("ACCOUNT_NOT_ACTIVE", "This login has been turned off. Contact support.");
+        }
+
+        //! Step 5 - the new password follows sign-up's rules. A weak one keeps the code usable.
+        utils.checkPassword(request.newPassword(), account.getNormalizedEmail(), account.getNormalizedPhone());
+
+        //! Step 6 - save the new password. passwordChangedAt also ends every idtoken made before it.
+        log.info("[resetPassword] Step 3: Saving the new password for account {}", account.getId());
+        account.setPasswordHash(passwords.encode(request.newPassword()));
+        account.setPasswordChangedAt(now);
+        account.setMustChangePassword(false);
+        account.setFailedLoginCount(0);
+        account.setLockedUntil(null);
+        account.setLastLoginAt(now);
+        // TODO: update user account
+        accounts.save(account);
+
+        //! Step 7 - a code works once
+        // TODO: delete one time code
+        codes.delete(codeRow);
+
+        //! Step 8 - sign out every device. Whoever knew the old password is out.
+        // TODO: read auth sessions
+        List<AuthSession> open = sessions.findByUserAccountDocsIdAndActiveTrue(account.getId());
+        for (AuthSession one : open) {
+            one.setActive(false);
+            one.setEndedAt(now);
+            one.setEndReason(SessionEndReason.PASSWORD_CHANGED);
+        }
+        // TODO: update auth sessions
+        sessions.saveAll(open);
+        log.info("[resetPassword] Step 4: Signed account {} out of {} device(s)", account.getId(), open.size());
+
+        //! Step 9 - open the school they used most recently. Only an ACTIVE membership can be opened.
+        // TODO: read school memberships
+        List<SchoolMembership> rows = memberships.findByUserAccountDocsId(account.getId());
+        SchoolMembership opened = rows.stream()
+                .filter(one -> one.getStatus() == MembershipStatus.ACTIVE)
+                .max(Comparator.comparing(SchoolMembership::getLastUsedAt,
+                        Comparator.nullsFirst(Comparator.naturalOrder())))
+                .orElse(null);
+        if (opened != null) {
+            opened.setLastUsedAt(now);
+            // TODO: update school membership
+            memberships.save(opened);
+        }
+
+        //! Step 10 - sign them in on this device, in that school
+        log.info("[resetPassword] Step 5: Signing account {} in, school {}", account.getId(),
+                opened == null ? "none" : opened.getSchoolId());
+        String refreshToken = utils.newRefreshToken();
+        Instant signInEnds = now.plus(SIGN_IN_LASTS);
+        AuthSession session = AuthSession.builder()
+                .userAccountDocsId(account.getId())
+                .schoolId(opened == null ? null : opened.getSchoolId())
+                .schoolMembershipDocsId(opened == null ? null : opened.getId())
+                .refreshTokenHash(utils.hashRefreshToken(refreshToken))
+                .userAgent(userAgent == null || userAgent.length() <= LONGEST_USER_AGENT
+                        ? userAgent
+                        : userAgent.substring(0, LONGEST_USER_AGENT))
+                .ipAddress(ipAddress)
+                .authenticatedAt(now)
+                .lastSeenAt(now)
+                .expiresAt(signInEnds)
+                .build();
+        // TODO: insert auth session
+        AuthSession saved = sessions.save(session);
+
+        //! Step 11 - the signed idtoken, with the school and staff member when a school is open
+        Map<String, String> claims = new HashMap<>();
+        claims.put(ACCOUNT_CLAIM, account.getId());
+        claims.put(SESSION_CLAIM, saved.getId());
+        if (opened != null) {
+            claims.put(CurrentSchoolResolver.SCHOOL_CLAIM, opened.getSchoolId());
+            if (opened.getPersonType() == PersonType.STAFF) {
+                claims.put(CurrentUserResolver.STAFF_CLAIM, opened.getPersonDocsId());
+            }
+        }
+        Instant idTokenEnds = now.plus(ID_TOKEN_LASTS);
+        String idToken = idTokens.sign(claims, now, idTokenEnds);
+
+        //! Step 12 - who they are, and the names of their schools
+        List<String> schoolIds = rows.stream().map(SchoolMembership::getSchoolId).distinct().toList();
+        Map<String, School> schoolsById = Map.of();
+        if (!schoolIds.isEmpty()) {
+            // TODO: read schools
+            schoolsById = schools.findAllById(schoolIds).stream()
+                    .collect(Collectors.toMap(School::getId, Function.identity()));
+        }
+        MeResponse me = utils.buildMe(account, rows, schoolsById, opened == null ? null : opened.getId());
+
+        //! Step 13 - tell them by email. Always the LAST thing: an email cannot be taken back.
+        if (account.getNormalizedEmail() != null) {
+            emails.send(account.getNormalizedEmail(), "Your Orbit Sphere password was changed",
+                    "Your password was just changed, and every device was signed out.\n\n"
+                            + "If this was not you, reset your password now with forgot password, "
+                            + "and contact support.");
+        }
+
+        return new SignedIn(me, idToken, idTokenEnds, refreshToken, signInEnds);
     }
 
     /**

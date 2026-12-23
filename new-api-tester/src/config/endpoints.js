@@ -19247,7 +19247,7 @@ for an \`ACTIVE\` one (15 minutes). In development the code is in the server log
   "purpose": "VERIFY_EMAIL"
 }` },
         { id: "04", name: "A RESET CODE", expect: "200 OK",
-          notes: `An ACTIVE account. Works for 15 minutes; used by reset-password (#10, not built yet).`,
+          notes: `An ACTIVE account. Works for 15 minutes; used by reset-password (#10).`,
           body: `{
   "emailAddress": "owner.one@example.com",
   "purpose": "RESET_PASSWORD"
@@ -19370,7 +19370,7 @@ screens work straight away. With no \`ACTIVE\` membership, nothing opens: \`curr
       docs: `**POST** \`/auth/forgot-password\` — endpoint #9 of the identity plan.
 
 **Emails a 6-digit code to choose a new password.** The code works for 15 minutes and is used by
-reset-password (#10, not built yet).
+reset-password (#10).
 
 | Field | | |
 |---|---|---|
@@ -19417,6 +19417,84 @@ In development the code is in the server log.
   "emailAddress": "9876501234"
 }` },
         { id: "05", name: "EMPTY", expect: "400 VALIDATION_FAILED",
+          notes: ``,
+          body: `{}` },
+      ],
+    },
+    {
+      id: "reset-password",
+      name: "Reset Password",
+      method: "POST",
+      path: "/auth/reset-password",
+      status: 'live',
+      summary: "A new password with the reset code. Signs out every device, then signs this one in.",
+      schoolSurface: false,
+      docs: `**POST** \`/auth/reset-password\` — endpoint #10 of the identity plan.
+
+**Choose a new password** with the code from Forgot Password (#9). Every device is signed out, then
+this one is signed in (both cookies), in the school used most recently.
+
+| Field | | |
+|---|---|---|
+| \`login\` | required | the email, or the phone |
+| \`code\` | required | the 6-digit reset code. Works for 15 minutes, once |
+| \`newPassword\` | required | the same rules as sign-up |
+
+A wrong code counts as a wrong try; five end the code. A weak password does not use up the code.
+It also clears a sign-in lock, and emails "your password was changed".
+`,
+      bodyNotes: "No cookie needed. The code is in the server log after Forgot Password.",
+      requiredFields: ["login", "code", "newPassword"],
+      pathParams: [],
+      queryParams: [],
+      headers: [{ key: "Content-Type", value: "application/json", enabled: true }],
+      bodyAllowed: true,
+      body: `{
+  "login": "owner.one@example.com",
+  "code": "482913",
+  "newPassword": "Green-Apple-77"
+}`,
+      successStatus: 200,
+      successNote: "Sets the idtoken and refreshtoken cookies. The body is the same as Who Am I.",
+      responseFields: ["userAccountDocsId", "fullName", "current", "memberships", "needsSchoolSetup"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "A field is missing." },
+        { status: 400, code: "CODE_INVALID", when: "Wrong, used, older than 15 minutes, or tried five times." },
+        { status: 400, code: "PASSWORD_TOO_WEAK", when: "The new password breaks sign-up's rules." },
+        { status: 400, code: "PASSWORD_TOO_LONG", when: "Over the longest password." },
+        { status: 400, code: "PHONE_NUMBER_INVALID", when: "login is not an email and not a phone." },
+        { status: 403, code: "ACCOUNT_NOT_ACTIVE", when: "Right code, but the account is suspended or disabled." },
+      ],
+      examples: [
+        { id: "01", name: "THE RIGHT CODE", expect: "200 OK",
+          notes: `Put the code from the server log in. Every other device is signed out.`,
+          body: null },
+        { id: "02", name: "BY PHONE", expect: "200 OK",
+          notes: `10 digits work, like sign-in.`,
+          body: `{
+  "login": "9876501234",
+  "code": "482913",
+  "newPassword": "Green-Apple-77"
+}` },
+        { id: "03", name: "A WRONG CODE", expect: "400 CODE_INVALID",
+          notes: `Counts as one wrong try. Five end the code.`,
+          body: `{
+  "login": "owner.one@example.com",
+  "code": "000000",
+  "newPassword": "Green-Apple-77"
+}` },
+        { id: "04", name: "A WEAK PASSWORD", expect: "400 PASSWORD_TOO_WEAK",
+          notes: `The code stays usable.`,
+          body: `{
+  "login": "owner.one@example.com",
+  "code": "482913",
+  "newPassword": "short"
+}` },
+        { id: "05", name: "THE SAME CODE AGAIN", expect: "400 CODE_INVALID",
+          notes: `A code works once.`,
+          body: null },
+        { id: "06", name: "EMPTY", expect: "400 VALIDATION_FAILED",
           notes: ``,
           body: `{}` },
       ],

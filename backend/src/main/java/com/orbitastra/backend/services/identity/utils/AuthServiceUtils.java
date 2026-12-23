@@ -75,6 +75,7 @@ public class AuthServiceUtils {
      * other country has to be given with its "+" code, so we never guess one. Blank gives null.
      *
      * Used by:
+     * - resetPassword()
      * - signIn()
      */
     public String normalisePhone(String typed) {
@@ -107,6 +108,7 @@ public class AuthServiceUtils {
      * <p>The message never repeats the password.
      *
      * Used by:
+     * - resetPassword()
      * - signUp()
      */
     public void checkPassword(String password, String normalizedEmail, String normalizedPhone) {
@@ -197,6 +199,7 @@ public class AuthServiceUtils {
      * Whether a waiting code can still be tried: not past its end time, and under five wrong tries.
      *
      * Used by:
+     * - resetPassword()
      * - verifyEmail()
      */
     public boolean codeStillUsable(OneTimeCode row, Instant now) {
@@ -211,6 +214,7 @@ public class AuthServiceUtils {
      * nothing away.
      *
      * Used by:
+     * - resetPassword()
      * - verifyEmail()
      */
     public boolean codeMatches(OneTimeCode row, String typed) {
@@ -225,6 +229,7 @@ public class AuthServiceUtils {
      *
      * Used by:
      * - refresh()
+     * - resetPassword()
      * - signIn()
      * - verifyEmail()
      */
@@ -242,6 +247,7 @@ public class AuthServiceUtils {
      *
      * Used by:
      * - refresh()
+     * - resetPassword()
      * - signIn()
      * - signOut()
      * - verifyEmail()

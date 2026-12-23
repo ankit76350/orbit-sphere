@@ -195,7 +195,7 @@
         ],
         "body": {
          "mode": "raw",
-         "raw": "{\n  \"emailAddress\": \"{{signUpEmail}}\",\n  \"purpose\": \"VERIFY_EMAIL\"\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /auth/resend-code\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//\n//  Run Sign Up first: the body above asks for a new code for the email it\n//  remembered in {{signUpEmail}}. Wait a minute, or it answers 429.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n// 01  A NEW SIGN-UP CODE                               -> 200 OK\n//     Signed up more than a minute ago. A new code is in the server log; the old one stops working.\n//\n// ---------------------------------------------------------------------------\n// 02  TOO SOON                                         -> 429 CODE_REQUESTED_TOO_OFTEN\n//     Within a minute. Says how many seconds to wait. Nothing is sent.\n//\n// ---------------------------------------------------------------------------\n// 03  AN EMAIL WITH NO ACCOUNT                         -> 200 OK\n//     The same answer. Nothing is sent.\n// {\n//   \"emailAddress\": \"nobody.here@example.com\",\n//   \"purpose\": \"VERIFY_EMAIL\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 04  A RESET CODE                                     -> 200 OK\n//     An ACTIVE account. Works for 15 minutes; used by reset-password (#10, not built yet).\n// {\n//   \"emailAddress\": \"owner.one@example.com\",\n//   \"purpose\": \"RESET_PASSWORD\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 05  INVITE                                           -> 400 PURPOSE_NOT_ALLOWED\n//     The school sends an invite again.\n// {\n//   \"emailAddress\": \"owner.one@example.com\",\n//   \"purpose\": \"INVITE\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 06  EMPTY                                            -> 400 VALIDATION_FAILED\n// {}\n//"
+         "raw": "{\n  \"emailAddress\": \"{{signUpEmail}}\",\n  \"purpose\": \"VERIFY_EMAIL\"\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /auth/resend-code\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//\n//  Run Sign Up first: the body above asks for a new code for the email it\n//  remembered in {{signUpEmail}}. Wait a minute, or it answers 429.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n// 01  A NEW SIGN-UP CODE                               -> 200 OK\n//     Signed up more than a minute ago. A new code is in the server log; the old one stops working.\n//\n// ---------------------------------------------------------------------------\n// 02  TOO SOON                                         -> 429 CODE_REQUESTED_TOO_OFTEN\n//     Within a minute. Says how many seconds to wait. Nothing is sent.\n//\n// ---------------------------------------------------------------------------\n// 03  AN EMAIL WITH NO ACCOUNT                         -> 200 OK\n//     The same answer. Nothing is sent.\n// {\n//   \"emailAddress\": \"nobody.here@example.com\",\n//   \"purpose\": \"VERIFY_EMAIL\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 04  A RESET CODE                                     -> 200 OK\n//     An ACTIVE account. Works for 15 minutes; used by reset-password (#10).\n// {\n//   \"emailAddress\": \"owner.one@example.com\",\n//   \"purpose\": \"RESET_PASSWORD\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 05  INVITE                                           -> 400 PURPOSE_NOT_ALLOWED\n//     The school sends an invite again.\n// {\n//   \"emailAddress\": \"owner.one@example.com\",\n//   \"purpose\": \"INVITE\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 06  EMPTY                                            -> 400 VALIDATION_FAILED\n// {}\n//"
         },
         "url": {
          "raw": "{{baseUrl}}/auth/resend-code",
@@ -290,7 +290,50 @@
           "forgot-password"
          ]
         },
-        "description": "**POST** `/auth/forgot-password` — endpoint #9 of the identity plan.\n\n**Emails a 6-digit code to choose a new password.** The code works for 15 minutes and is used by\nreset-password (#10, not built yet).\n\n| Field | | |\n|---|---|---|\n| `emailAddress` | required | the account's email |\n\nThe same as Resend Code with `purpose` = `RESET_PASSWORD`, and the same answers: `codeSent: true` when a\ncode went out, `codeSent: false` when there is no ACTIVE account with that email, or\n`429 CODE_REQUESTED_TOO_OFTEN` with how long to wait. One code a minute, five an hour.\n\nIn development the code is in the server log.\n"
+        "description": "**POST** `/auth/forgot-password` — endpoint #9 of the identity plan.\n\n**Emails a 6-digit code to choose a new password.** The code works for 15 minutes and is used by\nreset-password (#10).\n\n| Field | | |\n|---|---|---|\n| `emailAddress` | required | the account's email |\n\nThe same as Resend Code with `purpose` = `RESET_PASSWORD`, and the same answers: `codeSent: true` when a\ncode went out, `codeSent: false` when there is no ACTIVE account with that email, or\n`429 CODE_REQUESTED_TOO_OFTEN` with how long to wait. One code a minute, five an hour.\n\nIn development the code is in the server log.\n"
+       },
+       "response": []
+      },
+      {
+       "name": "Reset Password",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "const b = pm.response.json();",
+           "pm.test('the account is ACTIVE', () => pm.expect(b.status).to.eql('ACTIVE'));",
+           "pm.test('memberships is a list', () => pm.expect(b.memberships).to.be.an('array'));",
+           "pm.test('the sign-in cookie was set', () => pm.expect(pm.cookies.has('idtoken')).to.be.true);"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"login\": \"{{signUpEmail}}\",\n  \"code\": \"482913\",\n  \"newPassword\": \"Green-Apple-77\"\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /auth/reset-password\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//\n//  Run Forgot Password first, then put the code from the server log in the\n//  body above. Every other device is signed out.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n// 01  THE RIGHT CODE                                   -> 200 OK\n//     Put the code from the server log in. Every other device is signed out.\n//\n// ---------------------------------------------------------------------------\n// 02  BY PHONE                                         -> 200 OK\n//     10 digits work, like sign-in.\n// {\n//   \"login\": \"9876501234\",\n//   \"code\": \"482913\",\n//   \"newPassword\": \"Green-Apple-77\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 03  A WRONG CODE                                     -> 400 CODE_INVALID\n//     Counts as one wrong try. Five end the code.\n// {\n//   \"login\": \"owner.one@example.com\",\n//   \"code\": \"000000\",\n//   \"newPassword\": \"Green-Apple-77\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 04  A WEAK PASSWORD                                  -> 400 PASSWORD_TOO_WEAK\n//     The code stays usable.\n// {\n//   \"login\": \"owner.one@example.com\",\n//   \"code\": \"482913\",\n//   \"newPassword\": \"short\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 05  THE SAME CODE AGAIN                              -> 400 CODE_INVALID\n//     A code works once.\n//\n// ---------------------------------------------------------------------------\n// 06  EMPTY                                            -> 400 VALIDATION_FAILED\n// {}\n//"
+        },
+        "url": {
+         "raw": "{{baseUrl}}/auth/reset-password",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "auth",
+          "reset-password"
+         ]
+        },
+        "description": "**POST** `/auth/reset-password` — endpoint #10 of the identity plan.\n\n**Choose a new password** with the code from Forgot Password (#9). Every device is signed out, then\nthis one is signed in (both cookies), in the school used most recently.\n\n| Field | | |\n|---|---|---|\n| `login` | required | the email, or the phone |\n| `code` | required | the 6-digit reset code. Works for 15 minutes, once |\n| `newPassword` | required | the same rules as sign-up |\n\nA wrong code counts as a wrong try; five end the code. A weak password does not use up the code.\nIt also clears a sign-in lock, and emails \"your password was changed\".\n"
        },
        "response": []
       },

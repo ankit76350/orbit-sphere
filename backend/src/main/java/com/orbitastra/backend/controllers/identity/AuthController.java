@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.orbitastra.backend.common.current.IdTokenCookie;
 import com.orbitastra.backend.dto.identity.auth.request.ForgotPasswordRequest;
 import com.orbitastra.backend.dto.identity.auth.request.ResendCodeRequest;
+import com.orbitastra.backend.dto.identity.auth.request.ResetPasswordRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SchoolSetupRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SignInRequest;
 import com.orbitastra.backend.dto.identity.auth.request.SignUpRequest;
@@ -133,6 +134,16 @@ public class AuthController {
     }
 
     /**
+     * Endpoint #10 — choose a new password with the reset code. Signs out every device, then sets
+     * both cookies for this one.
+     */
+    @PostMapping("/reset-password")
+    public ResponseEntity<MeResponse> resetPassword(@Valid @RequestBody ResetPasswordRequest request, HttpServletRequest httpRequest) {
+        SignedIn signedIn = authService.resetPassword(request, httpRequest.getHeader(HttpHeaders.USER_AGENT), httpRequest.getRemoteAddr());
+        return withSignInCookies(signedIn, httpRequest, signedIn.me());
+    }
+
+    /**
      * Endpoint #4 — sign in with an email or phone, and a password. Sets the same two cookies as #2.
      */
     @PostMapping("/sign-in")
@@ -173,6 +184,7 @@ public class AuthController {
      *
      * Used by:
      * - refresh()
+     * - resetPassword()
      * - setupSchool()
      * - signIn()
      * - verifyEmail()

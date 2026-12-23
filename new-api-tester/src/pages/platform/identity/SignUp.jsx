@@ -16,6 +16,7 @@ import { Button, Card, Field, Input } from '../../../components/ui/Kit.jsx'
 const EMPTY = { fullName: '', emailAddress: '', phoneCountryCode: '+91', phoneNumber: '', password: '' }
 const EMPTY_CODE = { emailAddress: '', code: '', password: '' }
 const EMPTY_SIGN_IN = { login: '', password: '' }
+const EMPTY_RESET = { login: '', code: '', newPassword: '' }
 
 export default function SignUp() {
   const { call } = useApi()
@@ -112,10 +113,91 @@ export default function SignUp() {
 
       <SignIn onSignedIn={setSignedInAs} />
 
+      <ResetPassword onSignedIn={setSignedInAs} />
+
       <SchoolSetup key={signedInAs?.userAccountDocsId || 'nobody'} signedInAs={signedInAs} />
 
       <WhoAmI />
     </div>
+  )
+}
+
+/* ----------------------------------------------------------------- #10 reset password */
+
+/**
+ * Choose a new password with the code from "Forgot password?". Every device is signed out, then
+ * this one is signed in. Nothing is checked here first, so every refusal can be tried.
+ */
+function ResetPassword({ onSignedIn }) {
+  const { call } = useApi()
+  const [form, setForm] = useState(EMPTY_RESET)
+  const [errors, setErrors] = useState({})
+  const [answer, setAnswer] = useState(null)
+  const [sending, setSending] = useState(false)
+
+  const set = (key) => (event) => setForm({ ...form, [key]: event.target.value })
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setErrors({})
+    setAnswer(null)
+    setSending(true)
+    const body = Object.fromEntries(Object.entries(form).filter(([, value]) => value !== ''))
+    const result = await call('reset-password', { label: 'Reset password', body })
+    setSending(false)
+
+    const fieldErrors = result.bodyJson?.fieldErrors
+    if (fieldErrors) {
+      setErrors(Object.fromEntries(
+        Object.entries(fieldErrors).map(([field, messages]) => [field, [].concat(messages)[0]]),
+      ))
+      return
+    }
+    const me = result.bodyJson
+    if (result.ok) onSignedIn(me)
+    setAnswer({
+      ok: result.ok,
+      title: result.ok ? `New password saved · ${me?.fullName}` : me?.code || 'No answer',
+      text: result.ok
+        ? `Every other device is signed out, and this one is signed in.${me?.current ? ` School open: ${me.current.schoolName || me.current.schoolId}` : ''}`
+        : me?.message || 'Nothing came back. Is the backend running on 3456?',
+    })
+  }
+
+  return (
+    <Card
+      title="Choose a new password"
+      description="The code from Forgot password?, and a new password. Signs out every device."
+      action={<EndpointTag id="reset-password" name="Reset password" look="primary" />}
+    >
+      <form className="stack" onSubmit={submit} noValidate>
+        <div className="field-grid">
+          <Field label="Email or phone" required error={errors.login}>
+            <Input value={form.login} error={errors.login} onChange={set('login')} autoComplete="username" />
+          </Field>
+          <Field label="Code" required hint="In the backend log while email is switched off." error={errors.code}>
+            <Input value={form.code} error={errors.code} onChange={set('code')} inputMode="numeric" autoComplete="one-time-code" />
+          </Field>
+          <Field label="New password" required hint="The same rules as sign-up." error={errors.newPassword}>
+            <Input type="password" value={form.newPassword} error={errors.newPassword} onChange={set('newPassword')} autoComplete="new-password" />
+          </Field>
+        </div>
+
+        {answer ? (
+          <div className="resp" role="status">
+            <div className="resp-head">
+              <span className="resp-status" data-ok={answer.ok}>{answer.title}</span>
+            </div>
+            <pre className="resp-body">{answer.text}</pre>
+          </div>
+        ) : null}
+
+        <div className="toolbar">
+          <span className="toolbar-spacer" />
+          <Button look="primary" type="submit" busy={sending}>Save new password</Button>
+        </div>
+      </form>
+    </Card>
   )
 }
 
@@ -150,7 +232,7 @@ function SignIn({ onSignedIn }) {
       ok: result.ok && body?.codeSent,
       title: result.ok ? (body.codeSent ? 'Reset code sent' : 'No code sent') : body?.code || 'No answer',
       text: result.ok
-        ? `${body.nextStep}\nChoosing the new password is reset-password (#10), not built yet.`
+        ? `${body.nextStep}\nUse it in Choose a new password, below.`
         : body?.fieldErrors?.emailAddress?.[0] || body?.message || 'Nothing came back. Is the backend running on 3456?',
     })
   }
