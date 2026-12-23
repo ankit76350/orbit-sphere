@@ -58,11 +58,29 @@ them is already written and themed.
 
 ## Navigation is three levels, each where it fits
 
-**1 — the side panel, top level: which surface.** `Platform` is an operator from outside the
-tenant, naming the school in the URL. `School` is a school acting on itself, naming nothing
-because the tenant comes from the header. This is the most important split in the API — it is
-what decides which fields a caller may see — so it is the outermost thing on screen. Mixing the
-two in one list would put the endpoint that must not leak next to the one it must not leak from.
+**1 — the side panel, top level: which surface.** There are three, in this order:
+
+- `Global` is everybody, before any school or platform work: signing up, signing in, who am I,
+  passwords and setting up a school. It is first, and the app opens on it, because nothing else
+  works until somebody is signed in.
+- `Platform` is an operator from outside the tenant, naming the school in the URL. Every
+  `/platform/**` endpoint needs a platform user signed in (on Global) first.
+- `School` is a school acting on itself, naming nothing because the tenant comes from the header.
+
+Platform against School is the most important split in the API — it is what decides which fields a
+caller may see — so it is the outermost thing on screen. Mixing the two in one list would put the
+endpoint that must not leak next to the one it must not leak from.
+
+**Identity is in all three, split by who it is for** (2026-12-23):
+
+| Surface › Module › Submodule | What is there | Endpoints |
+|---|---|---|
+| Global › Identity › Sign up | identity #1 to #11: sign up, enter the code, send a new code, sign in, who am I, sign out, stay signed in, set up the school, forgot, reset and change password | 11 |
+| Platform › Identity › Platform users | identity #18 to #22: am I a platform user, add, list, reinvite and remove platform users | 5 |
+| School › Identity › Staff access | identity #12 to #17, planned: a page listing them, calling nothing yet | 0 |
+
+Who am I and sign-in are on Global only, not repeated on School: everybody uses the same ones, and
+Who am I already lists every school the person belongs to.
 
 **2 — the side panel, inside a section: which module.** `Core` is schools and their academic
 years, `Plans` is what we sell. The badge counts the endpoints built under that module.
@@ -77,12 +95,16 @@ telling the two screens apart.
 
 | Surface | Module | Submodules | Endpoints |
 |---|---|---|---|
+| Global | Identity | Sign up | 11 |
+| Platform | Identity | Platform users | 5 |
 | Platform | Core | Schools | 8 |
 | Platform | Plans | Plan catalogue, Subscriptions | 12 |
 | School | Core | Profile, Academic years | 23 |
+| School | Identity | Staff access | 0 |
 | School | Plans | Subscription | 2 |
 
-That is 45, the number in the generated catalogue. Recount them there rather than trusting the
+The rows below Identity are the first ones built and have not been recounted since; that early
+total was 45, the number in the generated catalogue then. Recount them there rather than trusting the
 badges if they start to look stale.
 
 ### One list, and the router is built from it
@@ -95,7 +117,7 @@ because fast refresh only works when a component file exports nothing but compon
 
 ### Why an address is `/platform-plans/catalogue` and not `/platform/plans/catalogue`
 
-Because the dev server proxies `^/platform($|/)` and `^/schools($|/)` to the backend. A route
+Because the dev server proxies `^/platform($|/)`, `^/schools($|/)` and `^/auth($|/)` to the backend. A route
 under `/platform/` would never reach the router: the proxy would send it to the API and Spring
 would answer 404. Joining the surface and module with a hyphen cannot match either anchor, now
 or when a new API group appears — and it happens to give one URL segment per level of
@@ -151,6 +173,9 @@ They live at `src/pages/{surface}/{module}/`, so a file's path says which caller
 
 ```
 src/pages/
+  global/identity/SignUp.jsx           ← built: 11 (identity #1 to #11)
+  platform/identity/PlatformUsers.jsx  ← built: 5 (identity #18 to #22)
+  school/identity/StaffAccess.jsx      ← planned: lists identity #12 to #17, calls nothing
   platform/core/Schools.jsx            ← built: 3 endpoints
   platform/core/SchoolDetail.jsx       ← built: 5
   platform/plans/Catalogue.jsx         ← built: 2

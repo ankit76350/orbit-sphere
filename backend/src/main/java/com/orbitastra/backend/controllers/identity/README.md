@@ -56,6 +56,18 @@ FORGOT PASSWORD
 those endpoints answer `400 TENANT_NOT_RESOLVED`, as they already do today. That is the "no access until
 the school is set up" rule, and it needs no new code.
 
+**Where to try them in the API tester** (`new-api-tester/`, 2026-12-23): Identity is split three ways,
+by who it is for.
+
+| Tester page | Endpoints |
+|---|---|
+| Global › Identity › Sign up | #1 to #11. Everybody signs in here, platform users and staff too |
+| Platform › Identity › Platform users | #18 to #22 |
+| School › Identity › Staff access | #12 to #17, planned: a page that lists them and calls nothing yet |
+
+In Postman the same split is two folders: `Identity / Sign in` (#1 to #11) and
+`Identity / Platform users` (#18 to #22).
+
 ---
 
 # The endpoints
