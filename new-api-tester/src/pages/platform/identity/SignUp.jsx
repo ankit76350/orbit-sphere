@@ -121,7 +121,75 @@ export default function SignUp() {
       <WhoAmI />
 
       <ChangePassword />
+
+      <AddPlatformUser />
     </div>
+  )
+}
+
+/* ------------------------------------------------------------- #19 add a platform user */
+
+/**
+ * Make another account a platform user. Only a signed-in platform user can; never disabled, so the
+ * 401 and 403 can be tried too.
+ */
+function AddPlatformUser() {
+  const { call } = useApi()
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState(null)
+  const [answer, setAnswer] = useState(null)
+  const [sending, setSending] = useState(false)
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setError(null)
+    setAnswer(null)
+    setSending(true)
+    const body = email === '' ? {} : { emailAddress: email }
+    const result = await call('add-platform-user', { label: 'Add a platform user', body })
+    setSending(false)
+
+    const fieldErrors = result.bodyJson?.fieldErrors
+    if (fieldErrors?.emailAddress) {
+      setError([].concat(fieldErrors.emailAddress)[0])
+      return
+    }
+    if (result.ok) setEmail('')
+    setAnswer({
+      ok: result.ok,
+      title: result.ok ? 'Now a platform user' : result.bodyJson?.code || 'No answer',
+      text: result.ok
+        ? `${result.bodyJson.fullName} (${result.bodyJson.emailAddress}) can now use the platform pages.`
+        : result.bodyJson?.message || 'Nothing came back. Is the backend running on 3456?',
+    })
+  }
+
+  return (
+    <Card
+      title="Add a platform user"
+      description="Only a platform user can. The person must already have an active account: signed up, email verified."
+      action={<EndpointTag id="add-platform-user" name="Add a platform user" look="primary" />}
+    >
+      <form className="stack" onSubmit={submit} noValidate>
+        <Field label="Their email" required hint="The email they signed up with." error={error}>
+          <Input type="email" value={email} error={error} onChange={(event) => setEmail(event.target.value)} />
+        </Field>
+
+        {answer ? (
+          <div className="resp" role="status">
+            <div className="resp-head">
+              <span className="resp-status" data-ok={answer.ok}>{answer.title}</span>
+            </div>
+            <pre className="resp-body">{answer.text}</pre>
+          </div>
+        ) : null}
+
+        <div className="toolbar">
+          <span className="toolbar-spacer" />
+          <Button look="primary" type="submit" busy={sending}>Make platform user</Button>
+        </div>
+      </form>
+    </Card>
   )
 }
 

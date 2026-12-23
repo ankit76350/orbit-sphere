@@ -249,7 +249,8 @@ service and DTO layer.
   subscriptions); `platformUserSince` says when. Everybody else gets `403 NOT_PLATFORM_USER`. There can
   be any number of platform users, and they sign in like everybody else.
 - It is never read from a request body. The first platform user is set by hand in the database; later
-  ones only by a platform user, through identity #19.
+  ones only by a platform user, through identity #19, which also records who did it in
+  `platformUserAddedByDocsId`.
 - It gives no access to any school: that still needs a membership.
 
 **Sessions**

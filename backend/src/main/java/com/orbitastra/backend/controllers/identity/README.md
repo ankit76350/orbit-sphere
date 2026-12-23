@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**Twelve of nineteen are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10), [change password](#e11) — and [#18 am I a platform user](#e18), with the guard on `/platform/**`.** The rest are planned and are built one at a time, in
+**Thirteen of nineteen are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10), [change password](#e11) — [#18 am I a platform user](#e18), with the guard on `/platform/**`, and [#19 add a platform user](#e19).** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -67,7 +67,7 @@ quote them.
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 12 of them. |
+| **built** | It exists and answers. 13 of them. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -122,7 +122,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
 | <a id="t18"></a>#18 — **built** | [`GET /platform/auth/me`](#e18) | **Am I a platform user?** The same check guards every `/platform/**` endpoint. Platform users sign in with [#4](#e4). | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java) |
-| <a id="t19"></a>#19 — planned | [`POST /platform/users`](#e19) | **Make another platform user.** Only a platform user can. | [`user_accounts`](../../models/identity/UserAccount.java) |
+| <a id="t19"></a>#19 — **built** | [`POST /platform/users`](#e19) | **Make another platform user.** Only a platform user can. | [`user_accounts`](../../models/identity/UserAccount.java) |
 
 ---
 
@@ -136,7 +136,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | **3** | Forgot and change password | #9, #10, #11 built | done |
 | **4** | Staff join by invite, and the admin manages access | #12–#17 | |
 | **5** | Every school endpoint needs a sign-in | no new endpoint: the guard is switched on, `/local-user` becomes development-only, and the API tester's Sign in uses #4 | |
-| **6** | Platform users, and `/platform/**` guarded | #18 built (done early, 2026-12-23); #19 | part |
+| **6** | Platform users, and `/platform/**` guarded | #18, #19 built (done early, 2026-12-23) | done |
 
 **Why this order.** The guard comes after phases 1 to 4 on purpose. Switching it on first would lock
 everybody out of the API tester before there is a way back in.
@@ -1455,10 +1455,73 @@ idtoken, the flag turned off (403 at once), after sign-out (401), the guard swit
 endpoint unchanged. There are no automated tests.
 
 <a id="e19"></a>
-**[#19](#t19) · `POST /platform/users`** — planned
+**[#19](#t19) · `POST /platform/users`** — built
 
-- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail`, `status`; *updates*: `platformUser` = true, `platformUserSince`
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail`, `status`, `platformUser`; *updates*: `platformUser` = true, `platformUserSince`, `platformUserAddedByDocsId`
 
-**Make another platform user.** Only a platform user can call it, so the guard already protects it.
-The person must already have an ACTIVE account. Taking the flag away again is decided when it is built,
-with a rule that the last platform user cannot remove themself. Request and response settled then.
+### Request and response
+
+<table>
+<tr><th align="left">Request</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+{
+  "emailAddress": "ravi@gmail.com"
+}
+
+Needs the idtoken cookie
+of a platform user.
+</pre></td>
+<td><pre>
+200 OK
+
+{
+  "userAccountDocsId": "6765a1f0c2b3d4e5f6a7b8d1",
+  "fullName": "Ravi Kumar",
+  "emailAddress": "ravi@gmail.com",
+  "platformUserSince": "2026-12-23T10:15:00Z",
+  "platformUserAddedByDocsId": "6765a1f0c2b3d4e5f6a7b8c9"
+}
+
+400 VALIDATION_FAILED
+401 NOT_SIGNED_IN          (the guard)
+403 NOT_PLATFORM_USER      (the guard)
+404 ACCOUNT_NOT_FOUND
+409 ACCOUNT_NOT_ACTIVE
+409 ALREADY_PLATFORM_USER
+</pre></td>
+</tr>
+</table>
+
+**Make another platform user.** Only a platform user reaches it: it is under `/platform/**`, so the
+guard checks the caller first. After this, nobody needs to set the flag by hand again; only the first
+platform user was.
+
+**The person must already have an ACTIVE account.** They sign up ([#1](#e1)) and verify their email
+([#2](#e2)) first. This endpoint makes no login and sets no password, so there is nothing to invite
+and nothing to accept.
+
+**The checks, in order:**
+
+1. No account with that email → `404 ACCOUNT_NOT_FOUND`. Capitals in the email are fine.
+2. The email is not verified yet → `409 ACCOUNT_NOT_ACTIVE`, "ask them to finish signing up".
+   Suspended or disabled → `409 ACCOUNT_NOT_ACTIVE`, naming the status.
+3. Already a platform user (your own email too) → `409 ALREADY_PLATFORM_USER`, with since when.
+4. Saved: `platformUser` = true, `platformUserSince` = now, `platformUserAddedByDocsId` = you.
+5. They get an email saying so. They can use the platform pages on their very next request; they do
+   not need to sign in again, because the guard reads the account every time.
+
+**`platformUserAddedByDocsId` records who did it.** `updatedByDocsId` cannot: every write in this
+backend is audited as `SYSTEM_PLATFORM`. For the first platform user, set by hand, it is empty.
+
+**Taking the flag away is not built.** For now, set `platformUser` to false by hand in MongoDB; it
+works on that person's next request. If an endpoint for it is added later, it must refuse to remove
+the last platform user.
+
+**Tests.** 13 cases were run against a copy of the app on 2026-12-23: not signed in (401), a normal
+login (403), empty and not-an-email (400), no account (404), an unverified account and a suspended one
+(409), an active one with capitals in the email (200, all three fields saved, the email sent), the
+same again and your own email (409 with the date), the new platform user using `/platform/auth/me` on
+the same session (200), the new platform user adding another (200, the right `addedBy`), and a
+platform user whose flag was taken away (403). The database counts were the same before and after.
+There are no automated tests.

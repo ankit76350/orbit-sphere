@@ -442,6 +442,46 @@
        "response": []
       },
       {
+       "name": "Add Platform User",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "pm.test('is now a platform user', () => pm.expect(pm.response.json().platformUserSince).to.be.a('string'));"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"emailAddress\": \"ravi@gmail.com\"\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /platform/users\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//\n//  Run Sign In first with a PLATFORM USER's email. The email above must\n//  belong to somebody who signed up and verified their email.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n// 01  AN ACTIVE ACCOUNT                                -> 200 OK\n//     They can use the platform pages on their next request. Capitals are fine.\n//\n// ---------------------------------------------------------------------------\n// 02  ALREADY A PLATFORM USER                          -> 409 ALREADY_PLATFORM_USER\n//     Send 01 again, or your own email. The message says since when.\n//\n// ---------------------------------------------------------------------------\n// 03  NO ACCOUNT                                       -> 404 ACCOUNT_NOT_FOUND\n// {\n//   \"emailAddress\": \"nobody.here@example.com\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 04  EMAIL NOT VERIFIED                               -> 409 ACCOUNT_NOT_ACTIVE\n//     Signed up, but never entered the code. Suspended or disabled: the same.\n// {\n//   \"emailAddress\": \"not.verified@example.com\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 05  NOT AN EMAIL                                     -> 400 VALIDATION_FAILED\n// {\n//   \"emailAddress\": \"hello\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 06  EMPTY                                            -> 400 VALIDATION_FAILED\n// {}\n//\n// ---------------------------------------------------------------------------\n// 07  SIGNED IN AS A NORMAL LOGIN                      -> 403 NOT_PLATFORM_USER\n//     From the platform guard, before anything is checked.\n//\n// ---------------------------------------------------------------------------\n// 08  NOT SIGNED IN                                    -> 401 NOT_SIGNED_IN\n//     Run Sign Out first.\n//"
+        },
+        "url": {
+         "raw": "{{baseUrl}}/platform/users",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "platform",
+          "users"
+         ]
+        },
+        "description": "**POST** `/platform/users` — endpoint #19 of the identity plan.\n\n**Make another platform user.** You must be signed in as a platform user; the platform guard checks\nthat first. The person must already have an ACTIVE account: they sign up and verify their email\nfirst. Nobody gets a new login or password from here.\n\n| Field | | |\n|---|---|---|\n| `emailAddress` | required | the email they signed up with |\n\nTheir account gets `platformUser` = true, `platformUserSince` = now and `platformUserAddedByDocsId` =\nyou. They are emailed, and can use the platform pages on their very next request.\n"
+       },
+       "response": []
+      },
+      {
        "name": "Refresh",
        "event": [
         {

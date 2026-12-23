@@ -137,17 +137,6 @@ public class UserAccount extends AuditedDocument {
     // Last successful sign-in. Example: 2026-08-14T05:40:00Z
     private Instant lastLoginAt;
 
-    // True for somebody who runs the platform itself: plans, schools, subscriptions. Everything
-    // under /platform/** is refused to anybody else. It has nothing to do with schools: a platform
-    // user needs no membership, and gets none.
-    // NEVER read from a request body. The first one is set by hand in the database; later ones by a
-    // platform user, through #19. Example: false
-    @NotNull
-    @Builder.Default
-    private Boolean platformUser = false;
-
-    // When platformUser was made true. Null for everybody else. Example: 2026-12-23T06:20:00Z
-    private Instant platformUserSince;
 
     // Language this person wants the app and their messages in.
     // Example: SchoolLocale.EN_IN
@@ -173,4 +162,22 @@ public class UserAccount extends AuditedDocument {
     // Needed whenever the status becomes SUSPENDED or DISABLED.
     // Example: "Asked us to close their login."
     private String statusReason;
+
+
+    //! for the platform users
+    // True for somebody who runs the platform itself: plans, schools, subscriptions. Everything
+    // under /platform/** is refused to anybody else. It has nothing to do with schools: a platform
+    // user needs no membership, and gets none.
+    // NEVER read from a request body. The first one is set by hand in the database; later ones by a
+    // platform user, through #19. Example: false
+    @NotNull
+    @Builder.Default
+    private Boolean platformUser = false;
+
+    // When platformUser was made true. Null for everybody else. Example: 2026-12-23T06:20:00Z
+    private Instant platformUserSince;
+
+    // The platform user who made this account a platform user, through #19. Null for the first one,
+    // who was set by hand in the database. Example: "6765a1f0c2b3d4e5f6a7b8c9"
+    private String platformUserAddedByDocsId;
 }

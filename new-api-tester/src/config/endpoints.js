@@ -19892,6 +19892,67 @@ The guard is always on; there is no setting to switch it off.
           body: null },
       ],
     },
+    {
+      id: "add-platform-user",
+      name: "Add a Platform User",
+      method: "POST",
+      path: "/platform/users",
+      status: 'live',
+      summary: "Make an existing active account a platform user. Only a platform user can.",
+      schoolSurface: false,
+      docs: `**POST** \`/platform/users\` — endpoint #19 of the identity plan.
+
+**Make another platform user.** You must be signed in as a platform user; the platform guard checks
+that before this runs. The person must already have an ACTIVE account: they sign up and verify their
+email first. Nobody gets a new login or password from here.
+
+Their account gets \`platformUser\` = true, \`platformUserSince\` = now and
+\`platformUserAddedByDocsId\` = you. They are emailed, and can use the platform pages on their very
+next request: no new sign-in needed.
+`,
+      bodyNotes: "Needs the idtoken cookie of a platform user: sign in first.",
+      requiredFields: ["emailAddress"],
+      pathParams: [],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: true,
+      body: { emailAddress: "ravi@gmail.com" },
+      successStatus: 200,
+      successNote: "The account that is now a platform user.",
+      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "platformUserSince", "platformUserAddedByDocsId"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "No email, or not an email." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "No idtoken, or the sign-in has ended. From the guard." },
+        { status: 403, code: "NOT_PLATFORM_USER", when: "You are signed in, but you are not a platform user. From the guard." },
+        { status: 404, code: "ACCOUNT_NOT_FOUND", when: "No account uses this email." },
+        { status: 409, code: "ACCOUNT_NOT_ACTIVE", when: "Their email is not verified yet, or the account is suspended or disabled." },
+        { status: 409, code: "ALREADY_PLATFORM_USER", when: "They already are one. The message says since when." },
+      ],
+      examples: [
+        { id: "01", name: "AN ACTIVE ACCOUNT", expect: "200 OK",
+          notes: `Any capitals in the email are fine.`,
+          body: { emailAddress: "ravi@gmail.com" } },
+        { id: "02", name: "ALREADY A PLATFORM USER", expect: "409 ALREADY_PLATFORM_USER",
+          notes: `Send the same email again, or your own.`,
+          body: { emailAddress: "ravi@gmail.com" } },
+        { id: "03", name: "NO ACCOUNT", expect: "404 ACCOUNT_NOT_FOUND",
+          notes: `They must sign up first.`,
+          body: { emailAddress: "nobody@example.com" } },
+        { id: "04", name: "EMAIL NOT VERIFIED", expect: "409 ACCOUNT_NOT_ACTIVE",
+          notes: `Signed up, but never entered the code.`,
+          body: { emailAddress: "not-verified@example.com" } },
+        { id: "05", name: "NOT AN EMAIL", expect: "400 VALIDATION_FAILED",
+          notes: ``,
+          body: { emailAddress: "hello" } },
+        { id: "06", name: "NOT A PLATFORM USER", expect: "403 NOT_PLATFORM_USER",
+          notes: `Sign in as a normal login first.`,
+          body: { emailAddress: "ravi@gmail.com" } },
+        { id: "07", name: "NOT SIGNED IN", expect: "401 NOT_SIGNED_IN",
+          notes: `Sign out first.`,
+          body: { emailAddress: "ravi@gmail.com" } },
+      ],
+    },
   ],
 };
 
