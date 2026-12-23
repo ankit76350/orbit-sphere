@@ -19994,6 +19994,63 @@ is listed with their \`status\`.
       ],
     },
     {
+      id: "reinvite-platform-user",
+      name: "Reinvite a Platform User",
+      method: "POST",
+      path: "/platform/users/{userAccountDocsId}/reinvite",
+      status: 'live',
+      summary: "Send the invite again with a new password, for a platform user who never verified.",
+      schoolSurface: false,
+      docs: `**POST** \`/platform/users/{userAccountDocsId}/reinvite\` — endpoint #22 of the identity plan.
+
+**Send the invite again, with a new password.** For a platform user added with #19 who never verified
+their email: the email was lost, or the code ran out. You type a new password; it and a new 6-digit
+code are emailed. The old password and code stop working.
+
+Only while they are PENDING_VERIFICATION. Once verified, they use Forgot password instead.
+One a minute and five an hour, the same as Send a new code.
+`,
+      bodyNotes: "Needs the idtoken cookie of a platform user. The id is from List Platform Users.",
+      requiredFields: ["password"],
+      pathParams: [
+        { name: "userAccountDocsId", value: "6765a1f0c2b3d4e5f6a7b8d1", description: "The platform user's account id, from List Platform Users." },
+      ],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: true,
+      body: { password: "Welcome#2028" },
+      successStatus: 200,
+      successNote: "The platform user, still PENDING_VERIFICATION, and whether the email went out.",
+      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "status", "platformUserSince", "platformUserAddedByDocsId", "emailSent", "nextStep"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "No password." },
+        { status: 400, code: "PASSWORD_TOO_WEAK", when: "The same password rules as sign-up." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "No idtoken, or the sign-in has ended. From the guard." },
+        { status: 403, code: "NOT_PLATFORM_USER", when: "You are signed in, but you are not a platform user. From the guard." },
+        { status: 404, code: "PLATFORM_USER_NOT_FOUND", when: "No account with this id, or it is not a platform user." },
+        { status: 409, code: "ALREADY_VERIFIED", when: "They already verified their email. They use Forgot password." },
+        { status: 429, code: "CODE_REQUESTED_TOO_OFTEN", when: "Less than a minute since the last code, or five in the hour. Says how long to wait." },
+      ],
+      examples: [
+        { id: "01", name: "A PLATFORM USER STILL WAITING", expect: "200 OK",
+          notes: `Wait a minute after adding them, or the answer is 429.`,
+          body: { password: "Welcome#2028" } },
+        { id: "02", name: "AGAIN AT ONCE", expect: "429 CODE_REQUESTED_TOO_OFTEN",
+          notes: `Says how many seconds to wait.`,
+          body: { password: "Welcome#2029" } },
+        { id: "03", name: "ALREADY VERIFIED", expect: "409 ALREADY_VERIFIED",
+          notes: `Use your own id.`,
+          body: { password: "Welcome#2028" } },
+        { id: "04", name: "A WEAK PASSWORD", expect: "400 PASSWORD_TOO_WEAK",
+          notes: ``,
+          body: { password: "abc" } },
+        { id: "05", name: "NOT A PLATFORM USER", expect: "404 PLATFORM_USER_NOT_FOUND",
+          notes: `Or an id that does not exist.`,
+          body: { password: "Welcome#2028" } },
+      ],
+    },
+    {
       id: "remove-platform-user",
       name: "Remove Platform User",
       method: "DELETE",

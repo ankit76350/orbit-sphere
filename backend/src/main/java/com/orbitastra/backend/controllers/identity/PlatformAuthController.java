@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.orbitastra.backend.common.current.IdTokenCookie;
 import com.orbitastra.backend.dto.identity.platform.request.AddPlatformUserRequest;
+import com.orbitastra.backend.dto.identity.platform.request.ReinvitePlatformUserRequest;
 import com.orbitastra.backend.dto.identity.platform.response.AddPlatformUserResponse;
 import com.orbitastra.backend.dto.identity.platform.response.PlatformMeResponse;
 import com.orbitastra.backend.dto.identity.platform.response.PlatformUserResponse;
@@ -60,6 +61,17 @@ public class PlatformAuthController {
             HttpServletRequest httpRequest) {
         String addedByDocsId = idToken.claim(httpRequest, AuthService.ACCOUNT_CLAIM);
         return ResponseEntity.status(HttpStatus.CREATED).body(platformAuthService.addPlatformUser(addedByDocsId, request));
+    }
+
+    /**
+     * Endpoint #22 — send the invite again with a new password, for a platform user who never verified.
+     * 200 with the account; 400 PASSWORD_TOO_WEAK; 404 PLATFORM_USER_NOT_FOUND; 409 ALREADY_VERIFIED;
+     * 429 CODE_REQUESTED_TOO_OFTEN. The guard answers 401 and 403 first.
+     */
+    @PostMapping("/users/{userAccountDocsId}/reinvite")
+    public ResponseEntity<AddPlatformUserResponse> reinvitePlatformUser(@PathVariable String userAccountDocsId,
+            @Valid @RequestBody ReinvitePlatformUserRequest request) {
+        return ResponseEntity.ok(platformAuthService.reinvitePlatformUser(userAccountDocsId, request));
     }
 
     /**

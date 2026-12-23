@@ -211,12 +211,15 @@ function AddPlatformUser() {
 /* ------------------------------------------------- #20 list and #21 remove platform users */
 
 /**
- * Every platform user, with a Remove button on each. Remove takes away the platform user flag only;
- * the account stays. Nothing is disabled, so every refusal can be tried.
+ * Every platform user, with Reinvite and Remove on each. Reinvite emails a new password and code to
+ * somebody who never verified; Remove takes away the platform user flag only, the account stays.
+ * Nothing is disabled, so every refusal can be tried.
  */
 function PlatformUsers() {
   const { call } = useApi()
   const [rows, setRows] = useState(null)
+  const [newPassword, setNewPassword] = useState('')
+  const [passwordError, setPasswordError] = useState(null)
   const [answer, setAnswer] = useState(null)
   const [busy, setBusy] = useState(null)
 
@@ -237,6 +240,31 @@ function PlatformUsers() {
   const show = async () => {
     setAnswer(null)
     await load()
+  }
+
+  const reinvite = async (row) => {
+    setAnswer(null)
+    setPasswordError(null)
+    setBusy(`reinvite-${row.userAccountDocsId}`)
+    const result = await call('reinvite-platform-user', {
+      label: 'Reinvite platform user',
+      pathParams: { userAccountDocsId: row.userAccountDocsId },
+      body: newPassword === '' ? {} : { password: newPassword },
+    })
+    setBusy(null)
+    const fieldErrors = result.bodyJson?.fieldErrors
+    if (fieldErrors?.password) {
+      setPasswordError([].concat(fieldErrors.password)[0])
+      return
+    }
+    if (result.ok) setNewPassword('')
+    setAnswer({
+      ok: result.ok,
+      title: result.ok ? 'Invite sent again' : result.bodyJson?.code || 'No answer',
+      text: result.ok
+        ? result.bodyJson.nextStep
+        : result.bodyJson?.message || 'Nothing came back. Is the backend running on 3456?',
+    })
   }
 
   const remove = async (row) => {
@@ -261,9 +289,13 @@ function PlatformUsers() {
     <Card
       title="Platform users"
       description="Everybody who can use the platform pages. Remove takes away the platform user only; the account stays."
-      action={<><EndpointTag id="list-platform-users" name="Platform users" /> <EndpointTag id="remove-platform-user" name="Remove platform user" /></>}
+      action={<><EndpointTag id="list-platform-users" name="Platform users" /> <EndpointTag id="reinvite-platform-user" name="Reinvite" /> <EndpointTag id="remove-platform-user" name="Remove platform user" /></>}
     >
       <div className="stack">
+        <Field label="New password, for Reinvite" hint="Only for somebody still PENDING_VERIFICATION. Emailed to them with a new code; the old ones stop working." error={passwordError}>
+          <Input type="password" value={newPassword} error={passwordError} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" />
+        </Field>
+
         {rows ? (
           <div className="table-scroll">
             <table className="data-table">
@@ -286,6 +318,7 @@ function PlatformUsers() {
                       {row.platformUserSince ? new Date(row.platformUserSince).toLocaleString() : '—'}
                     </td>
                     <td>
+                      <Button busy={busy === `reinvite-${row.userAccountDocsId}`} onClick={() => reinvite(row)}>Reinvite</Button>{' '}
                       <Button busy={busy === row.userAccountDocsId} onClick={() => remove(row)}>Remove</Button>
                     </td>
                   </tr>

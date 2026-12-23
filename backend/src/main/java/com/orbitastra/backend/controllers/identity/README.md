@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**Fifteen of twenty-one are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10), [change password](#e11) — [#18 am I a platform user](#e18), with the guard on `/platform/**`, [#19 add](#e19), [#20 list](#e20) and [#21 remove a platform user](#e21).** The rest are planned and are built one at a time, in
+**Sixteen of twenty-two are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10), [change password](#e11) — [#18 am I a platform user](#e18), with the guard on `/platform/**`, [#19 add](#e19), [#20 list](#e20), [#21 remove](#e21) and [#22 reinvite a platform user](#e22).** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -60,14 +60,14 @@ the school is set up" rule, and it needs no new code.
 
 # The endpoints
 
-**The numbers are #1 to #21 and they are not renumbered** (#20 and #21 were added 2026-12-23), because the code and the Postman collection
+**The numbers are #1 to #22 and they are not renumbered** (#20 to #22 were added 2026-12-23), because the code and the Postman collection
 quote them.
 
 **What the marker in the `#` column means:**
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 15 of them. |
+| **built** | It exists and answers. 16 of them. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -125,6 +125,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | <a id="t19"></a>#19 — **built** | [`POST /platform/users`](#e19) | **Make a new platform user.** Only a platform user can. Their password and a code are emailed; they verify with [#2](#e2), then change the password. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t20"></a>#20 — **built** | [`GET /platform/users`](#e20) | **Every platform user**, the oldest first. | [`user_accounts`](../../models/identity/UserAccount.java) |
 | <a id="t21"></a>#21 — **built** | [`DELETE /platform/users/{userAccountDocsId}`](#e21) | **Stop somebody being a platform user.** Their account stays. Never the last active one. | [`user_accounts`](../../models/identity/UserAccount.java) |
+| <a id="t22"></a>#22 — **built** | [`POST /platform/users/{userAccountDocsId}/reinvite`](#e22) | **Send the invite again with a new password**, for a platform user who never verified. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 
 ---
 
@@ -138,7 +139,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | **3** | Forgot and change password | #9, #10, #11 built | done |
 | **4** | Staff join by invite, and the admin manages access | #12–#17 | |
 | **5** | Every school endpoint needs a sign-in | no new endpoint: the guard is switched on, `/local-user` becomes development-only, and the API tester's Sign in uses #4 | |
-| **6** | Platform users, and `/platform/**` guarded | #18 to #21 built (done early, 2026-12-23) | done |
+| **6** | Platform users, and `/platform/**` guarded | #18 to #22 built (done early, 2026-12-23) | done |
 
 **Why this order.** The guard comes after phases 1 to 4 on purpose. Switching it on first would lock
 everybody out of the API tester before there is a way back in.
@@ -1387,7 +1388,7 @@ A new idtoken for the school just opened.
 |---|---|---|
 | `schoolMembershipDocsId` | **yes** | One of the rows from [#5](#e5). Not a school id, because one person can be both staff and a parent in one school. |
 
-## Platform users  ·  #18 to #21
+## Platform users  ·  #18 to #22
 
 <a id="e18"></a>
 **[#18](#t18) · `GET /platform/auth/me`** — built, with the platform guard
@@ -1540,6 +1541,72 @@ log and the password not), the same again (409), sign-up over it (409 `LOGIN_TAK
 it as PENDING_VERIFICATION, verify with a wrong password (400 `CODE_INVALID`), verify with the emailed
 password (200, signed in, `mustChangePassword` true, `platformUser` true), `/platform/auth/me` (200), and
 change password (204, `mustChangePassword` false). There are no automated tests.
+
+<a id="e22"></a>
+**[#22](#t22) · `POST /platform/users/{userAccountDocsId}/reinvite`** — built
+
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads* the account; *updates*: `passwordHash`, `passwordChangedAt`, `mustChangePassword` = true
+- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *reads* and *updates* its VERIFY_EMAIL code, or *inserts* one if the database already deleted it
+
+### Request and response
+
+<table>
+<tr><th align="left">Request</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+{
+  "password": "Welcome#2028"
+}
+
+Needs the idtoken cookie
+of a platform user.
+The id is from #20.
+</pre></td>
+<td><pre>
+200 OK
+
+The same body as #19:
+status PENDING_VERIFICATION,
+emailSent and nextStep.
+
+400 VALIDATION_FAILED
+400 PASSWORD_TOO_WEAK
+401 NOT_SIGNED_IN          (the guard)
+403 NOT_PLATFORM_USER      (the guard)
+404 PLATFORM_USER_NOT_FOUND
+409 ALREADY_VERIFIED
+429 CODE_REQUESTED_TOO_OFTEN
+</pre></td>
+</tr>
+</table>
+
+**Send the invite again, with a new password.** For a platform user added with [#19](#e19) who never
+verified: the email was lost, or the code ran out. **The admin must type a new password**; it and a new
+6-digit code go out in the same email as #19. The old password and the old code stop working, and the
+email says so.
+
+**The checks, in order:**
+
+1. No account with that id, or not a platform user → `404 PLATFORM_USER_NOT_FOUND`.
+2. Already verified → `409 ALREADY_VERIFIED`. They use forgot password ([#9](#e9)) instead.
+3. The password rules, the same as sign-up → `400 PASSWORD_TOO_WEAK`.
+4. One a minute, five an hour, shared with Send a new code ([#3](#e3)) → `429 CODE_REQUESTED_TOO_OFTEN`
+   with how long to wait. Just after #19 that means waiting a minute.
+5. Saved together (`@Transactional`): the new password, `mustChangePassword` = true, the new code. A code
+   row the database already deleted (an hour after it ran out) is made again.
+6. The email; with email switched off the password is left out of the logged copy, as in #19.
+
+**The invite email is shared with #19** through `PlatformAuthServiceUtils.inviteEmailText`, so both say
+the same thing; only the re-sent one adds that the old password and code no longer work.
+
+**Tests.** 18 cases were run on 2026-12-23 against a copy of the app using a separate, empty database,
+dropped afterwards: not signed in (401), an unknown id and a normal account (404), a verified platform
+user (409), empty and a weak password (400), at once after adding (429), a reinvite (200, a different
+code), verify with the old code and old password and with the new code and old password (both 400),
+with the new code and new password (200, `mustChangePassword` true), `/platform/auth/me` (200), reinvite
+after verifying (409), a reinvite whose code row was already deleted (200, and the new code verifies),
+neither password in the log, and the first email without the "before" line. There are no automated
+tests.
 
 <a id="e20"></a>
 **[#20](#t20) · `GET /platform/users`** — built

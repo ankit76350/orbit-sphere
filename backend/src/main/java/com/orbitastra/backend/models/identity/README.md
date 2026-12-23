@@ -251,7 +251,8 @@ service and DTO layer.
 - It is never read from a request body. The first platform user is set by hand in the database; later
   ones only by a platform user, through identity #19, which makes a NEW account (PENDING_VERIFICATION,
   `mustChangePassword` = true), emails it the admin's password and a code, and records who did it in
-  `platformUserAddedByDocsId`. Sign-up cannot take over such an account before it is verified.
+  `platformUserAddedByDocsId`. Sign-up cannot take over such an account before it is verified. Identity #22 sends
+  the invite again with a new password while it is still waiting.
 - Identity #21 takes it away again and clears both dates. The account stays. There must always be one
   other ACTIVE platform user left (`409 LAST_PLATFORM_USER`).
 - It gives no access to any school: that still needs a membership.

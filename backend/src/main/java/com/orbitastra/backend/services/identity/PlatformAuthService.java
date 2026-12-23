@@ -12,6 +12,7 @@ import com.orbitastra.backend.common.mail.EmailSender;
 import com.orbitastra.backend.common.text.TextHelper;
 import com.orbitastra.backend.dto.identity.platform.response.PlatformMeResponse;
 import com.orbitastra.backend.dto.identity.platform.request.AddPlatformUserRequest;
+import com.orbitastra.backend.dto.identity.platform.request.ReinvitePlatformUserRequest;
 import com.orbitastra.backend.dto.identity.platform.response.AddPlatformUserResponse;
 import com.orbitastra.backend.dto.identity.platform.response.PlatformUserResponse;
 import com.orbitastra.backend.models.identity.AuthSession;
@@ -23,6 +24,7 @@ import com.orbitastra.backend.repositories.identity.authsession.AuthSessionRepos
 import com.orbitastra.backend.repositories.identity.onetimecode.OneTimeCodeRepository;
 import com.orbitastra.backend.repositories.identity.useraccount.UserAccountRepository;
 import com.orbitastra.backend.services.identity.utils.AuthServiceUtils;
+import com.orbitastra.backend.services.identity.utils.PlatformAuthServiceUtils;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,6 +42,7 @@ public class PlatformAuthService {
     private final AuthSessionRepository sessions;
     private final OneTimeCodeRepository codes;
     private final AuthServiceUtils utils;
+    private final PlatformAuthServiceUtils platformUtils;
     private final EmailSender emails;
 
     // The same as AuthService: BCrypt, made here rather than a Spring bean.
@@ -162,32 +165,84 @@ public class PlatformAuthService {
         //! Step 5 - email the password and the code. Always the LAST thing: an email cannot be taken
         //! back. With email switched off the email is written to the log, so the password is left out.
         long minutes = AuthService.EMAIL_CODE_WORKS_FOR.toMinutes();
-        String passwordLine = emails.isEnabled()
-                ? request.password()
-                : "(not written to the log: the admin gives it to you)";
         boolean sent = emails.send(email, "You are now an Orbit Sphere platform user",
-                "Hello " + saved.getFullName() + ",\n\n"
-                        + "You have been added as an Orbit Sphere platform user.\n\n"
-                        + "Your email: " + email + "\n"
-                        + "Your password: " + passwordLine + "\n"
-                        + "Your code is " + code + "\n\n"
-                        + "Enter your email, this code and this password to verify your email. The code "
-                        + "works for " + minutes + " minutes; if it runs out, ask for a new one with "
-                        + "'Send a new code'. Then choose a new password of your own.\n\n"
-                        + "If you did not expect this, contact support.");
+                platformUtils.inviteEmailText(saved.getFullName(), email, request.password(), code, minutes,
+                        emails.isEnabled(), false));
         log.info("[addPlatformUser] Step 5: Email for account {} {}", saved.getId(), sent ? "sent" : "not sent");
+        String nextStep = platformUtils.inviteNextStep(sent, emails.isEnabled(), email, minutes);
 
-        String nextStep;
-        if (sent) {
-            nextStep = "We emailed " + email + " their password and a 6-digit code. The code works for "
-                    + minutes + " minutes. After they verify their email, they must choose a new password.";
-        } else if (emails.isEnabled()) {
-            nextStep = "The platform user is saved, but we could not send the email. Give them the "
-                    + "password yourself; they can ask for a new code with 'Send a new code'.";
-        } else {
-            nextStep = "Email is switched off on this server, so nothing was sent. The 6-digit code is in "
-                    + "the server log; the password is not. Give them the password yourself.";
+        return new AddPlatformUserResponse(saved.getId(), saved.getFullName(), saved.getNormalizedEmail(),
+                saved.getStatus(), saved.getPlatformUserSince(), saved.getPlatformUserAddedByDocsId(), sent,
+                nextStep);
+    }
+
+    /**
+     * Endpoint #22 — send the invite again, with a new password: for a platform user added with #19
+     * who never verified their email (the email was lost, or the code ran out).
+     *
+     * <p>The new password and a new code replace the old ones, so an old email no longer works.
+     * Only for an account still waiting: a verified one uses forgot password (#9) instead.
+     *
+     * <p>{@code @Transactional}: the account and its code are saved together. The email is sent last.
+     */
+    @Transactional
+    public AddPlatformUserResponse reinvitePlatformUser(String userAccountDocsId, ReinvitePlatformUserRequest request) {
+
+        //! Step 1 - it must be a platform user still waiting for its code
+        log.info("[reinvitePlatformUser] Step 1: Reading platform user {}", userAccountDocsId);
+        // TODO: read user account
+        UserAccount account = accounts.findById(userAccountDocsId).orElse(null);
+        if (account == null || !Boolean.TRUE.equals(account.getPlatformUser())) {
+            throw ApiException.notFound("PLATFORM_USER_NOT_FOUND",
+                    "There is no platform user with this id.");
         }
+        if (account.getStatus() != UserAccountStatus.PENDING_VERIFICATION) {
+            throw ApiException.conflict("ALREADY_VERIFIED",
+                    "This platform user has already verified their email, so there is nothing to send "
+                            + "again. If they forgot their password, they can use 'Forgot password'.");
+        }
+
+        //! Step 2 - check the new password
+        utils.checkPassword(request.password(), account.getNormalizedEmail(), account.getNormalizedPhone());
+
+        //! Step 3 - not too soon, and not too many. Refuses with how long to wait.
+        Instant now = Instant.now();
+        // TODO: read one time code
+        OneTimeCode codeRow = codes.findByUserAccountDocsIdAndPurpose(account.getId(),
+                OneTimeCodePurpose.VERIFY_EMAIL).orElse(null);
+        if (codeRow != null) {
+            utils.checkCodeNotAskedTooOften(codeRow, now);
+        }
+
+        //! Step 4 - a new password and a new code. A code row deleted by the database after it ran out
+        //! is made again.
+        log.info("[reinvitePlatformUser] Step 4: New password and code for account {}", account.getId());
+        account.setPasswordHash(passwords.encode(request.password()));
+        account.setPasswordChangedAt(now);
+        account.setMustChangePassword(true);
+
+        String code = utils.newCode();
+        if (codeRow == null) {
+            codeRow = OneTimeCode.builder()
+                    .userAccountDocsId(account.getId())
+                    .purpose(OneTimeCodePurpose.VERIFY_EMAIL)
+                    .build();
+        }
+        utils.putNewCodeOn(codeRow, code, AuthService.EMAIL_CODE_WORKS_FOR, now);
+
+        // TODO: update user account
+        UserAccount saved = accounts.save(account);
+        // TODO: insert or update one time code
+        codes.save(codeRow);
+
+        //! Step 5 - email the new password and code. Always the LAST thing.
+        long minutes = AuthService.EMAIL_CODE_WORKS_FOR.toMinutes();
+        String email = saved.getNormalizedEmail();
+        boolean sent = emails.send(email, "Your Orbit Sphere platform user invite, sent again",
+                platformUtils.inviteEmailText(saved.getFullName(), email, request.password(), code, minutes,
+                        emails.isEnabled(), true));
+        log.info("[reinvitePlatformUser] Step 5: Email for account {} {}", saved.getId(), sent ? "sent" : "not sent");
+        String nextStep = platformUtils.inviteNextStep(sent, emails.isEnabled(), email, minutes);
 
         return new AddPlatformUserResponse(saved.getId(), saved.getFullName(), saved.getNormalizedEmail(),
                 saved.getStatus(), saved.getPlatformUserSince(), saved.getPlatformUserAddedByDocsId(), sent,

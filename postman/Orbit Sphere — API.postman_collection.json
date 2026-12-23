@@ -516,6 +516,48 @@
        "response": []
       },
       {
+       "name": "Reinvite Platform User",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 or 429 as documented', () => pm.expect(pm.response.code).to.be.oneOf([200, 429]));",
+           "if (pm.response.code === 200) pm.test('still waiting for the email', () => pm.expect(pm.response.json().status).to.eql('PENDING_VERIFICATION'));"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"password\": \"Welcome#2028\"\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /platform/users/{userAccountDocsId}/reinvite\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//\n//  Run Sign In with a PLATFORM USER, then List Platform Users: it fills in\n//  {{platformUserDocsId}} with the newest one. They must not have verified yet.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n// 01  A PLATFORM USER STILL WAITING                    -> 200 OK\n//     A new password and code are emailed; the old ones stop working.\n//     Wait a minute after Add Platform User, or the answer is 429.\n//\n// ---------------------------------------------------------------------------\n// 02  AGAIN AT ONCE                                    -> 429 CODE_REQUESTED_TOO_OFTEN\n//     Says how many seconds to wait.\n//\n// ---------------------------------------------------------------------------\n// 03  ALREADY VERIFIED                                 -> 409 ALREADY_VERIFIED\n//     They use Forgot Password instead.\n//\n// ---------------------------------------------------------------------------\n// 04  A WEAK PASSWORD                                  -> 400 PASSWORD_TOO_WEAK\n// {\n//   \"password\": \"abc\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 05  EMPTY                                            -> 400 VALIDATION_FAILED\n// {}\n//\n// ---------------------------------------------------------------------------\n// 06  NOT A PLATFORM USER, OR NO SUCH ID               -> 404 PLATFORM_USER_NOT_FOUND\n//"
+        },
+        "url": {
+         "raw": "{{baseUrl}}/platform/users/{{platformUserDocsId}}/reinvite",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "platform",
+          "users",
+          "{{platformUserDocsId}}",
+          "reinvite"
+         ]
+        },
+        "description": "**POST** `/platform/users/{userAccountDocsId}/reinvite` — endpoint #22 of the identity plan.\n\n**Send the invite again, with a new password.** For a platform user added with Add Platform User who\nnever verified their email. The new password and a new 6-digit code are emailed; the old ones stop\nworking. One a minute, five an hour.\n\n| Field | | |\n|---|---|---|\n| `password` | required | the new first password; the same rules as sign-up |\n"
+       },
+       "response": []
+      },
+      {
        "name": "Remove Platform User",
        "event": [
         {
@@ -12658,7 +12700,7 @@
   {
    "key": "platformUserDocsId",
    "value": "",
-   "description": "Saved by List Platform Users (the newest one); used by Remove Platform User."
+   "description": "Saved by List Platform Users (the newest one); used by Reinvite and Remove Platform User."
   }
  ]
 }

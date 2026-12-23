@@ -110,6 +110,7 @@ public class AuthServiceUtils {
      * Used by:
      * - addPlatformUser()
      * - changePassword()
+     * - reinvitePlatformUser()
      * - resetPassword()
      * - signUp()
      */
@@ -143,6 +144,7 @@ public class AuthServiceUtils {
      * It also stops somebody filling another person's inbox.
      *
      * Used by:
+     * - reinvitePlatformUser()
      * - resendCode()
      * - signUp()
      */
@@ -170,6 +172,7 @@ public class AuthServiceUtils {
      *
      * Used by:
      * - addPlatformUser()
+     * - reinvitePlatformUser()
      * - resendCode()
      * - signUp()
      */
@@ -192,6 +195,7 @@ public class AuthServiceUtils {
      *
      * Used by:
      * - addPlatformUser()
+     * - reinvitePlatformUser()
      * - resendCode()
      * - signUp()
      */
