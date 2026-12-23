@@ -24,6 +24,7 @@ import com.orbitastra.backend.common.text.TextHelper;
 import com.orbitastra.backend.common.current.CurrentSchoolResolver;
 import com.orbitastra.backend.common.current.CurrentUserResolver;
 import com.orbitastra.backend.dto.core.platform.request.SchoolCreateRequest;
+import com.orbitastra.backend.dto.identity.auth.request.ChangePasswordRequest;
 import com.orbitastra.backend.dto.identity.auth.request.ForgotPasswordRequest;
 import com.orbitastra.backend.dto.identity.auth.request.ResendCodeRequest;
 import com.orbitastra.backend.dto.identity.auth.request.ResetPasswordRequest;
@@ -581,6 +582,130 @@ public class AuthService {
         }
 
         return new SignedIn(me, idToken, idTokenEnds, refreshToken, signInEnds);
+    }
+
+    /**
+     * Endpoint #11 — change the password while signed in. Every other device is signed out; this
+     * one stays signed in.
+     *
+     * <p><b>This session stays open</b> because its {@code authenticatedAt} moves to now, with
+     * {@code passwordChangedAt}: the person has just proved the password again. Every session that
+     * started earlier is ended.
+     *
+     * <p><b>A wrong current password counts towards the sign-in lock</b>, five in a row lock it for
+     * 15 minutes, so nobody at an open laptop can keep guessing. {@code noRollbackFor} keeps that count.
+     *
+     * @param accountDocsId from the idtoken, or null when nobody is signed in
+     * @param sessionDocsId from the idtoken, or null when nobody is signed in
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public void changePassword(String accountDocsId, String sessionDocsId, ChangePasswordRequest request) {
+
+        //! Step 1 - there has to be a sign-in
+        log.info("[changePassword] Step 1: Checking the sign-in for account {}", accountDocsId);
+        if (accountDocsId == null || sessionDocsId == null) {
+            throw ApiException.unauthorized("NOT_SIGNED_IN",
+                    "Nobody is signed in on this browser. Sign in first.");
+        }
+
+        //! Step 2 - the session must still be open, belong to this account, and have started after
+        //! the last password change. The same check as #5.
+        // TODO: read auth session
+        AuthSession session = sessions.findById(sessionDocsId).orElse(null);
+        Instant now = Instant.now();
+        boolean sessionOpen = session != null
+                && accountDocsId.equals(session.getUserAccountDocsId())
+                && Boolean.TRUE.equals(session.getActive())
+                && now.isBefore(session.getExpiresAt());
+
+        // TODO: read user account
+        UserAccount account = sessionOpen ? accounts.findById(accountDocsId).orElse(null) : null;
+        boolean startedBeforePasswordChange = account != null
+                && account.getPasswordChangedAt() != null
+                && session.getAuthenticatedAt().isBefore(account.getPasswordChangedAt());
+        if (account == null || startedBeforePasswordChange) {
+            throw ApiException.unauthorized("NOT_SIGNED_IN",
+                    "This sign-in has ended: you signed out, it ran out, or the password was "
+                            + "changed. Sign in again.");
+        }
+        if (account.getStatus() != UserAccountStatus.ACTIVE) {
+            throw ApiException.forbidden("ACCOUNT_NOT_ACTIVE",
+                    "This login has been turned off. Contact support.");
+        }
+
+        //! Step 3 - locked after too many wrong passwords. Checked before the password.
+        if (account.getLockedUntil() != null && now.isBefore(account.getLockedUntil())) {
+            long minutesLeft = Duration.between(now, account.getLockedUntil()).toMinutes() + 1;
+            throw ApiException.conflict("ACCOUNT_LOCKED",
+                    "Too many wrong passwords. Try again in " + minutesLeft + " minute"
+                            + (minutesLeft == 1 ? "" : "s") + ", or reset your password.");
+        }
+
+        //! Step 4 - the current password must be right. A wrong one counts, like sign-in.
+        log.info("[changePassword] Step 2: Checking the current password for account {}", account.getId());
+        if (!passwords.matches(request.currentPassword(), account.getPasswordHash())) {
+            int wrong = account.getFailedLoginCount() + 1;
+            boolean lockNow = wrong >= MOST_WRONG_PASSWORDS;
+            account.setFailedLoginCount(lockNow ? 0 : wrong);
+            account.setLockedUntil(lockNow ? now.plus(LOCKED_FOR) : null);
+            // TODO: update user account
+            accounts.save(account);
+
+            log.info("[changePassword] Wrong password {} of {} for account {}", wrong, MOST_WRONG_PASSWORDS, account.getId());
+            if (lockNow) {
+                throw ApiException.conflict("ACCOUNT_LOCKED",
+                        "Too many wrong passwords. Try again in " + LOCKED_FOR.toMinutes()
+                                + " minutes, or reset your password.");
+            }
+            throw ApiException.badRequest("CURRENT_PASSWORD_WRONG",
+                    "Your current password is not right. " + (MOST_WRONG_PASSWORDS - wrong)
+                            + " more wrong one(s) will lock it for " + LOCKED_FOR.toMinutes() + " minutes.");
+        }
+
+        //! Step 5 - the new password follows sign-up's rules, and must be a change
+        if (passwords.matches(request.newPassword(), account.getPasswordHash())) {
+            throw ApiException.badRequest("PASSWORD_UNCHANGED",
+                    "The new password is the same as the current one. Choose a different one.");
+        }
+        utils.checkPassword(request.newPassword(), account.getNormalizedEmail(), account.getNormalizedPhone());
+
+        //! Step 6 - save the new password
+        log.info("[changePassword] Step 3: Saving the new password for account {}", account.getId());
+        account.setPasswordHash(passwords.encode(request.newPassword()));
+        account.setPasswordChangedAt(now);
+        account.setMustChangePassword(false);
+        account.setFailedLoginCount(0);
+        account.setLockedUntil(null);
+        // TODO: update user account
+        accounts.save(account);
+
+        //! Step 7 - this device stays signed in: it has just proved the password
+        session.setAuthenticatedAt(now);
+        session.setLastSeenAt(now);
+        // TODO: update auth session
+        sessions.save(session);
+
+        //! Step 8 - sign out every other device
+        // TODO: read auth sessions
+        List<AuthSession> others = sessions.findByUserAccountDocsIdAndActiveTrue(account.getId()).stream()
+                .filter(one -> !one.getId().equals(session.getId()))
+                .toList();
+        for (AuthSession one : others) {
+            one.setActive(false);
+            one.setEndedAt(now);
+            one.setEndReason(SessionEndReason.PASSWORD_CHANGED);
+        }
+        // TODO: update auth sessions
+        sessions.saveAll(others);
+        log.info("[changePassword] Step 4: Signed account {} out of {} other device(s)", account.getId(), others.size());
+
+        //! Step 9 - tell them by email. Always the LAST thing: an email cannot be taken back.
+        if (account.getNormalizedEmail() != null) {
+            emails.send(account.getNormalizedEmail(), "Your Orbit Sphere password was changed",
+                    "Your password was just changed, and every other device was signed out.\n\n"
+                            + "If this was not you, reset your password now with forgot password, "
+                            + "and contact support.");
+        }
     }
 
     /**

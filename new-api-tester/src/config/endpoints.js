@@ -19500,6 +19500,81 @@ It also clears a sign-in lock, and emails "your password was changed".
       ],
     },
     {
+      id: "change-password",
+      name: "Change Password",
+      method: "POST",
+      path: "/auth/change-password",
+      status: 'live',
+      summary: "A new password while signed in. Signs out every other device.",
+      schoolSurface: false,
+      docs: `**POST** \`/auth/change-password\` — endpoint #11 of the identity plan.
+
+**Change the password while signed in.** Needs the idtoken cookie. Answers \`204\`. This device stays
+signed in; every other device is signed out (\`PASSWORD_CHANGED\`).
+
+| Field | | |
+|---|---|---|
+| \`currentPassword\` | required | so somebody at an open laptop cannot take the account |
+| \`newPassword\` | required | the same rules as sign-up, and not the current one |
+
+A wrong current password counts towards the sign-in lock: the fifth in a row locks it for 15 minutes.
+An email says the password was changed.
+`,
+      bodyNotes: "Needs the idtoken cookie: sign in first.",
+      requiredFields: ["currentPassword", "newPassword"],
+      pathParams: [],
+      queryParams: [],
+      headers: [{ key: "Content-Type", value: "application/json", enabled: true }],
+      bodyAllowed: true,
+      body: `{
+  "currentPassword": "Blue-Mango-42",
+  "newPassword": "Green-Apple-77"
+}`,
+      successStatus: 204,
+      successNote: "No body. This device stays signed in.",
+      responseFields: [],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "A field is missing." },
+        { status: 400, code: "CURRENT_PASSWORD_WRONG", when: "The current password is wrong." },
+        { status: 400, code: "PASSWORD_UNCHANGED", when: "The new password is the current one." },
+        { status: 400, code: "PASSWORD_TOO_WEAK", when: "The new password breaks sign-up's rules." },
+        { status: 400, code: "PASSWORD_TOO_LONG", when: "Over the longest password." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "No idtoken, or the sign-in has ended." },
+        { status: 403, code: "ACCOUNT_NOT_ACTIVE", when: "The account is suspended or disabled." },
+        { status: 409, code: "ACCOUNT_LOCKED", when: "Five wrong passwords in a row, here or at sign-in." },
+      ],
+      examples: [
+        { id: "01", name: "THE RIGHT PASSWORD", expect: "204 No Content",
+          notes: `Sign in first. Every other device is signed out.`,
+          body: null },
+        { id: "02", name: "A WRONG CURRENT PASSWORD", expect: "400 CURRENT_PASSWORD_WRONG",
+          notes: `Counts towards the lock. Says how many are left.`,
+          body: `{
+  "currentPassword": "Wrong-Pass-1",
+  "newPassword": "Green-Apple-77"
+}` },
+        { id: "03", name: "THE SAME PASSWORD", expect: "400 PASSWORD_UNCHANGED",
+          notes: ``,
+          body: `{
+  "currentPassword": "Blue-Mango-42",
+  "newPassword": "Blue-Mango-42"
+}` },
+        { id: "04", name: "A WEAK PASSWORD", expect: "400 PASSWORD_TOO_WEAK",
+          notes: ``,
+          body: `{
+  "currentPassword": "Blue-Mango-42",
+  "newPassword": "short"
+}` },
+        { id: "05", name: "NOT SIGNED IN", expect: "401 NOT_SIGNED_IN",
+          notes: `Sign out first, or clear the cookies.`,
+          body: null },
+        { id: "06", name: "EMPTY", expect: "400 VALIDATION_FAILED",
+          notes: ``,
+          body: `{}` },
+      ],
+    },
+    {
       id: "sign-out",
       name: "Sign Out",
       method: "POST",

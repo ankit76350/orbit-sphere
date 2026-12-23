@@ -108,6 +108,7 @@ public class AuthServiceUtils {
      * <p>The message never repeats the password.
      *
      * Used by:
+     * - changePassword()
      * - resetPassword()
      * - signUp()
      */

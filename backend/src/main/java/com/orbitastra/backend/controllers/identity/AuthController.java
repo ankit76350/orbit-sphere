@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.orbitastra.backend.common.current.IdTokenCookie;
+import com.orbitastra.backend.dto.identity.auth.request.ChangePasswordRequest;
 import com.orbitastra.backend.dto.identity.auth.request.ForgotPasswordRequest;
 import com.orbitastra.backend.dto.identity.auth.request.ResendCodeRequest;
 import com.orbitastra.backend.dto.identity.auth.request.ResetPasswordRequest;
@@ -141,6 +142,18 @@ public class AuthController {
     public ResponseEntity<MeResponse> resetPassword(@Valid @RequestBody ResetPasswordRequest request, HttpServletRequest httpRequest) {
         SignedIn signedIn = authService.resetPassword(request, httpRequest.getHeader(HttpHeaders.USER_AGENT), httpRequest.getRemoteAddr());
         return withSignInCookies(signedIn, httpRequest, signedIn.me());
+    }
+
+    /**
+     * Endpoint #11 — change the password while signed in. 204; this device stays signed in with its
+     * cookies as they are, and every other device is signed out.
+     */
+    @PostMapping("/change-password")
+    public ResponseEntity<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request, HttpServletRequest httpRequest) {
+        String accountDocsId = idToken.claim(httpRequest, AuthService.ACCOUNT_CLAIM);
+        String sessionDocsId = idToken.claim(httpRequest, AuthService.SESSION_CLAIM);
+        authService.changePassword(accountDocsId, sessionDocsId, request);
+        return ResponseEntity.noContent().build();
     }
 
     /**

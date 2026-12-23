@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**Ten of eighteen are built: [#1 sign up](#e1), [#2 enter the code](#e2), [#3 send a new code](#e3), [#4 sign in](#e4), [#5 who am I](#e5), [#6 sign out](#e6), [#7 stay signed in](#e7), [#8 set up the school](#e8), [#9 forgot password](#e9) and [#10 reset password](#e10).** The rest are planned and are built one at a time, in
+**Eleven of eighteen are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10) and [change password](#e11).** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -67,7 +67,7 @@ quote them.
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 10 of them. |
+| **built** | It exists and answers. 11 of them. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -101,7 +101,7 @@ All by email, because SMS costs money.
 |---|---|---|---|
 | <a id="t9"></a>#9 — **built** | [`POST /auth/forgot-password`](#e9) | **Forgot password.** Emails a reset code. Says whether a code was sent, or how long to wait. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t10"></a>#10 — **built** | [`POST /auth/reset-password`](#e10) | **Choose a new password** with the code. Every device is signed out, then this one is signed in. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
-| <a id="t11"></a>#11 — planned | [`POST /auth/change-password`](#e11) | **Change password** while signed in. Every **other** device is signed out. | [`user_accounts`](../../models/identity/UserAccount.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t11"></a>#11 — **built** | [`POST /auth/change-password`](#e11) | **Change password** while signed in. Every **other** device is signed out. | [`user_accounts`](../../models/identity/UserAccount.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 
 ## 4. Staff access · [Build order ↓](#build-order)
 
@@ -132,7 +132,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 |---|---|---|---|
 | **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1–#7 built | done |
 | **2** | The owner sets up their school, starts a trial and has full access | #8 built | done |
-| **3** | Forgot and change password | #9, #10 built; #11 | part |
+| **3** | Forgot and change password | #9, #10, #11 built | done |
 | **4** | Staff join by invite, and the admin manages access | #12–#17 | |
 | **5** | Every school endpoint needs a sign-in | no new endpoint: the guard is switched on, `/local-user` becomes development-only, and the API tester's Sign in uses #4 | |
 | **6** | Your own platform sign-in | #18 | |
@@ -1090,10 +1090,10 @@ refused, the new device's who-am-i, the old password refused and the new one wor
 ending the code, a suspended account, and a bad phone. There are no automated tests.
 
 <a id="e11"></a>
-**[#11](#t11) · `POST /auth/change-password`** — planned
+**[#11](#t11) · `POST /auth/change-password`** — built
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `passwordHash`; *updates*: `passwordHash`, `passwordChangedAt`, `mustChangePassword` = false
-- [`auth_sessions`](../../models/identity/AuthSession.java) — *updates*: every other open session ended, `endReason` = `PASSWORD_CHANGED`
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *updates*: this session's `authenticatedAt` = now; every other open session ended, `endReason` = `PASSWORD_CHANGED`
 
 ### Request and response
 
@@ -1109,9 +1109,16 @@ ending the code, a suspended account, and a bad phone. There are no automated te
 <td><pre>
 204 No Content
 
-401 INVALID_CREDENTIALS — the current one is wrong
+400 VALIDATION_FAILED      — a field missing
+400 CURRENT_PASSWORD_WRONG — says how many
+                             are left before
+                             the lock
+400 PASSWORD_UNCHANGED     — the same one
 400 PASSWORD_TOO_WEAK
+400 PASSWORD_TOO_LONG
 401 NOT_SIGNED_IN
+403 ACCOUNT_NOT_ACTIVE
+409 ACCOUNT_LOCKED
 </pre></td>
 </tr>
 </table>
@@ -1121,7 +1128,24 @@ ending the code, a suspended account, and a bad phone. There are no automated te
 | Field | Required | What it accepts, and what its absence means |
 |---|---|---|
 | `currentPassword` | **yes** | So somebody who finds an open laptop cannot take the account. |
-| `newPassword` | **yes** | The same rules as [#1](#e1). |
+| `newPassword` | **yes** | The same rules as [#1](#e1), and not the current password. |
+
+**This device stays signed in.** `passwordChangedAt` = now ends every session that started before it,
+this one included, so this session's `authenticatedAt` also moves to now: the person has just proved
+the password. Every other open session ends with `PASSWORD_CHANGED`. The cookies are not touched.
+
+**A wrong current password is `400 CURRENT_PASSWORD_WRONG`, not `401`** (changed from the plan, 2026-12-23).
+An app reads 401 as "signed out", and this person is still signed in. It counts towards the same lock as
+[#4](#e4): the fifth wrong one in a row, here or at sign-in, locks both for 15 minutes, so nobody at an
+open laptop can keep guessing. A locked account gets `409 ACCOUNT_LOCKED` even with the right password.
+
+**An email says the password was changed**, the last step, as in [#10](#e10).
+
+**Tests.** 12 cases were run against the running app on 2026-12-23: not signed in, empty, a wrong
+current password (count 1), the same password, a weak one, the right one (count back to 0, device B
+ended), device A's who-am-i and refresh still working, device B refused, the old password refused at
+sign-in and the new one working, the fifth wrong one locking, the right one while locked, and a suspended
+account. There are no automated tests.
 
 ## Staff access  ·  #12–#17
 

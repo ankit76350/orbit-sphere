@@ -17,6 +17,7 @@ const EMPTY = { fullName: '', emailAddress: '', phoneCountryCode: '+91', phoneNu
 const EMPTY_CODE = { emailAddress: '', code: '', password: '' }
 const EMPTY_SIGN_IN = { login: '', password: '' }
 const EMPTY_RESET = { login: '', code: '', newPassword: '' }
+const EMPTY_CHANGE = { currentPassword: '', newPassword: '' }
 
 export default function SignUp() {
   const { call } = useApi()
@@ -118,7 +119,84 @@ export default function SignUp() {
       <SchoolSetup key={signedInAs?.userAccountDocsId || 'nobody'} signedInAs={signedInAs} />
 
       <WhoAmI />
+
+      <ChangePassword />
     </div>
+  )
+}
+
+/* ---------------------------------------------------------------- #11 change password */
+
+/**
+ * Change the password while signed in. This browser stays signed in; every other one is signed
+ * out. Never disabled when nobody is signed in, so that refusal can be tried too.
+ */
+function ChangePassword() {
+  const { call } = useApi()
+  const [form, setForm] = useState(EMPTY_CHANGE)
+  const [errors, setErrors] = useState({})
+  const [answer, setAnswer] = useState(null)
+  const [sending, setSending] = useState(false)
+
+  const set = (key) => (event) => setForm({ ...form, [key]: event.target.value })
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setErrors({})
+    setAnswer(null)
+    setSending(true)
+    const body = Object.fromEntries(Object.entries(form).filter(([, value]) => value !== ''))
+    const result = await call('change-password', { label: 'Change password', body })
+    setSending(false)
+
+    const fieldErrors = result.bodyJson?.fieldErrors
+    if (fieldErrors) {
+      setErrors(Object.fromEntries(
+        Object.entries(fieldErrors).map(([field, messages]) => [field, [].concat(messages)[0]]),
+      ))
+      return
+    }
+    if (result.ok) setForm(EMPTY_CHANGE)
+    setAnswer({
+      ok: result.ok,
+      title: result.ok ? 'Password changed' : result.bodyJson?.code || 'No answer',
+      text: result.ok
+        ? 'This browser is still signed in. Every other device is signed out.'
+        : result.bodyJson?.message || 'Nothing came back. Is the backend running on 3456?',
+    })
+  }
+
+  return (
+    <Card
+      title="Change password"
+      description="While signed in. Signs out every other device; this one stays signed in."
+      action={<EndpointTag id="change-password" name="Change password" look="primary" />}
+    >
+      <form className="stack" onSubmit={submit} noValidate>
+        <div className="field-grid">
+          <Field label="Current password" required hint="Five wrong ones lock sign-in for 15 minutes." error={errors.currentPassword}>
+            <Input type="password" value={form.currentPassword} error={errors.currentPassword} onChange={set('currentPassword')} autoComplete="current-password" />
+          </Field>
+          <Field label="New password" required hint="The same rules as sign-up." error={errors.newPassword}>
+            <Input type="password" value={form.newPassword} error={errors.newPassword} onChange={set('newPassword')} autoComplete="new-password" />
+          </Field>
+        </div>
+
+        {answer ? (
+          <div className="resp" role="status">
+            <div className="resp-head">
+              <span className="resp-status" data-ok={answer.ok}>{answer.title}</span>
+            </div>
+            <pre className="resp-body">{answer.text}</pre>
+          </div>
+        ) : null}
+
+        <div className="toolbar">
+          <span className="toolbar-spacer" />
+          <Button look="primary" type="submit" busy={sending}>Change password</Button>
+        </div>
+      </form>
+    </Card>
   )
 }
 

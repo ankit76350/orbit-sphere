@@ -338,6 +338,45 @@
        "response": []
       },
       {
+       "name": "Change Password",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('204 as documented', () => pm.response.to.have.status(204));"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"currentPassword\": \"Blue-Mango-42\",\n  \"newPassword\": \"Green-Apple-77\"\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /auth/change-password\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//\n//  Sign In first: this needs the idtoken cookie. Afterwards, sign in with\n//  the new password, or put the old one back with this request.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n// 01  THE RIGHT PASSWORD                               -> 204 No Content\n//     Sign in first. Every other device is signed out.\n//\n// ---------------------------------------------------------------------------\n// 02  A WRONG CURRENT PASSWORD                         -> 400 CURRENT_PASSWORD_WRONG\n//     Counts towards the lock. Says how many are left.\n// {\n//   \"currentPassword\": \"Wrong-Pass-1\",\n//   \"newPassword\": \"Green-Apple-77\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 03  THE SAME PASSWORD                                -> 400 PASSWORD_UNCHANGED\n// {\n//   \"currentPassword\": \"Blue-Mango-42\",\n//   \"newPassword\": \"Blue-Mango-42\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 04  A WEAK PASSWORD                                  -> 400 PASSWORD_TOO_WEAK\n// {\n//   \"currentPassword\": \"Blue-Mango-42\",\n//   \"newPassword\": \"short\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 05  NOT SIGNED IN                                    -> 401 NOT_SIGNED_IN\n//     Sign out first, or clear the cookies.\n//\n// ---------------------------------------------------------------------------\n// 06  EMPTY                                            -> 400 VALIDATION_FAILED\n// {}\n//"
+        },
+        "url": {
+         "raw": "{{baseUrl}}/auth/change-password",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "auth",
+          "change-password"
+         ]
+        },
+        "description": "**POST** `/auth/change-password` — endpoint #11 of the identity plan.\n\n**Change the password while signed in.** Needs the idtoken cookie. Answers `204`. This device stays\nsigned in; every other device is signed out (`PASSWORD_CHANGED`).\n\n| Field | | |\n|---|---|---|\n| `currentPassword` | required | so somebody at an open laptop cannot take the account |\n| `newPassword` | required | the same rules as sign-up, and not the current one |\n\nA wrong current password counts towards the sign-in lock: the fifth in a row locks it for 15 minutes.\nAn email says the password was changed.\n"
+       },
+       "response": []
+      },
+      {
        "name": "Who Am I",
        "event": [
         {
