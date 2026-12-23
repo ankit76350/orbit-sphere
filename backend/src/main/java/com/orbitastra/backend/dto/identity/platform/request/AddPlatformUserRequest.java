@@ -1,4 +1,4 @@
-package com.orbitastra.backend.dto.identity.platformuser.request;
+package com.orbitastra.backend.dto.identity.platform.request;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;

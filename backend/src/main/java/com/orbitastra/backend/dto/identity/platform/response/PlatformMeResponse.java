@@ -1,4 +1,4 @@
-package com.orbitastra.backend.dto.identity.auth.response;
+package com.orbitastra.backend.dto.identity.platform.response;
 
 import java.time.Instant;
 
