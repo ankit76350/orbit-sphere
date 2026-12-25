@@ -1,6 +1,6 @@
 // Sample data for the platform screens until they are wired to /platform/** endpoints.
 
-export const user = { name: 'Ankit Kumar', role: 'Platform admin', initials: 'AK' }
+// The signed-in user comes from GET /platform/auth/me; see auth/authSlice.js.
 
 export const summary = {
   schools: 42,

@@ -1,32 +1,78 @@
-import { Route } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Provider, useDispatch, useSelector } from 'react-redux'
+import { Navigate, Outlet, Route } from 'react-router-dom'
 import AppShell from './layout/AppShell.jsx'
 import ComingSoon from './pages/ComingSoon.jsx'
 import Dashboard from './pages/Dashboard.jsx'
+import SignIn from './pages/SignIn.jsx'
+import { store } from './store.js'
+import { checkMe, selectAuthStatus, selectMe, signOut } from './auth/authSlice.js'
 import { nav, bottomNav, base } from './nav.js'
-import { user } from './data/mock.js'
 
 const built = {
   [base]: <Dashboard />,
 }
 
+/**
+ * Two doors:
+ *   1. /platform/sign-in asks for the access key, then shows the login form.
+ *   2. every other platform page needs a platform sign-in (the cookie), or it sends you to door 1.
+ * The key is never asked for again once you are signed in.
+ */
+function PlatformArea() {
+  return (
+    <Provider store={store}>
+      <WhoAmI>
+        <Outlet />
+      </WhoAmI>
+    </Provider>
+  )
+}
+
+/** Asks the backend who is signed in, once, when the platform area opens. */
+function WhoAmI({ children }) {
+  const dispatch = useDispatch()
+  const status = useSelector(selectAuthStatus)
+  useEffect(() => {
+    if (status === 'unknown') dispatch(checkMe())
+  }, [dispatch, status])
+  return children
+}
+
 function PlatformShell() {
+  const dispatch = useDispatch()
+  const me = useSelector(selectMe)
+  const status = useSelector(selectAuthStatus)
+
+  if (status !== 'ready') {
+    return <div className="grid min-h-full place-items-center text-sm text-gray-400">Checking who you are…</div>
+  }
+  if (!me) {
+    return <Navigate to={`${base}/sign-in`} replace />
+  }
+
+  const initials = me.fullName.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
   return (
     <AppShell
       brand={{ name: 'Orbit Sphere', sub: 'Platform' }}
       nav={nav}
       bottomNav={bottomNav}
-      user={user}
+      user={{ name: me.fullName, role: 'Platform user', initials }}
       searchHint="Search a school"
+      onSignOut={() => dispatch(signOut())}
     />
   )
 }
 
 export function platformRoutes() {
   return (
-    <Route element={<PlatformShell />}>
-      {[...nav, ...bottomNav].map((item) => (
-        <Route key={item.to} path={item.to} element={built[item.to] ?? <ComingSoon label={item.label} hint={item.hint} />} />
-      ))}
+    <Route element={<PlatformArea />}>
+      <Route path={`${base}/sign-in`} element={<SignIn />} />
+      <Route element={<PlatformShell />}>
+        {[...nav, ...bottomNav].map((item) => (
+          <Route key={item.to} path={item.to} element={built[item.to] ?? <ComingSoon label={item.label} hint={item.hint} />} />
+        ))}
+      </Route>
     </Route>
   )
 }

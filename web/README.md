@@ -36,6 +36,12 @@ src/<area>/
 Anything in `nav.js` that has no page yet shows a "coming next" card, so the menu is always
 the full list of what the area will have.
 
+## State
+
+Redux Toolkit. Each area has its own store (`src/<area>/store.js`) made of slices in that area, for
+example `platform/auth/authSlice.js` for who is signed in to the platform. Screens read with
+`useSelector` and act with `dispatch`; the slices own every call to the API.
+
 ## Nothing is shared between areas
 
 Each area owns its own `layout/`, `components/` and `lib/`, so a change inside one area can

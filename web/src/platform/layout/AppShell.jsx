@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { Bell, Search, ChevronDown, Orbit } from 'lucide-react'
+import { Bell, Search, ChevronDown, Orbit, LogOut } from 'lucide-react'
 
 /**
  * The frame every area shares: sidebar on the left, top bar across the top, the page in the middle.
@@ -12,7 +12,7 @@ import { Bell, Search, ChevronDown, Orbit } from 'lucide-react'
  * context:    optional text for the switcher pill in the top bar (e.g. academic year)
  * searchHint: placeholder for the search box, or null to hide it
  */
-export default function AppShell({ brand, nav, bottomNav = [], user, context, searchHint }) {
+export default function AppShell({ brand, nav, bottomNav = [], user, context, searchHint, onSignOut }) {
   const { pathname } = useLocation()
   const all = [...nav, ...bottomNav]
   const current = all.find((n) => n.to === pathname) ?? all.find((n) => pathname.startsWith(n.to + '/')) ?? nav[0]
@@ -21,7 +21,7 @@ export default function AppShell({ brand, nav, bottomNav = [], user, context, se
     <div className="flex h-full">
       <Sidebar brand={brand} nav={nav} bottomNav={bottomNav} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar title={current.label} hint={current.hint} user={user} context={context} searchHint={searchHint} />
+        <Topbar title={current.label} hint={current.hint} user={user} context={context} searchHint={searchHint} onSignOut={onSignOut} />
         <main className="flex-1 overflow-y-auto px-6 py-6 lg:px-8">
           <div className="mx-auto max-w-[1280px]">
             <Outlet />
@@ -75,7 +75,7 @@ function SideLink({ to, label, icon: Icon, end }) {
   )
 }
 
-function Topbar({ title, hint, user, context, searchHint }) {
+function Topbar({ title, hint, user, context, searchHint, onSignOut }) {
   return (
     <header className="flex h-[68px] shrink-0 items-center gap-4 border-b border-gray-200 bg-white px-6 lg:px-8">
       <div className="min-w-0 flex-1">
@@ -111,6 +111,12 @@ function Topbar({ title, hint, user, context, searchHint }) {
           <div className="text-xs text-gray-400">{user.role}</div>
         </div>
       </div>
+
+      {onSignOut && (
+        <button onClick={onSignOut} className="grid size-10 place-items-center rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50" aria-label="Sign out" title="Sign out">
+          <LogOut size={18} />
+        </button>
+      )}
     </header>
   )
 }
