@@ -19900,6 +19900,59 @@ The guard is always on; there is no setting to switch it off.
       ],
     },
     {
+      id: "platform-sign-in",
+      name: "Platform Sign In",
+      method: "POST",
+      path: "/platform/auth/sign-in",
+      status: 'live',
+      summary: "Sign in to the platform: the access key, then the same login and password as sign in, then the account must be a platform user.",
+      schoolSurface: false,
+      docs: `**POST** \`/platform/auth/sign-in\` — endpoint #23 of the identity plan.
+
+**The extra door for the platform.** The web app shows a box asking for the platform access key
+before it shows the platform sign-in, and sends the key with the sign-in so the backend checks it
+too. The key lives in \`app.platform.access-key\` (environment variable \`PLATFORM_ACCESS_KEY\`);
+the development value is \`orbit-platform-dev-key\`.
+
+1. The key is checked first, before any database read. Wrong key: 403 PLATFORM_KEY_INVALID.
+2. Then exactly Sign in (#4): the lock, the wrong-password count, EMAIL_NOT_VERIFIED, all the same.
+3. Then the account must have \`platformUser\` = true. If not, the session #4 just opened is ended
+   at once and the answer is 403 NOT_PLATFORM_USER: no cookie is set.
+
+A platform user can still use Sign in (#4); this is the one the platform web app uses.
+`,
+      bodyNotes: "No cookie needed. Sets the idtoken and refreshtoken cookies, like Sign in.",
+      requiredFields: ["login", "password", "accessKey"],
+      pathParams: [],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: true,
+      body: { login: "sunita@gmail.com", password: "Welcome#2027", accessKey: "orbit-platform-dev-key" },
+      successStatus: 200,
+      successNote: "Who the platform user is. The cookies are set.",
+      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "platformUserSince"],
+      captures: [],
+      errors: [
+        { status: 403, code: "PLATFORM_KEY_INVALID", when: "The access key is wrong. Checked before anything else." },
+        { status: 401, code: "INVALID_CREDENTIALS", when: "Unknown login or wrong password, one answer for both." },
+        { status: 409, code: "ACCOUNT_LOCKED", when: "Five wrong passwords in a row." },
+        { status: 403, code: "EMAIL_NOT_VERIFIED", when: "Right password, but the email was never verified." },
+        { status: 403, code: "ACCOUNT_NOT_ACTIVE", when: "The account is suspended or disabled." },
+        { status: 403, code: "NOT_PLATFORM_USER", when: "Right key and password, but platformUser is not true. The session is ended; no cookie is set." },
+      ],
+      examples: [
+        { id: "01", name: "A PLATFORM USER", expect: "200 OK",
+          notes: `The right key, and an account with platformUser = true.`,
+          body: { login: "sunita@gmail.com", password: "Welcome#2027", accessKey: "orbit-platform-dev-key" } },
+        { id: "02", name: "WRONG KEY", expect: "403 PLATFORM_KEY_INVALID",
+          notes: `Refused before the login is even looked up.`,
+          body: { login: "sunita@gmail.com", password: "Welcome#2027", accessKey: "not-the-key" } },
+        { id: "03", name: "A NORMAL LOGIN", expect: "403 NOT_PLATFORM_USER",
+          notes: `Right key and password, but the account is a school user.`,
+          body: { login: "priya@school.in", password: "Welcome#2027", accessKey: "orbit-platform-dev-key" } },
+      ],
+    },
+    {
       id: "add-platform-user",
       name: "Add a Platform User",
       method: "POST",

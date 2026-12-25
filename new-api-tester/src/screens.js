@@ -125,7 +125,8 @@ export const SURFACES = [
     note: 'An operator, from outside the tenant. The school is named in the URL.',
     modules: [
       {
-        // The platform users: who may run the platform. Signing in is on the Global side.
+        // The platform users: who may run the platform. They can sign in here with the access key
+        // (#23), or on the Global side like everybody else (#4).
         id: 'identity',
         label: 'Identity',
         icon: KeyRound,
@@ -134,9 +135,9 @@ export const SURFACES = [
             id: 'platform-users',
             readme: 'backend/src/main/java/com/orbitastra/backend/controllers/identity/README.md',
             label: 'Platform users',
-            // #18 asks "am I a platform user?", #19 adds one, #20 lists them, #22 sends the invite
-            // again and #21 removes one.
-            endpoints: 5,
+            // #23 signs in to the platform with the access key, #18 asks "am I a platform user?",
+            // #19 adds one, #20 lists them, #22 sends the invite again and #21 removes one.
+            endpoints: 6,
             group: 'Identity / Platform users',
             screen: PlatformUsers,
           },

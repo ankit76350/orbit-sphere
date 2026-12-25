@@ -4,11 +4,11 @@ import EndpointTag from '../../../components/EndpointTag.jsx'
 import { Button, Card, Field, Input } from '../../../components/ui/Kit.jsx'
 
 /**
- * Platform / Identity: the platform users. #18 asks "am I one?", #19 adds one, #20 lists them, #22
- * sends an invite again and #21 removes one.
+ * Platform / Identity: the platform users. #23 signs in to the platform with the access key, #18 asks
+ * "am I one?", #19 adds one, #20 lists them, #22 sends an invite again and #21 removes one.
  *
- * Everything here needs a platform user signed in, which is done on Global / Identity. Nothing is
- * disabled, so the 401 and 403 can be tried too.
+ * Everything below the sign-in needs a platform user signed in: either #23 here, or Sign in (#4) on
+ * Global / Identity with a platform account. Nothing is disabled, so the 401 and 403 can be tried too.
  */
 const EMPTY_PLATFORM_USER = { fullName: '', emailAddress: '', password: '' }
 
@@ -17,8 +17,10 @@ export default function PlatformUsersPage() {
     <div className="page stack">
       <div className="page-head">
         <h1 className="page-title">Platform users</h1>
-        <p className="muted">The people who run the platform. Sign in as one on Global / Identity first.</p>
+        <p className="muted">The people who run the platform. Sign in as one here, with the access key, or on Global / Identity.</p>
       </div>
+
+      <PlatformSignIn />
 
       <AmIPlatformUser />
 
@@ -26,6 +28,87 @@ export default function PlatformUsersPage() {
 
       <PlatformUsers />
     </div>
+  )
+}
+
+/* ------------------------------------------------------------ #23 sign in to the platform */
+
+/**
+ * Sign in to the platform: the access key, then the same login and password as Sign in (#4), then
+ * the account must be a platform user. Sets the same cookies as #4, so the cards below work after
+ * it. The key box is filled with the development key; change it to see PLATFORM_KEY_INVALID.
+ */
+const EMPTY_PLATFORM_SIGN_IN = { login: '', password: '', accessKey: 'orbit-platform-dev-key' }
+
+function PlatformSignIn() {
+  const { call } = useApi()
+  const [form, setForm] = useState(EMPTY_PLATFORM_SIGN_IN)
+  const [errors, setErrors] = useState({})
+  const [answer, setAnswer] = useState(null)
+  const [sending, setSending] = useState(false)
+
+  const set = (key) => (event) => setForm({ ...form, [key]: event.target.value })
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setErrors({})
+    setAnswer(null)
+    setSending(true)
+    const body = Object.fromEntries(Object.entries(form).filter(([, value]) => value !== ''))
+    const result = await call('platform-sign-in', { label: 'Sign in to the platform', body })
+    setSending(false)
+
+    const fieldErrors = result.bodyJson?.fieldErrors
+    if (fieldErrors) {
+      setErrors(Object.fromEntries(
+        Object.entries(fieldErrors).map(([field, messages]) => [field, [].concat(messages)[0]]),
+      ))
+      return
+    }
+    if (result.ok) setForm({ ...EMPTY_PLATFORM_SIGN_IN, login: form.login })
+    setAnswer({
+      ok: result.ok,
+      title: result.ok ? `Signed in · ${result.bodyJson.fullName}` : result.bodyJson?.code || 'No answer',
+      text: result.ok
+        ? `${result.bodyJson.emailAddress}\nA platform user since ${result.bodyJson.platformUserSince ? new Date(result.bodyJson.platformUserSince).toLocaleString() : '(no date)'}.\nThe idtoken and refreshtoken cookies are set: the Platform screens work for this browser.`
+        : result.bodyJson?.message || 'Nothing came back. Is the backend running on 3456?',
+    })
+  }
+
+  return (
+    <Card
+      title="Sign in to the platform"
+      description="The access key first, then the same login and password as Sign in, then the account must be a platform user. A school login gets NOT_PLATFORM_USER and no cookie."
+      action={<EndpointTag id="platform-sign-in" name="Sign in to the platform" look="primary" />}
+    >
+      <form className="stack" onSubmit={submit} noValidate>
+        <div className="field-grid">
+          <Field label="Email or phone" required error={errors.login}>
+            <Input value={form.login} error={errors.login} onChange={set('login')} autoComplete="username" />
+          </Field>
+          <Field label="Password" required error={errors.password}>
+            <Input type="password" value={form.password} error={errors.password} onChange={set('password')} autoComplete="current-password" />
+          </Field>
+          <Field label="Access key" required hint="app.platform.access-key on the backend. Wrong: 403 PLATFORM_KEY_INVALID, before the login is looked up." error={errors.accessKey}>
+            <Input value={form.accessKey} error={errors.accessKey} onChange={set('accessKey')} autoComplete="off" />
+          </Field>
+        </div>
+
+        {answer ? (
+          <div className="resp" role="status">
+            <div className="resp-head">
+              <span className="resp-status" data-ok={answer.ok}>{answer.title}</span>
+            </div>
+            <pre className="resp-body">{answer.text}</pre>
+          </div>
+        ) : null}
+
+        <div className="toolbar">
+          <span className="toolbar-spacer" />
+          <Button look="primary" type="submit" busy={sending}>Sign in to the platform</Button>
+        </div>
+      </form>
+    </Card>
   )
 }
 
