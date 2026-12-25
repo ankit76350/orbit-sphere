@@ -2,6 +2,7 @@ package com.orbitastra.backend.controllers.identity;
 
 import java.util.List;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -13,12 +14,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.orbitastra.backend.common.current.IdTokenCookie;
+import com.orbitastra.backend.controllers.identity.utils.SignInCookies;
 import com.orbitastra.backend.dto.identity.platform.request.AddPlatformUserRequest;
+import com.orbitastra.backend.dto.identity.platform.request.PlatformSignInRequest;
 import com.orbitastra.backend.dto.identity.platform.request.ReinvitePlatformUserRequest;
 import com.orbitastra.backend.dto.identity.platform.response.AddPlatformUserResponse;
 import com.orbitastra.backend.dto.identity.platform.response.PlatformMeResponse;
 import com.orbitastra.backend.dto.identity.platform.response.PlatformUserResponse;
 import com.orbitastra.backend.services.identity.AuthService;
+import com.orbitastra.backend.services.identity.PlatformSignedIn;
 import com.orbitastra.backend.services.identity.PlatformAuthService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,8 +30,9 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 /**
- * The platform user endpoints. A platform user signs in with #4 like everybody else; there is no
- * second sign-in.
+ * The platform user endpoints. A platform user signs in with #23: the same login and password as
+ * #4, plus the platform access key. #4 still works for them too; #23 is the extra gate the web app
+ * uses before showing the platform pages.
  *
  * <p>/platform/auth/** checks the caller itself. Everything else under /platform/** is checked by the
  * platform guard first.
@@ -49,6 +54,19 @@ public class PlatformAuthController {
         String accountDocsId = idToken.claim(httpRequest, AuthService.ACCOUNT_CLAIM);
         String sessionDocsId = idToken.claim(httpRequest, AuthService.SESSION_CLAIM);
         return ResponseEntity.ok(platformAuthService.me(accountDocsId, sessionDocsId));
+    }
+
+    /**
+     * Endpoint #23 — sign in to the platform with the access key, a login and a password. Sets the
+     * same two cookies as #4. 200 with who they are; 403 PLATFORM_KEY_INVALID; then everything #4
+     * can answer; 403 NOT_PLATFORM_USER.
+     */
+    @PostMapping("/auth/sign-in")
+    public ResponseEntity<PlatformMeResponse> signIn(@Valid @RequestBody PlatformSignInRequest request,
+            HttpServletRequest httpRequest) {
+        PlatformSignedIn signedIn = platformAuthService.signIn(request,
+                httpRequest.getHeader(HttpHeaders.USER_AGENT), httpRequest.getRemoteAddr());
+        return SignInCookies.withSignInCookies(signedIn.tokens(), httpRequest, signedIn.me());
     }
 
     /**

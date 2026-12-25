@@ -89,10 +89,10 @@ public class AuthService {
     private static final Duration SIGN_IN_LASTS = Duration.ofDays(30);
 
     // A browser sends any text it likes as its name, so only this much is kept.
-    private static final int LONGEST_USER_AGENT = 500;
-
     // Five wrong passwords in a row shut sign-in for 15 minutes, so a password cannot be guessed.
     private static final int MOST_WRONG_PASSWORDS = 5;
+    private static final int LONGEST_USER_AGENT = 500;
+
     private static final Duration LOCKED_FOR = Duration.ofMinutes(15);
 
     private static final String WRONG_LOGIN_MESSAGE =

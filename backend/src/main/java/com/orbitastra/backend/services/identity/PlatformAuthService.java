@@ -1,8 +1,11 @@
 package com.orbitastra.backend.services.identity;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,7 +14,9 @@ import com.orbitastra.backend.common.error.exception.ApiException;
 import com.orbitastra.backend.common.mail.EmailSender;
 import com.orbitastra.backend.common.text.TextHelper;
 import com.orbitastra.backend.dto.identity.platform.response.PlatformMeResponse;
+import com.orbitastra.backend.dto.identity.auth.request.SignInRequest;
 import com.orbitastra.backend.dto.identity.platform.request.AddPlatformUserRequest;
+import com.orbitastra.backend.dto.identity.platform.request.PlatformSignInRequest;
 import com.orbitastra.backend.dto.identity.platform.request.ReinvitePlatformUserRequest;
 import com.orbitastra.backend.dto.identity.platform.response.AddPlatformUserResponse;
 import com.orbitastra.backend.dto.identity.platform.response.PlatformUserResponse;
@@ -19,6 +24,7 @@ import com.orbitastra.backend.models.identity.AuthSession;
 import com.orbitastra.backend.models.identity.OneTimeCode;
 import com.orbitastra.backend.models.identity.UserAccount;
 import com.orbitastra.backend.models.identity.enums.OneTimeCodePurpose;
+import com.orbitastra.backend.models.identity.enums.SessionEndReason;
 import com.orbitastra.backend.models.identity.enums.UserAccountStatus;
 import com.orbitastra.backend.repositories.identity.authsession.AuthSessionRepository;
 import com.orbitastra.backend.repositories.identity.onetimecode.OneTimeCodeRepository;
@@ -43,6 +49,15 @@ public class PlatformAuthService {
     private final OneTimeCodeRepository codes;
     private final AuthServiceUtils utils;
     private final PlatformAuthServiceUtils platformUtils;
+
+    /**
+     * The platform access key, from {@code app.platform.access-key}. Set {@code PLATFORM_ACCESS_KEY} in
+     * any real deployment; the fallback in application.properties is for development, and the web app
+     * knows it too.
+     */
+    @Value("${app.platform.access-key}")
+    private String platformAccessKey;
+    private final AuthService authService;
     private final EmailSender emails;
 
     // The same as AuthService: BCrypt, made here rather than a Spring bean.
@@ -97,6 +112,65 @@ public class PlatformAuthService {
 
         return new PlatformMeResponse(account.getId(), account.getFullName(), account.getNormalizedEmail(),
                 account.getPlatformUserSince());
+    }
+
+
+    /**
+     * Endpoint #23 — sign in to the platform. The access key first, then the same sign-in as #4,
+     * then the account must be a platform user.
+     *
+     * <p><b>The key is checked before anything else</b>, and before any database read: a caller
+     * without it learns nothing, not even whether the login exists.
+     *
+     * <p><b>A sign-in that turns out not to be a platform user is ended at once.</b> #4 has already
+     * opened a session by the time we know, and a session that was never handed out as a cookie must
+     * not stay open. The wrong-password count and the lock come from #4 unchanged.
+     *
+     * @param userAgent the browser, for the session row
+     * @param ipAddress the caller's address, for the session row
+     */
+    public PlatformSignedIn signIn(PlatformSignInRequest request, String userAgent, String ipAddress) {
+
+        //! Step 1 - the access key, before anything else
+        log.info("[platformSignIn] Step 1: Checking the platform access key");
+        //! Compared byte by byte to the end, so how long it takes says nothing about how much of the key
+        //! was right.
+        boolean keyMatches = MessageDigest.isEqual(
+                platformAccessKey.getBytes(StandardCharsets.UTF_8),
+                request.accessKey().getBytes(StandardCharsets.UTF_8));
+        if (!keyMatches) {
+            throw ApiException.forbidden("PLATFORM_KEY_INVALID",
+                    "That platform access key is wrong.");
+        }
+
+        //! Step 2 - the same sign-in as #4: login, password, lock, status
+        log.info("[platformSignIn] Step 2: Signing in with login and password");
+        SignedIn signedIn = authService.signIn(new SignInRequest(request.login(), request.password()),
+                userAgent, ipAddress);
+
+        //! Step 3 - only a platform user. Anybody else is signed straight back out.
+        // TODO: read user account
+        UserAccount account = accounts.findById(signedIn.me().userAccountDocsId()).orElse(null);
+        if (account == null || !Boolean.TRUE.equals(account.getPlatformUser())) {
+            log.info("[platformSignIn] Account {} is not a platform user; ending the session",
+                    signedIn.me().userAccountDocsId());
+            // TODO: read auth session
+            sessions.findByRefreshTokenHash(utils.hashRefreshToken(signedIn.refreshToken()))
+                    .ifPresent(session -> {
+                        session.setActive(false);
+                        session.setEndedAt(Instant.now());
+                        session.setEndReason(SessionEndReason.SIGNED_OUT);
+                        // TODO: update auth session
+                        sessions.save(session);
+                    });
+            throw ApiException.forbidden("NOT_PLATFORM_USER",
+                    "This login is not a platform user, so it cannot use the platform pages.");
+        }
+
+        log.info("[platformSignIn] Step 3: Platform user {} signed in", account.getId());
+        PlatformMeResponse me = new PlatformMeResponse(account.getId(), account.getFullName(),
+                account.getNormalizedEmail(), account.getPlatformUserSince());
+        return new PlatformSignedIn(me, signedIn);
     }
 
     /**

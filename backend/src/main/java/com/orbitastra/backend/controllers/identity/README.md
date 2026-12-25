@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**Sixteen of twenty-two are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10), [change password](#e11) — [#18 am I a platform user](#e18), with the guard on `/platform/**`, [#19 add](#e19), [#20 list](#e20), [#21 remove](#e21) and [#22 reinvite a platform user](#e22).** The rest are planned and are built one at a time, in
+**Seventeen of twenty-three are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10), [change password](#e11) — [#18 am I a platform user](#e18), with the guard on `/platform/**`, [#19 add](#e19), [#20 list](#e20), [#21 remove](#e21), [#22 reinvite a platform user](#e22) and [#23 platform sign-in with the access key](#e23).** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -138,6 +138,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | <a id="t20"></a>#20 — **built** | [`GET /platform/users`](#e20) | **Every platform user**, the oldest first. | [`user_accounts`](../../models/identity/UserAccount.java) |
 | <a id="t21"></a>#21 — **built** | [`DELETE /platform/users/{userAccountDocsId}`](#e21) | **Stop somebody being a platform user.** Their account stays. Never the last active one. | [`user_accounts`](../../models/identity/UserAccount.java) |
 | <a id="t22"></a>#22 — **built** | [`POST /platform/users/{userAccountDocsId}/reinvite`](#e22) | **Send the invite again with a new password**, for a platform user who never verified. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
+| <a id="t23"></a>#23 — **built** | [`POST /platform/auth/sign-in`](#e23) | **Sign in to the platform.** The platform access key first, then the same login and password as [#4](#e4), then the account must be a platform user. Added 2026-12-25 as an extra door in front of the platform web app. | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java) |
 
 ---
 
@@ -1619,6 +1620,66 @@ with the new code and new password (200, `mustChangePassword` true), `/platform/
 after verifying (409), a reinvite whose code row was already deleted (200, and the new code verifies),
 neither password in the log, and the first email without the "before" line. There are no automated
 tests.
+
+
+<a id="e23"></a>
+**[#23](#t23) · `POST /platform/auth/sign-in`** — built 2026-12-25
+
+- [`user_accounts`](../../models/identity/UserAccount.java) — everything [#4](#e4) reads and updates; then *reads*: `platformUser`, `platformUserSince`
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *inserts* the session as [#4](#e4) does; *updates* it closed again when the account turns out not to be a platform user
+
+### Request and response
+
+<table>
+<tr><th align="left">Request</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+POST /platform/auth/sign-in
+No cookie needed.
+
+{
+  "login": "sunita@gmail.com",
+  "password": "Welcome#2027",
+  "accessKey": "orbit-platform-dev-key"
+}
+</pre></td>
+<td><pre>
+200 OK  + idtoken and refreshtoken cookies, as #4
+
+{
+  "userAccountDocsId": "6765a1f0c2b3d4e5f6a7b8c9",
+  "fullName": "Sunita Rao",
+  "emailAddress": "sunita@gmail.com",
+  "platformUserSince": "2026-12-23T06:20:00Z"
+}
+
+403 PLATFORM_KEY_INVALID    checked first, before any read
+401 INVALID_CREDENTIALS     then everything #4 can say:
+409 ACCOUNT_LOCKED
+403 EMAIL_NOT_VERIFIED
+403 ACCOUNT_NOT_ACTIVE
+403 NOT_PLATFORM_USER       the session is ended; no cookie is set
+</pre></td>
+</tr>
+</table>
+
+**Why a second sign-in, after deciding on 2026-12-23 that there would be none.** The platform web app
+wants an extra door: before it even shows a sign-in form it asks for an access key, and the key goes
+with the sign-in so the backend checks it too. #4 is unchanged and a platform user can still use it;
+#23 is what the platform app calls. The key is `app.platform.access-key`, set by the
+`PLATFORM_ACCESS_KEY` environment variable, with a development fallback the web app knows.
+
+**The key is not a secret from the browser.** It is in the web app's source, so it hides the platform
+sign-in from a casual visitor; it does not protect the platform. What protects the platform is the
+same as before: the password, and `platformUser` = true on the account, checked here and by the
+guard on every `/platform/**` request.
+
+**Steps**
+
+1. The access key, compared in constant time, before any database read. Wrong: 403 PLATFORM_KEY_INVALID.
+2. [#4](#e4) exactly, through `AuthService.signIn`: the lock, the wrong-password count and every refusal are shared, not copied.
+3. The account must have `platformUser` = true. If not, the session #4 just inserted is set inactive with `endReason` SIGNED_OUT and the answer is 403 NOT_PLATFORM_USER, so no cookie is ever handed out for it.
+4. The same body as [#18](#e18), and the same two cookies as #4, set by `SignInCookies`, which #4 and #23 now share.
 
 <a id="e20"></a>
 **[#20](#t20) · `GET /platform/users`** — built
