@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Provider, useDispatch, useSelector } from 'react-redux'
 import { Navigate, Outlet, Route, useParams } from 'react-router-dom'
 import AppShell from './layout/AppShell.jsx'
@@ -10,6 +10,7 @@ import SchoolSetup from './pages/SchoolSetup.jsx'
 import Students from './pages/Students.jsx'
 import { store } from './redux/store.js'
 import { checkMe, selectAuthStatus, selectMe, signOut } from './redux/auth/authSlice.js'
+import { useKeepSignedIn } from './lib/keepSignedIn.js'
 import { nav, bottomNav, base, schoolBase, schoolPath } from './nav.js'
 import { school as mockSchool } from './data/mock.js'
 
@@ -42,9 +43,14 @@ function SchoolArea() {
 function WhoAmI({ children }) {
   const dispatch = useDispatch()
   const status = useSelector(selectAuthStatus)
+  const me = useSelector(selectMe)
   useEffect(() => {
     if (status === 'unknown') dispatch(checkMe())
   }, [dispatch, status])
+
+  // Keeps the cookies fresh while they are here; if a renewal is refused, asks again who they are.
+  const askAgain = useCallback(() => dispatch(checkMe()), [dispatch])
+  useKeepSignedIn(Boolean(me), askAgain)
   return children
 }
 

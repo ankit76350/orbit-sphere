@@ -43,7 +43,7 @@ const authSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(checkMe.pending, (state) => { state.status = 'checking' })
+      .addCase(checkMe.pending, (state) => { if (state.status === 'unknown') state.status = 'checking' })
       .addCase(checkMe.fulfilled, (state, action) => { state.me = action.payload; state.status = 'ready' })
       .addCase(checkMe.rejected, (state) => { state.me = null; state.status = 'ready' })
 

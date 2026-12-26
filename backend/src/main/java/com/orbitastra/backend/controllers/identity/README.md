@@ -80,7 +80,7 @@ quote them.
 | Marker | Meaning |
 |---|---|
 | **built** | It exists and answers. 16 of them. |
-| **in web** | The web app (`web/`) calls it from a real screen. 9 of them: sign-up, verify, resend, sign-in, me, sign-out, school setup, platform me, platform sign-in. |
+| **in web** | The web app (`web/`) calls it from a real screen. 10 of them: sign-up, verify, resend, sign-in, me, sign-out, refresh, school setup, platform me, platform sign-in. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -96,7 +96,7 @@ A person and their login. No school is needed for any of these, which is why the
 | <a id="t4"></a>#4 — **built** · **in web** | [`POST /auth/sign-in`](#e4) | **Sign in** with an email or phone, and a password. Opens the school used most recently. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t5"></a>#5 — **built** · **in web** | [`GET /auth/me`](#e5) | **Who am I.** Name, the open school, every school they belong to, and `needsSchoolSetup`, which tells the app to show "Set up your school". | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`schools`](../../models/core/School.java) |
 | <a id="t6"></a>#6 — **built** · **in web** | [`POST /auth/sign-out`](#e6) | **Sign out** on this device. Other devices stay signed in. | [`auth_sessions`](../../models/identity/AuthSession.java) |
-| <a id="t7"></a>#7 — **built** | [`POST /auth/refresh`](#e7) | **Stay signed in.** Swaps both cookies for new ones. The app calls it quietly about every 15 minutes. | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java) |
+| <a id="t7"></a>#7 — **built** · **in web** | [`POST /auth/refresh`](#e7) | **Stay signed in.** Swaps both cookies for new ones. The app calls it quietly about every 15 minutes. | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java) |
 
 ## 2. Set up the school · [Build order ↓](#build-order)
 
@@ -823,7 +823,7 @@ phase 5.
 account: only the one signed out ended. There are no automated tests.
 
 <a id="e7"></a>
-**[#7](#t7) · `POST /auth/refresh`** — built
+**[#7](#t7) · `POST /auth/refresh`** — built · in web
 
 - [`auth_sessions`](../../models/identity/AuthSession.java) — *reads*: `refreshTokenHash`, `active`, `expiresAt`, `authenticatedAt`
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `status`, `passwordChangedAt` — a session older than the last password change is refused
