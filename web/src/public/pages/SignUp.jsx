@@ -4,8 +4,10 @@ import { useDispatch, useSelector } from 'react-redux'
 import { AuthCard, Field, inputBase, inputClass, submitClass } from '../components/AuthCard.jsx'
 import { resetSignUp, selectSignUp, signUp } from '../auth/authSlice.js'
 import VerifyEmailForm from '../components/VerifyEmailForm.jsx'
+import CountryCodeSelect from '../components/CountryCodeSelect.jsx'
+import { defaultCountry } from '../data/countries.js'
 
-const EMPTY = { fullName: '', emailAddress: '', phoneCountryCode: '+91', phoneNumber: '', password: '' }
+const EMPTY = { fullName: '', emailAddress: '', phoneCountryCode: defaultCountry.dial, phoneNumber: '', password: '' }
 
 /**
  * POST /auth/sign-up. On 201 a 6-digit code is emailed and the code box replaces the form: the
@@ -15,6 +17,8 @@ export default function SignUp() {
   const dispatch = useDispatch()
   const { busy, done, error, fieldErrors } = useSelector(selectSignUp)
   const [form, setForm] = useState(EMPTY)
+  // The picked country, for the flag and name; only its dial code is sent.
+  const [country, setCountry] = useState(defaultCountry)
 
   // Opening the page fresh starts from a clean form, not a refusal left by an earlier visit.
   useEffect(() => () => dispatch(resetSignUp()), [dispatch])
@@ -54,7 +58,7 @@ export default function SignUp() {
         </Field>
         <Field label="Mobile number" hint="Optional." error={fieldErrors.phoneNumber || fieldErrors.phoneCountryCode}>
           <div className="flex gap-2">
-            <input className={`${inputBase} w-20 shrink-0 text-center ${invalid('phoneCountryCode')}`} value={form.phoneCountryCode} onChange={set('phoneCountryCode')} autoComplete="tel-country-code" aria-label="Country code" />
+            <CountryCodeSelect value={country} invalid={Boolean(fieldErrors.phoneCountryCode)} onChange={(c) => { setCountry(c); setForm({ ...form, phoneCountryCode: c.dial }) }} />
             <input className={`${inputBase} min-w-0 flex-1 ${invalid('phoneNumber')}`} value={form.phoneNumber} onChange={set('phoneNumber')} placeholder="98290 11223" autoComplete="tel-national" />
           </div>
         </Field>
