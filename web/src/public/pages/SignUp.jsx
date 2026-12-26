@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { MailCheck } from 'lucide-react'
 import { AuthCard, Field, inputClass, submitClass } from '../components/AuthCard.jsx'
 import { resetSignUp, selectSignUp, signUp } from '../auth/authSlice.js'
+import VerifyEmailForm from '../components/VerifyEmailForm.jsx'
 
 const EMPTY = { fullName: '', emailAddress: '', phoneCountryCode: '+91', phoneNumber: '', password: '' }
 
 /**
- * POST /auth/sign-up. On 201 a 6-digit code is emailed and the "check your email" card replaces
- * the form. Entering the code (/auth/verify-email) and setting up the school come next.
+ * POST /auth/sign-up. On 201 a 6-digit code is emailed and the code box replaces the form: the
+ * email and password just typed go with the code to /auth/verify-email, so they are not asked twice.
  */
 export default function SignUp() {
   const dispatch = useDispatch()
@@ -31,18 +31,10 @@ export default function SignUp() {
     return (
       <AuthCard
         title="Check your email"
-        sub={done.nextStep}
+        sub={done.codeEmailed ? `We sent a 6-digit code to ${form.emailAddress}.` : 'The code could not be emailed right now. Ask for a new one in a minute.'}
         footer={<button type="button" onClick={() => dispatch(resetSignUp())} className="font-medium text-orange-700 hover:underline">Use a different email</button>}
       >
-        <div className="flex flex-col items-center gap-3 py-2 text-center">
-          <span className="grid size-12 place-items-center rounded-2xl bg-gray-50 text-gray-600"><MailCheck size={22} /></span>
-          <p className="text-sm text-gray-600">
-            {done.codeEmailed
-              ? `We sent a 6-digit code to ${form.emailAddress}. Enter it on the next screen to confirm your account.`
-              : 'The code could not be emailed right now. Ask for a new one in a minute.'}
-          </p>
-          <Link to="/sign-in" className={`${submitClass} text-center`}>Continue</Link>
-        </div>
+        <VerifyEmailForm emailAddress={form.emailAddress} password={form.password} />
       </AuthCard>
     )
   }

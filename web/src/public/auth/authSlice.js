@@ -4,8 +4,10 @@ import { api } from '../lib/api.js'
 /**
  * Signing up and signing in, for the public pages.
  *
- * signUp:  POST /auth/sign-up with { fullName, emailAddress, phoneCountryCode, phoneNumber, password }.
- *          201 means a 6-digit code was emailed; the account cannot sign in until it is entered.
+ * signUp:       POST /auth/sign-up with { fullName, emailAddress, phoneCountryCode, phoneNumber, password }.
+ *               201 means a 6-digit code was emailed; the account cannot sign in until it is entered.
+ * verifyEmail:  POST /auth/verify-email with { emailAddress, code, password }. 200 confirms the
+ *               account and signs them in: the answer is who they are, and the cookies are set.
  */
 export const signUp = createAsyncThunk('publicAuth/signUp', async (form, { rejectWithValue }) => {
   // An empty box is left out, so "no phone" is sent as no phone and not as "". The country code
@@ -19,10 +21,28 @@ export const signUp = createAsyncThunk('publicAuth/signUp', async (form, { rejec
   }
 })
 
+export const verifyEmail = createAsyncThunk('publicAuth/verifyEmail', async ({ emailAddress, code, password }, { rejectWithValue }) => {
+  try {
+    return await api.post('/auth/verify-email', { emailAddress, code, password })
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
+// One message per box, the first the backend gave.
+function firstMessagePerField(fieldErrors) {
+  return Object.fromEntries(
+    Object.entries(fieldErrors || {}).map(([field, messages]) => [field, [].concat(messages)[0]]),
+  )
+}
+
 const authSlice = createSlice({
   name: 'publicAuth',
   initialState: {
     signUp: { busy: false, done: null, error: null, fieldErrors: {} },
+    verify: { busy: false, error: null, fieldErrors: {} },
+    // Who is signed in, once verify-email (or later sign-in) has answered.
+    me: null,
   },
   reducers: {
     // Back to the form from the "check your email" screen, or to clear an old refusal.
@@ -44,15 +64,31 @@ const authSlice = createSlice({
       .addCase(signUp.rejected, (state, action) => {
         state.signUp.busy = false
         const refusal = action.payload
-        // One message per box, the first the backend gave; the general message only when no box is named.
-        state.signUp.fieldErrors = Object.fromEntries(
-          Object.entries(refusal?.fieldErrors || {}).map(([field, messages]) => [field, [].concat(messages)[0]]),
-        )
+        // The general message only when no box is named.
+        state.signUp.fieldErrors = firstMessagePerField(refusal?.fieldErrors)
         state.signUp.error = refusal?.fieldErrors ? null : (refusal?.message || action.error?.message || 'Could not sign up.')
+      })
+
+      .addCase(verifyEmail.pending, (state) => {
+        state.verify.busy = true
+        state.verify.error = null
+        state.verify.fieldErrors = {}
+      })
+      .addCase(verifyEmail.fulfilled, (state, action) => {
+        state.verify.busy = false
+        state.me = action.payload
+      })
+      .addCase(verifyEmail.rejected, (state, action) => {
+        state.verify.busy = false
+        const refusal = action.payload
+        state.verify.fieldErrors = firstMessagePerField(refusal?.fieldErrors)
+        state.verify.error = refusal?.fieldErrors ? null : (refusal?.message || action.error?.message || 'Could not confirm the code.')
       })
   },
 })
 
 export const { resetSignUp } = authSlice.actions
 export const selectSignUp = (state) => state.auth.signUp
+export const selectVerify = (state) => state.auth.verify
+export const selectMe = (state) => state.auth.me
 export default authSlice.reducer

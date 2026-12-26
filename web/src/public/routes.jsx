@@ -4,6 +4,7 @@ import PublicShell from './layout/PublicShell.jsx'
 import Landing from './pages/Landing.jsx'
 import SignIn from './pages/SignIn.jsx'
 import SignUp from './pages/SignUp.jsx'
+import VerifyEmail from './pages/VerifyEmail.jsx'
 import { store } from './store.js'
 
 function PublicArea() {
@@ -21,6 +22,7 @@ export function publicRoutes() {
         <Route path="/" element={<Landing />} />
         <Route path="/sign-in" element={<SignIn />} />
         <Route path="/sign-up" element={<SignUp />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
       </Route>
     </Route>
   )
