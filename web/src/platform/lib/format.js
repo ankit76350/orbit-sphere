@@ -30,3 +30,9 @@ export function greeting(date = new Date()) {
   if (h < 17) return 'Good afternoon'
   return 'Good evening'
 }
+
+/** "2026-09-07T07:09:06.130Z" -> "7 Sept 2026"; a missing date -> "—" */
+export function shortDate(iso) {
+  if (!iso) return '—'
+  return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+}
