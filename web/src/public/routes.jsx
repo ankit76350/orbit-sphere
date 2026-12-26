@@ -1,11 +1,12 @@
-import { Provider } from 'react-redux'
-import { Outlet, Route } from 'react-router-dom'
+import { Provider, useSelector } from 'react-redux'
+import { Navigate, Outlet, Route } from 'react-router-dom'
 import PublicShell from './layout/PublicShell.jsx'
 import Landing from './pages/Landing.jsx'
 import SignIn from './pages/SignIn.jsx'
 import SignUp from './pages/SignUp.jsx'
 import VerifyEmail from './pages/VerifyEmail.jsx'
 import { store } from './redux/store.js'
+import { selectMe, selectMeStatus } from './redux/auth/authSlice.js'
 
 function PublicArea() {
   return (
@@ -15,14 +16,27 @@ function PublicArea() {
   )
 }
 
+/**
+ * Sign in, sign up and the code page are for people who are not signed in. Somebody who already is,
+ * typing /sign-in into the address bar, is sent to their school instead. The shell has already asked
+ * /auth/me, so this only waits for that answer.
+ */
+function GuestOnly({ children }) {
+  const me = useSelector(selectMe)
+  const meStatus = useSelector(selectMeStatus)
+  if (meStatus !== 'ready') return null
+  if (me) return <Navigate to="/school" replace />
+  return children
+}
+
 export function publicRoutes() {
   return (
     <Route element={<PublicArea />}>
       <Route element={<PublicShell />}>
         <Route path="/" element={<Landing />} />
-        <Route path="/sign-in" element={<SignIn />} />
-        <Route path="/sign-up" element={<SignUp />} />
-        <Route path="/verify-email" element={<VerifyEmail />} />
+        <Route path="/sign-in" element={<GuestOnly><SignIn /></GuestOnly>} />
+        <Route path="/sign-up" element={<GuestOnly><SignUp /></GuestOnly>} />
+        <Route path="/verify-email" element={<GuestOnly><VerifyEmail /></GuestOnly>} />
       </Route>
     </Route>
   )
