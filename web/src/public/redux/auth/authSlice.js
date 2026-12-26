@@ -14,6 +14,10 @@ import { api } from '../../lib/api.js'
  * checkMe:      GET /auth/me, asked once when a public page opens, so the top bar can offer
  *               "Go to your school" instead of Sign in to somebody already signed in.
  * signOut:      POST /auth/sign-out. Always 204, even with no cookie, so it never fails.
+ * forgotPassword: POST /auth/forgot-password with { emailAddress }. 200 says whether a reset
+ *               code went out (codeSent) and in which words to tell them (nextStep).
+ * resetPassword: POST /auth/reset-password with { login, code, newPassword }. 200 is who they
+ *               are, signed in here and out everywhere else.
  */
 export const signUp = createAsyncThunk('publicAuth/signUp', async (form, { rejectWithValue }) => {
   // An empty box is left out, so "no phone" is sent as no phone and not as "". The country code
@@ -65,6 +69,22 @@ export const signIn = createAsyncThunk('publicAuth/signIn', async ({ login, pass
   }
 })
 
+export const forgotPassword = createAsyncThunk('publicAuth/forgotPassword', async ({ emailAddress }, { rejectWithValue }) => {
+  try {
+    return { emailAddress, ...(await api.post('/auth/forgot-password', { emailAddress })) }
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
+export const resetPassword = createAsyncThunk('publicAuth/resetPassword', async ({ login, code, newPassword }, { rejectWithValue }) => {
+  try {
+    return await api.post('/auth/reset-password', { login, code, newPassword })
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
 // One message per box, the first the backend gave.
 function firstMessagePerField(fieldErrors) {
   return Object.fromEntries(
@@ -79,6 +99,9 @@ const authSlice = createSlice({
     verify: { busy: false, error: null, fieldErrors: {} },
     resend: { busy: false, message: null, ok: null },
     signIn: { busy: false, error: null, code: null, fieldErrors: {} },
+    // sentTo is the email once a reset code has gone out; the page moves to the code step on it.
+    forgot: { busy: false, sentTo: null, message: null, fieldErrors: {} },
+    reset: { busy: false, error: null, fieldErrors: {} },
     // Who is signed in, once verify-email (or later sign-in) has answered.
     me: null,
     meStatus: 'unknown', // 'unknown' | 'checking' | 'ready'
@@ -87,6 +110,12 @@ const authSlice = createSlice({
     // Back to the form from the "check your email" screen, or to clear an old refusal.
     resetSignUp(state) {
       state.signUp = { busy: false, done: null, error: null, fieldErrors: {} }
+    },
+    // "Change email" on the code step, or to clear an old refusal.
+    resetForgot(state) {
+      state.forgot = { busy: false, sentTo: null, message: null, fieldErrors: {} }
+      state.reset = { busy: false, error: null, fieldErrors: {} }
+      state.resend = { busy: false, message: null, ok: null }
     },
   },
   extraReducers: (builder) => {
@@ -146,6 +175,40 @@ const authSlice = createSlice({
       .addCase(checkMe.rejected, (state) => { state.me = null; state.meStatus = 'ready' })
       .addCase(signOut.fulfilled, (state) => { state.me = null })
 
+      .addCase(forgotPassword.pending, (state) => {
+        state.forgot.busy = true
+        state.forgot.message = null
+        state.forgot.fieldErrors = {}
+      })
+      .addCase(forgotPassword.fulfilled, (state, action) => {
+        state.forgot.busy = false
+        state.forgot.message = action.payload.nextStep
+        // No code went out (no active account with that email): stay on the email step and say so.
+        state.forgot.sentTo = action.payload.codeSent ? action.payload.emailAddress : null
+      })
+      .addCase(forgotPassword.rejected, (state, action) => {
+        state.forgot.busy = false
+        const refusal = action.payload
+        state.forgot.fieldErrors = firstMessagePerField(refusal?.fieldErrors)
+        state.forgot.message = refusal?.fieldErrors ? null : (refusal?.message || action.error?.message || 'Could not send the code.')
+      })
+
+      .addCase(resetPassword.pending, (state) => {
+        state.reset.busy = true
+        state.reset.error = null
+        state.reset.fieldErrors = {}
+      })
+      .addCase(resetPassword.fulfilled, (state, action) => {
+        state.reset.busy = false
+        state.me = action.payload
+      })
+      .addCase(resetPassword.rejected, (state, action) => {
+        state.reset.busy = false
+        const refusal = action.payload
+        state.reset.fieldErrors = firstMessagePerField(refusal?.fieldErrors)
+        state.reset.error = refusal?.fieldErrors ? null : (refusal?.message || action.error?.message || 'Could not set the new password.')
+      })
+
       .addCase(signIn.pending, (state) => {
         state.signIn.busy = true
         state.signIn.error = null
@@ -166,11 +229,13 @@ const authSlice = createSlice({
   },
 })
 
-export const { resetSignUp } = authSlice.actions
+export const { resetSignUp, resetForgot } = authSlice.actions
 export const selectSignUp = (state) => state.auth.signUp
 export const selectVerify = (state) => state.auth.verify
 export const selectResend = (state) => state.auth.resend
 export const selectSignIn = (state) => state.auth.signIn
+export const selectForgot = (state) => state.auth.forgot
+export const selectReset = (state) => state.auth.reset
 export const selectMe = (state) => state.auth.me
 export const selectMeStatus = (state) => state.auth.meStatus
 export default authSlice.reducer

@@ -35,6 +35,17 @@ export const setUpSchool = createAsyncThunk('schoolAuth/setUpSchool', async (bod
   }
 })
 
+// POST /auth/change-password with { currentPassword, newPassword }. 204 keeps this device signed in
+// and ends every other one. A wrong current password is a 400 that says how many tries are left.
+export const changePassword = createAsyncThunk('schoolAuth/changePassword', async (body, { rejectWithValue }) => {
+  try {
+    await api.post('/auth/change-password', body)
+    return null
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
 export const signOut = createAsyncThunk('schoolAuth/signOut', async () => {
   try { await api.post('/auth/sign-out') } catch { /* the cookie is gone either way */ }
   return null
@@ -50,8 +61,17 @@ function firstMessagePerField(fieldErrors) {
 
 const authSlice = createSlice({
   name: 'schoolAuth',
-  initialState: { me: null, status: 'unknown', setup: { busy: false, error: null, fieldErrors: {} } },
-  reducers: {},
+  initialState: {
+    me: null,
+    status: 'unknown',
+    setup: { busy: false, error: null, fieldErrors: {} },
+    passwordChange: { busy: false, done: false, error: null, fieldErrors: {} },
+  },
+  reducers: {
+    resetPasswordChange(state) {
+      state.passwordChange = { busy: false, done: false, error: null, fieldErrors: {} }
+    },
+  },
   extraReducers: (builder) => {
     builder
       .addCase(checkMe.pending, (state) => { if (state.status === 'unknown') state.status = 'checking' })
@@ -79,12 +99,29 @@ const authSlice = createSlice({
         }
       })
 
+      .addCase(changePassword.pending, (state) => {
+        state.passwordChange = { busy: true, done: false, error: null, fieldErrors: {} }
+      })
+      .addCase(changePassword.fulfilled, (state) => {
+        state.passwordChange.busy = false
+        state.passwordChange.done = true
+        if (state.me) state.me.mustChangePassword = false
+      })
+      .addCase(changePassword.rejected, (state, action) => {
+        state.passwordChange.busy = false
+        const refusal = action.payload
+        state.passwordChange.fieldErrors = firstMessagePerField(refusal?.fieldErrors)
+        state.passwordChange.error = refusal?.fieldErrors ? null : (refusal?.message || action.error?.message || 'Could not change the password.')
+      })
+
       .addCase(signOut.fulfilled, (state) => { state.me = null })
   },
 })
 
+export const { resetPasswordChange } = authSlice.actions
 export const selectMe = (state) => state.auth.me
 export const selectAuthStatus = (state) => state.auth.status
 export const selectSetup = (state) => state.auth.setup
+export const selectPasswordChange = (state) => state.auth.passwordChange
 
 export default authSlice.reducer

@@ -5,6 +5,7 @@ import Landing from './pages/Landing.jsx'
 import SignIn from './pages/SignIn.jsx'
 import SignUp from './pages/SignUp.jsx'
 import VerifyEmail from './pages/VerifyEmail.jsx'
+import ForgotPassword from './pages/ForgotPassword.jsx'
 import { store } from './redux/store.js'
 import { selectMe, selectMeStatus } from './redux/auth/authSlice.js'
 
@@ -37,6 +38,7 @@ export function publicRoutes() {
         <Route path="/sign-in" element={<GuestOnly><SignIn /></GuestOnly>} />
         <Route path="/sign-up" element={<GuestOnly><SignUp /></GuestOnly>} />
         <Route path="/verify-email" element={<GuestOnly><VerifyEmail /></GuestOnly>} />
+        <Route path="/forgot-password" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
       </Route>
     </Route>
   )

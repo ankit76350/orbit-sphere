@@ -1,18 +1,21 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Building2 } from 'lucide-react'
+import { Building2, KeyRound } from 'lucide-react'
 import { Card, Chip } from '../components/ui.jsx'
+import ChangePasswordDialog from '../components/ChangePasswordDialog.jsx'
 import { loadProfile, selectProfile, selectProfileError, selectProfileStatus } from '../redux/profile/profileSlice.js'
 
 /**
  * The school's own details, from GET /schools/current. Read-only for now; the edit endpoints
- * (profile, address, localization, logo) come next.
+ * (profile, address, localization, logo) come next. Change password opens a box for the signed-in
+ * person's own password (identity #11).
  */
 export default function Profile() {
   const dispatch = useDispatch()
   const school = useSelector(selectProfile)
   const status = useSelector(selectProfileStatus)
   const error = useSelector(selectProfileError)
+  const [changingPassword, setChangingPassword] = useState(false)
 
   useEffect(() => {
     if (status === 'idle') dispatch(loadProfile())
@@ -45,7 +48,11 @@ export default function Profile() {
           <div className="text-xs text-gray-400">School id</div>
           <div className="font-mono text-xs text-gray-600">{school.schoolId}</div>
         </div>
+        <button type="button" onClick={() => setChangingPassword(true)} className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-gray-200 px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+          <KeyRound size={16} /> Change password
+        </button>
       </div>
+      {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} />}
 
       <Card title="Contact">
         <Rows>

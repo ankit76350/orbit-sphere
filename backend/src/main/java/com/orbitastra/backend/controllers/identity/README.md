@@ -80,7 +80,7 @@ quote them.
 | Marker | Meaning |
 |---|---|
 | **built** | It exists and answers. 16 of them. |
-| **in web** | The web app (`web/`) calls it from a real screen. 10 of them: sign-up, verify, resend, sign-in, me, sign-out, refresh, school setup, platform me, platform sign-in. |
+| **in web** | The web app (`web/`) calls it from a real screen. 13 of them: sign-up, verify, resend, sign-in, me, sign-out, refresh, school setup, forgot, reset and change password, platform me, platform sign-in. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -112,9 +112,9 @@ All by email, because SMS costs money.
 
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
-| <a id="t9"></a>#9 — **built** | [`POST /auth/forgot-password`](#e9) | **Forgot password.** Emails a reset code. Says whether a code was sent, or how long to wait. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
-| <a id="t10"></a>#10 — **built** | [`POST /auth/reset-password`](#e10) | **Choose a new password** with the code. Every device is signed out, then this one is signed in. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
-| <a id="t11"></a>#11 — **built** | [`POST /auth/change-password`](#e11) | **Change password** while signed in. Every **other** device is signed out. | [`user_accounts`](../../models/identity/UserAccount.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t9"></a>#9 — **built** · **in web** | [`POST /auth/forgot-password`](#e9) | **Forgot password.** Emails a reset code. Says whether a code was sent, or how long to wait. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
+| <a id="t10"></a>#10 — **built** · **in web** | [`POST /auth/reset-password`](#e10) | **Choose a new password** with the code. Every device is signed out, then this one is signed in. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t11"></a>#11 — **built** · **in web** | [`POST /auth/change-password`](#e11) | **Change password** while signed in. Every **other** device is signed out. | [`user_accounts`](../../models/identity/UserAccount.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 
 ## 4. Staff access · [Build order ↓](#build-order)
 
@@ -996,7 +996,7 @@ School endpoint called with the new cookie. There are no automated tests.
 ## Forgot and change password  ·  #9–#11
 
 <a id="e9"></a>
-**[#9](#t9) · `POST /auth/forgot-password`** — built
+**[#9](#t9) · `POST /auth/forgot-password`** — built · in web
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail`, `status` — a code is made only for an `ACTIVE` account
 - [`one_time_codes`](../../models/identity/OneTimeCode.java) — *insert or updates*: `purpose` = `RESET_PASSWORD`, `codeHash`, `expiresAt` and the count
@@ -1049,7 +1049,7 @@ email has an active account, as sign-up already does; the limits stop anybody fi
 There are no automated tests.
 
 <a id="e10"></a>
-**[#10](#t10) · `POST /auth/reset-password`** — built
+**[#10](#t10) · `POST /auth/reset-password`** — built · in web
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail` or `normalizedPhone`, `status`
 - [`one_time_codes`](../../models/identity/OneTimeCode.java) — *reads*: `codeHash`, `expiresAt`, `wrongTries`; *deleted* once used
@@ -1108,7 +1108,7 @@ refused, the new device's who-am-i, the old password refused and the new one wor
 ending the code, a suspended account, and a bad phone. There are no automated tests.
 
 <a id="e11"></a>
-**[#11](#t11) · `POST /auth/change-password`** — built
+**[#11](#t11) · `POST /auth/change-password`** — built · in web
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `passwordHash`; *updates*: `passwordHash`, `passwordChangedAt`, `mustChangePassword` = false
 - [`auth_sessions`](../../models/identity/AuthSession.java) — *updates*: this session's `authenticatedAt` = now; every other open session ended, `endReason` = `PASSWORD_CHANGED`
