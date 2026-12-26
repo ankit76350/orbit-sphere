@@ -7,16 +7,16 @@ import { selectVerify, verifyEmail } from '../auth/authSlice.js'
 /**
  * The 6-digit code box, for POST /auth/verify-email.
  *
- * Straight after sign-up the email and password are already known, so only the code is asked.
- * Opened on its own (/verify-email, for somebody coming back later) it asks for all three.
- * A 200 signs them in; where they go next depends on whether a school is set up yet.
+ * Straight after sign-up the email is shown with a "Change email" link, the password is asked
+ * again, then the code. Opened on its own (/verify-email, for somebody coming back later) the
+ * email is a box too. A 200 signs them in; where they go next depends on whether a school is set up.
  */
-export default function VerifyEmailForm({ emailAddress = '', password = '' }) {
+export default function VerifyEmailForm({ emailAddress = '', onChangeEmail }) {
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const { busy, error, fieldErrors } = useSelector(selectVerify)
-  const known = Boolean(emailAddress && password)
-  const [form, setForm] = useState({ emailAddress, password, code: '' })
+  const known = Boolean(emailAddress)
+  const [form, setForm] = useState({ emailAddress, password: '', code: '' })
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
   const invalid = (key) => (fieldErrors[key] ? 'border-red-400' : '')
@@ -32,22 +32,21 @@ export default function VerifyEmailForm({ emailAddress = '', password = '' }) {
 
   return (
     <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
-      {known && (
-        <div className="flex items-center justify-between rounded-xl bg-gray-50 px-3.5 py-2.5 text-sm">
-          <span className="text-gray-600">Email</span>
-          <span className="font-medium text-gray-900">{emailAddress}</span>
+      {known ? (
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-gray-50 px-3.5 py-2.5 text-sm">
+          <span className="min-w-0 truncate font-medium text-gray-900">{emailAddress}</span>
+          {onChangeEmail && (
+            <button type="button" onClick={onChangeEmail} className="shrink-0 font-medium text-orange-700 hover:underline">Change email</button>
+          )}
         </div>
+      ) : (
+        <Field label="Email" hint="The one you signed up with." error={fieldErrors.emailAddress}>
+          <input className={`${inputClass} ${invalid('emailAddress')}`} value={form.emailAddress} onChange={set('emailAddress')} type="email" autoComplete="email" />
+        </Field>
       )}
-      {!known && (
-        <>
-          <Field label="Email" hint="The one you signed up with." error={fieldErrors.emailAddress}>
-            <input className={`${inputClass} ${invalid('emailAddress')}`} value={form.emailAddress} onChange={set('emailAddress')} type="email" autoComplete="email" />
-          </Field>
-          <Field label="Password" hint="The one you chose at sign-up." error={fieldErrors.password}>
-            <input className={`${inputClass} ${invalid('password')}`} value={form.password} onChange={set('password')} type="password" autoComplete="current-password" />
-          </Field>
-        </>
-      )}
+      <Field label="Password" hint="The one you chose at sign-up." error={fieldErrors.password}>
+        <input className={`${inputClass} ${invalid('password')}`} value={form.password} onChange={set('password')} type="password" autoComplete="current-password" />
+      </Field>
       <Field label="6-digit code" hint="From the email. It works for 5 minutes." error={fieldErrors.code}>
         <input
           className={`${inputClass} text-center text-xl tracking-[0.4em] ${invalid('code')}`}
@@ -63,7 +62,7 @@ export default function VerifyEmailForm({ emailAddress = '', password = '' }) {
 
       {error && <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{error}</p>}
 
-      <button className={`${submitClass} disabled:cursor-not-allowed disabled:opacity-50`} type="submit" disabled={busy || form.code.length < 6}>
+      <button className={`${submitClass} disabled:cursor-not-allowed disabled:opacity-50`} type="submit" disabled={busy || form.code.length < 6 || !form.password}>
         {busy ? 'Checking…' : 'Confirm'}
       </button>
     </form>

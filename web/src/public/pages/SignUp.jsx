@@ -10,8 +10,8 @@ import { defaultCountry } from '../data/countries.js'
 const EMPTY = { fullName: '', emailAddress: '', phoneCountryCode: defaultCountry.dial, phoneNumber: '', password: '' }
 
 /**
- * POST /auth/sign-up. On 201 a 6-digit code is emailed and the code box replaces the form: the
- * email and password just typed go with the code to /auth/verify-email, so they are not asked twice.
+ * POST /auth/sign-up. On 201 a 6-digit code is emailed and the code step replaces the form: the
+ * email just typed is shown with a Change email link, the password is asked again, then the code.
  */
 export default function SignUp() {
   const dispatch = useDispatch()
@@ -36,9 +36,9 @@ export default function SignUp() {
       <AuthCard
         title="Check your email"
         sub={done.codeEmailed ? `We sent a 6-digit code to .` : `We could not email a code to  right now. Ask for a new one in a minute.`}
-        footer={<button type="button" onClick={() => dispatch(resetSignUp())} className="font-medium text-orange-700 hover:underline">Use a different email</button>}
+        footer={<>Already confirmed? <Link to="/sign-in" className="font-medium text-orange-700 hover:underline">Sign in</Link></>}
       >
-        <VerifyEmailForm emailAddress={form.emailAddress} password={form.password} />
+        <VerifyEmailForm emailAddress={form.emailAddress} onChangeEmail={() => dispatch(resetSignUp())} />
       </AuthCard>
     )
   }
