@@ -13,6 +13,7 @@ import { api } from '../../lib/api.js'
  * signIn:       POST /auth/sign-in with { login, password }. 200 is who they are, cookies set.
  * checkMe:      GET /auth/me, asked once when a public page opens, so the top bar can offer
  *               "Go to your school" instead of Sign in to somebody already signed in.
+ * signOut:      POST /auth/sign-out. Always 204, even with no cookie, so it never fails.
  */
 export const signUp = createAsyncThunk('publicAuth/signUp', async (form, { rejectWithValue }) => {
   // An empty box is left out, so "no phone" is sent as no phone and not as "". The country code
@@ -49,6 +50,11 @@ export const checkMe = createAsyncThunk('publicAuth/checkMe', async () => {
   } catch {
     return null
   }
+})
+
+export const signOut = createAsyncThunk('publicAuth/signOut', async () => {
+  try { await api.post('/auth/sign-out') } catch { /* the cookies are cleared either way */ }
+  return null
 })
 
 export const signIn = createAsyncThunk('publicAuth/signIn', async ({ login, password }, { rejectWithValue }) => {
@@ -138,6 +144,7 @@ const authSlice = createSlice({
       .addCase(checkMe.pending, (state) => { state.meStatus = 'checking' })
       .addCase(checkMe.fulfilled, (state, action) => { state.me = action.payload; state.meStatus = 'ready' })
       .addCase(checkMe.rejected, (state) => { state.me = null; state.meStatus = 'ready' })
+      .addCase(signOut.fulfilled, (state) => { state.me = null })
 
       .addCase(signIn.pending, (state) => {
         state.signIn.busy = true

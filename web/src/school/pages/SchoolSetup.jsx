@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Orbit } from 'lucide-react'
 import { Field, Section, inputClass, submitClass } from '../components/form.jsx'
+import SignOutDialog from '../components/SignOutDialog.jsx'
 import { selectMe, selectSetup, setUpSchool, signOut } from '../redux/auth/authSlice.js'
 
 /**
@@ -45,6 +46,7 @@ export default function SchoolSetup() {
   const [form, setForm] = useState(EMPTY)
   const needsPhone = !me.phoneNumber
   const [subdomainEdited, setSubdomainEdited] = useState(false)
+  const [askingOut, setAskingOut] = useState(false)
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
   const setName = (e) => {
@@ -70,8 +72,9 @@ export default function SchoolSetup() {
           <div className="grid size-10 place-items-center rounded-xl bg-orange-600 text-white"><Orbit size={20} /></div>
           <div className="text-sm text-gray-600">Signed in as <span className="font-medium text-gray-900">{me.fullName}</span></div>
         </div>
-        <button onClick={() => dispatch(signOut())} className="text-sm font-medium text-gray-600 hover:text-gray-900">Sign out</button>
+        <button onClick={() => setAskingOut(true)} className="text-sm font-medium text-gray-600 hover:text-gray-900">Sign out</button>
       </div>
+      {askingOut && <SignOutDialog onCancel={() => setAskingOut(false)} onConfirm={() => { setAskingOut(false); dispatch(signOut()) }} />}
 
       <h1 className="mt-8 text-2xl font-semibold tracking-tight">Set up your school</h1>
       <p className="mt-1 text-sm text-gray-600">One form, and your school is ready to use. You can change all of this later in Settings.</p>

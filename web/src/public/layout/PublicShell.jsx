@@ -1,18 +1,21 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, Outlet } from 'react-router-dom'
-import { Orbit, ArrowRight } from 'lucide-react'
+import { Orbit, ArrowRight, LogOut } from 'lucide-react'
 import { links } from '../nav.js'
-import { checkMe, selectMe, selectMeStatus } from '../redux/auth/authSlice.js'
+import SignOutDialog from '../components/SignOutDialog.jsx'
+import { checkMe, selectMe, selectMeStatus, signOut } from '../redux/auth/authSlice.js'
 
 /**
  * Top bar and footer for the public pages. The top bar asks /auth/me once: a person who is
- * already signed in gets "Go to your school" where everybody else sees Sign in and Get started.
+ * already signed in gets "Go to your school" and Sign out where everybody else sees Sign in and
+ * Get started.
  */
 export default function PublicShell() {
   const dispatch = useDispatch()
   const me = useSelector(selectMe)
   const meStatus = useSelector(selectMeStatus)
+  const [askingOut, setAskingOut] = useState(false)
   useEffect(() => {
     if (meStatus === 'unknown') dispatch(checkMe())
   }, [dispatch, meStatus])
@@ -36,6 +39,9 @@ export default function PublicShell() {
                 <a href="/school" target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-orange-700">
                   Go to your school <ArrowRight size={15} />
                 </a>
+                <button onClick={() => setAskingOut(true)} className="grid size-9 place-items-center rounded-xl text-gray-600 hover:bg-gray-50 hover:text-gray-900" aria-label="Sign out" title="Sign out">
+                  <LogOut size={17} />
+                </button>
               </>
             ) : meStatus === 'ready' && (
               <>
@@ -46,6 +52,8 @@ export default function PublicShell() {
           </div>
         </div>
       </header>
+
+      {askingOut && <SignOutDialog onCancel={() => setAskingOut(false)} onConfirm={() => { setAskingOut(false); dispatch(signOut()) }} />}
 
       <main className="flex-1">
         <Outlet />

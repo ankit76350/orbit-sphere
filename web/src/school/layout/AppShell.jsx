@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Bell, Search, ChevronDown, Orbit, LogOut } from 'lucide-react'
+import SignOutDialog from '../components/SignOutDialog.jsx'
 
 /**
  * The frame every area shares: sidebar on the left, top bar across the top, the page in the middle.
@@ -76,6 +78,7 @@ function SideLink({ to, label, icon: Icon, end }) {
 }
 
 function Topbar({ title, hint, user, context, searchHint, onSignOut }) {
+  const [askingOut, setAskingOut] = useState(false)
   return (
     <header className="flex h-[68px] shrink-0 items-center gap-4 border-b border-gray-200 bg-white px-6 lg:px-8">
       <div className="min-w-0 flex-1">
@@ -113,10 +116,11 @@ function Topbar({ title, hint, user, context, searchHint, onSignOut }) {
       </div>
 
       {onSignOut && (
-        <button onClick={onSignOut} className="grid size-10 place-items-center rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50" aria-label="Sign out" title="Sign out">
+        <button onClick={() => setAskingOut(true)} className="grid size-10 place-items-center rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50" aria-label="Sign out" title="Sign out">
           <LogOut size={18} />
         </button>
       )}
+      {askingOut && <SignOutDialog onCancel={() => setAskingOut(false)} onConfirm={() => { setAskingOut(false); onSignOut() }} />}
     </header>
   )
 }

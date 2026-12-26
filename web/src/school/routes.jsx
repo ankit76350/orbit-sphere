@@ -1,7 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Provider, useDispatch, useSelector } from 'react-redux'
 import { Navigate, Outlet, Route, useParams } from 'react-router-dom'
 import AppShell from './layout/AppShell.jsx'
+import SignOutDialog from './components/SignOutDialog.jsx'
 import ComingSoon from './pages/ComingSoon.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Profile from './pages/Profile.jsx'
@@ -71,11 +72,13 @@ function MySchool() {
 
 function NoSchool() {
   const dispatch = useDispatch()
+  const [askingOut, setAskingOut] = useState(false)
   return (
     <div className="rounded-2xl border border-gray-200 bg-white mx-auto mt-16 flex max-w-md flex-col items-center px-8 py-12 text-center">
       <h2 className="text-lg font-semibold">You are not in any school</h2>
       <p className="mt-1 text-sm text-gray-600">Ask your school to add you, then sign in again.</p>
-      <button onClick={() => dispatch(signOut())} className="mt-5 text-sm font-medium text-orange-700 hover:underline">Sign out</button>
+      <button onClick={() => setAskingOut(true)} className="mt-5 text-sm font-medium text-orange-700 hover:underline">Sign out</button>
+      {askingOut && <SignOutDialog onCancel={() => setAskingOut(false)} onConfirm={() => { setAskingOut(false); dispatch(signOut()) }} />}
     </div>
   )
 }
