@@ -9,6 +9,9 @@ import { api } from '../../lib/api.js'
  * backend nothing. Only a query nobody has asked in the last FRESH_FOR, or the Refresh button,
  * costs a call.
  *
+ * One plan's versions (plans #9): GET /platform/plans/{code}/versions, kept by code under the
+ * same rules.
+ *
  * status:  'idle'     nothing asked yet
  *          'loading'  a request is in flight (the last page, if any, stays on screen meanwhile)
  *          'ready'    `page` holds the answer for the current filters
@@ -59,9 +62,32 @@ export const loadPlans = createAsyncThunk(
   },
 )
 
+/** Asks for every version of one plan. Free when a fresh answer is kept or the same code is in flight. */
+export const loadVersions = createAsyncThunk(
+  'platformPlans/loadVersions',
+  async ({ code }, { rejectWithValue }) => {
+    try {
+      return { code, data: await api.get(`/platform/plans/${encodeURIComponent(code)}/versions`) }
+    } catch (err) {
+      return rejectWithValue({ code: err.code, message: err.message })
+    }
+  },
+  {
+    condition: ({ code, force }, { getState }) => {
+      const s = getState().plans
+      if (s.history.status === 'loading' && s.history.code === code) return false
+      if (!force && isFresh(s.keptVersions[code])) return false
+      return true
+    },
+  },
+)
+
 const plansSlice = createSlice({
   name: 'platformPlans',
-  initialState: { filters: defaultFilters, page: null, status: 'idle', error: null, loadingKey: null, latest: null, kept: {} },
+  initialState: {
+    filters: defaultFilters, page: null, status: 'idle', error: null, loadingKey: null, latest: null, kept: {},
+    history: { code: null, status: 'idle', error: null, errorCode: null }, keptVersions: {},
+  },
   reducers: {
     // Any change other than turning the page starts again from the first page. If the answer
     // for the new filters is already kept and fresh, it is shown at once and nothing is asked.
@@ -103,6 +129,23 @@ const plansSlice = createSlice({
         state.loadingKey = null
         state.error = action.payload?.message || action.error?.message || 'Could not load the plans.'
       })
+
+      .addCase(loadVersions.pending, (state, action) => {
+        state.history = { code: action.meta.arg.code, status: 'loading', error: null, errorCode: null }
+      })
+      .addCase(loadVersions.fulfilled, (state, action) => {
+        const { code, data } = action.payload
+        state.keptVersions[code] = { data, at: Date.now() }
+        const codes = Object.keys(state.keptVersions)
+        if (codes.length > KEEP_AT_MOST) delete state.keptVersions[codes[0]]
+        if (state.history.code === code) state.history.status = 'ready'
+      })
+      .addCase(loadVersions.rejected, (state, action) => {
+        if (state.history.code !== action.meta.arg.code) return
+        state.history.status = 'failed'
+        state.history.errorCode = action.payload?.code ?? null
+        state.history.error = action.payload?.message || action.error?.message || 'Could not load the plan.'
+      })
   },
 })
 
@@ -112,5 +155,8 @@ export const selectPlanFilters = (state) => state.plans.filters
 export const selectPlanPage = (state) => state.plans.page
 export const selectPlansStatus = (state) => state.plans.status
 export const selectPlansError = (state) => state.plans.error
+
+export const selectPlanHistory = (state) => state.plans.history
+export const selectPlanVersions = (code) => (state) => state.plans.keptVersions[code]?.data ?? null
 
 export default plansSlice.reducer

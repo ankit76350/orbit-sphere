@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
+import { Link, useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Package, RefreshCw, Search } from 'lucide-react'
 import { Button, Card, Chip, Table } from '../components/ui.jsx'
 import { num, price, shortDate } from '../lib/format.js'
@@ -7,6 +8,7 @@ import {
   loadPlans, setFilters,
   selectPlanFilters, selectPlanPage, selectPlansError, selectPlansStatus,
 } from '../redux/plans/plansSlice.js'
+import { base } from '../nav.js'
 
 // The backend's words, said plainly.
 const statuses = [
@@ -33,6 +35,7 @@ const fieldClass =
 /** What we sell (plans #8): every plan version, with its price, limits and whether it is on sale. */
 export default function Plans() {
   const dispatch = useDispatch()
+  const navigate = useNavigate()
   const filters = useSelector(selectPlanFilters)
   const page = useSelector(selectPlanPage)
   const status = useSelector(selectPlansStatus)
@@ -121,10 +124,11 @@ export default function Plans() {
           <Table
             keyField="planId"
             rows={rows}
+            onRowClick={(r) => navigate(`${base}/plans/${r.planCode}`)}
             columns={[
               { key: 'plan', label: 'Plan', render: (r) => (
                 <div>
-                  <div className="font-medium">{r.name}</div>
+                  <Link to={`${base}/plans/${r.planCode}`} className="font-medium hover:underline">{r.name}</Link>
                   <div className="text-xs text-gray-400">{r.planCode} · version {r.planVersion}</div>
                 </div>
               ) },

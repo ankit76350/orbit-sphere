@@ -127,7 +127,7 @@ Numbered straight through, 1 to 71. Grouped only so the list is readable.
 | **deferred** | Planned, not started, and not next. |
 | **optional** | A convenience nobody is waiting on. |
 | **not being built** | Decided against, struck through, and the reason is in its own section. |
-| **in web** | The web app (`web/`) calls it from a real screen. 1 of them: the platform plans page reads #8. |
+| **in web** | The web app (`web/`) calls it from a real screen. 2 of them: the platform plans page reads #8 and opens a plan with #9. |
 
 Anything unmarked does not exist yet, and a request to it returns a 404. #15 is marked
 **removed** (built, then withdrawn) and #23 and #24 **superseded by #14**; like **not being
@@ -153,7 +153,7 @@ around: you edit a draft, and after that you make a new version instead.
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
 | <a id="t8"></a>#8 — **built** · **in web** | [`GET /platform/plans`](#e8) | The operator's list of every plan, filtered by status or code. This is the screen somebody opens to see what we sell. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
-| <a id="t9"></a>#9 — **built** | [`GET /platform/plans/{code}/versions`](#e9) | Every version of one plan, newest first. Shows how the price changed over time and which version each school is on. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
+| <a id="t9"></a>#9 — **built** · **in web** | [`GET /platform/plans/{code}/versions`](#e9) | Every version of one plan, newest first. Shows how the price changed over time and which version each school is on. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t10"></a>#10 — **built** | [`GET /platform/plans/{code}/versions/{version}`](#e10) | One plan version in full, with all its features. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t11"></a>#11 | [`GET /schools/current/plans`](#e11) | The plans **this school** is allowed to move to — published, still on sale, and public. The school's own upgrade screen reads this. | [`plan_definitions`](../../models/plans/PlanDefinition.java), [`school_subscriptions`](../../models/plans/SchoolSubscription.java) |
 | <a id="t12"></a>#12 | [`GET /schools/current/plans/{code}/versions/{version}/comparison`](#e12) | What would change if this school moved to that plan: the price difference, and any limit that would drop below what the school is already using. Stops a school upgrading into a plan that immediately blocks it. | [`plan_definitions`](../../models/plans/PlanDefinition.java), [`school_subscriptions`](../../models/plans/SchoolSubscription.java) |
@@ -1536,7 +1536,7 @@ one that quietly does not. `?search=.*` returns nothing, because the term is mat
 `totalElements: 0`, not a `404`. "No plan matches" is a successful answer.
 
 <a id="e9"></a>
-**[#9](#t9) · `GET /platform/plans/{code}/versions`** — built
+**[#9](#t9) · `GET /platform/plans/{code}/versions`** — built · in web
 
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `planCode`, `planVersion`, `status`, `listPrice`, `effectiveFrom`, `effectiveUntil`, `createdAt`
 
