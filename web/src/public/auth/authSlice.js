@@ -10,6 +10,7 @@ import { api } from '../lib/api.js'
  *               account and signs them in: the answer is who they are, and the cookies are set.
  * resendCode:   POST /auth/resend-code with { emailAddress, purpose }. 200 says a new code went
  *               out; 429 says how long to wait before asking again.
+ * signIn:       POST /auth/sign-in with { login, password }. 200 is who they are, cookies set.
  */
 export const signUp = createAsyncThunk('publicAuth/signUp', async (form, { rejectWithValue }) => {
   // An empty box is left out, so "no phone" is sent as no phone and not as "". The country code
@@ -39,6 +40,21 @@ export const resendCode = createAsyncThunk('publicAuth/resendCode', async ({ ema
   }
 })
 
+export const signIn = createAsyncThunk('publicAuth/signIn', async ({ login, password }, { rejectWithValue }) => {
+  try {
+    return await api.post('/auth/sign-in', { login, password })
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
+/** Where a signed-in person goes: the owner with no school yet sets one up; our team to the platform; everybody else to their school. */
+export function homeFor(me) {
+  if (me.needsSchoolSetup) return '/school-setup'
+  if (me.platformUser && !(me.memberships?.length)) return '/platform'
+  return '/school'
+}
+
 // One message per box, the first the backend gave.
 function firstMessagePerField(fieldErrors) {
   return Object.fromEntries(
@@ -52,6 +68,7 @@ const authSlice = createSlice({
     signUp: { busy: false, done: null, error: null, fieldErrors: {} },
     verify: { busy: false, error: null, fieldErrors: {} },
     resend: { busy: false, message: null, ok: null },
+    signIn: { busy: false, error: null, code: null, fieldErrors: {} },
     // Who is signed in, once verify-email (or later sign-in) has answered.
     me: null,
   },
@@ -112,6 +129,24 @@ const authSlice = createSlice({
         // A 429 says how long to wait; that text is the whole point, so it is shown as is.
         state.resend.message = action.payload?.message || action.error?.message || 'Could not send a new code.'
       })
+
+      .addCase(signIn.pending, (state) => {
+        state.signIn.busy = true
+        state.signIn.error = null
+        state.signIn.code = null
+        state.signIn.fieldErrors = {}
+      })
+      .addCase(signIn.fulfilled, (state, action) => {
+        state.signIn.busy = false
+        state.me = action.payload
+      })
+      .addCase(signIn.rejected, (state, action) => {
+        state.signIn.busy = false
+        const refusal = action.payload
+        state.signIn.code = refusal?.code || null
+        state.signIn.fieldErrors = firstMessagePerField(refusal?.fieldErrors)
+        state.signIn.error = refusal?.fieldErrors ? null : (refusal?.message || action.error?.message || 'Could not sign in.')
+      })
   },
 })
 
@@ -119,5 +154,6 @@ export const { resetSignUp } = authSlice.actions
 export const selectSignUp = (state) => state.auth.signUp
 export const selectVerify = (state) => state.auth.verify
 export const selectResend = (state) => state.auth.resend
+export const selectSignIn = (state) => state.auth.signIn
 export const selectMe = (state) => state.auth.me
 export default authSlice.reducer

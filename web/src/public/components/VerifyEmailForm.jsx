@@ -11,13 +11,13 @@ import { resendCode, selectResend, selectVerify, verifyEmail } from '../auth/aut
  * again, then the code. Opened on its own (/verify-email, for somebody coming back later) the
  * email is a box too. A 200 signs them in; where they go next depends on whether a school is set up.
  */
-export default function VerifyEmailForm({ emailAddress = '', onChangeEmail }) {
+export default function VerifyEmailForm({ emailAddress = '', onChangeEmail, initialEmail = '' }) {
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const { busy, error, fieldErrors } = useSelector(selectVerify)
   const resend = useSelector(selectResend)
   const known = Boolean(emailAddress)
-  const [form, setForm] = useState({ emailAddress, password: '', code: '' })
+  const [form, setForm] = useState({ emailAddress: emailAddress || initialEmail, password: '', code: '' })
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
   const invalid = (key) => (fieldErrors[key] ? 'border-red-400' : '')
