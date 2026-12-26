@@ -55,6 +55,7 @@ uses:
 | Marker | Meaning |
 |---|---|
 | **built** | It exists and answers. 32 of them. |
+| **in web** | The web app (`web/`) calls it from a real screen. 1 of them: the school profile page reads G4. |
 | **deferred** | Planned, not started, and not next. |
 | **optional** | A convenience nobody is waiting on. |
 | **not being built** | Decided against, struck through, and the reason is in its own section. |
@@ -137,7 +138,7 @@ and `409 SCHOOL_NOT_EDITABLE` is not a true answer to a `GET`.
 
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
-| <a id="tg4"></a>G4 — **built** | [`GET /schools/current`](#eg4) | The school reading its own details — the read behind #6 to #9. Returns the identical record those four return, so one screen loads and saves with one shape.  | [`schools`](../../models/core/School.java) |
+| <a id="tg4"></a>G4 — **built** · **in web** | [`GET /schools/current`](#eg4) | The school reading its own details — the read behind #6 to #9. Returns the identical record those four return, so one screen loads and saves with one shape.  | [`schools`](../../models/core/School.java) |
 | <a id="tg5"></a>G5 — **built** | [`GET /schools/current/academic-years`](#eg5) | Every year the school has, newest first. Sorted on `startDate`, not `createdAt` — "newest" means furthest along the calendar, not typed most recently.  | [`academic_years`](../../models/core/AcademicYear.java) |
 | <a id="tg6"></a>G6 — **built** | [`GET /schools/current/academic-years/current`](#eg6) | The year today falls in, or a 404 that says which kind of nothing. Worked out from the dates, never stored — a `current` flag would be a second source that can disagree.  | [`academic_years`](../../models/core/AcademicYear.java) |
 | <a id="tg7"></a>G7 — **built** | [`GET /schools/current/academic-years/{name}`](#eg7) | One year by name. Keyed on the name because that is what the whole system means when it says "which year", and the lookup is by school and name, so another school's year is a 404.  | [`academic_years`](../../models/core/AcademicYear.java) |
@@ -2049,7 +2050,7 @@ Compare [#G4](#eg4), which is the same school read by itself and returns
 ## Reads — school surface  ·  G4–G11
 
 <a id="eg4"></a>
-**[G4](#tg4) · `GET /schools/current`** — built
+**[G4](#tg4) · `GET /schools/current`** — built · in web
 
 - [`schools`](../../models/core/School.java) — *reads*: `schoolName`, `accountHolderName`, `phoneNumber`, `emailAddress`, `logoUrl`, `defaultLocale`, `defaultTimeZone`, `addressLine`, `city`, `stateOrProvince`, `postalCode`, `countryCode`, `subdomain`, `status`. **Not** `statusReason`, `activatedAt`, `suspendedAt` or `encryptionKeyReference`
 

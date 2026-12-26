@@ -80,6 +80,7 @@ quote them.
 | Marker | Meaning |
 |---|---|
 | **built** | It exists and answers. 16 of them. |
+| **in web** | The web app (`web/`) calls it from a real screen. 9 of them: sign-up, verify, resend, sign-in, me, sign-out, school setup, platform me, platform sign-in. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -89,12 +90,12 @@ A person and their login. No school is needed for any of these, which is why the
 
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
-| <a id="t1"></a>#1 — **built** | [`POST /auth/sign-up`](#e1) | **Sign up.** A school owner makes their own login: name, email, optional phone and a password. It has no school yet. A 6-digit code is emailed. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
-| <a id="t2"></a>#2 — **built** | [`POST /auth/verify-email`](#e2) | **Enter the emailed code.** The account becomes `ACTIVE` and the person is signed in, still with no school. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
-| <a id="t3"></a>#3 — **built** | [`POST /auth/resend-code`](#e3) | **Send a new code**, for sign-up or a password reset. At most one a minute and five an hour. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
-| <a id="t4"></a>#4 — **built** | [`POST /auth/sign-in`](#e4) | **Sign in** with an email or phone, and a password. Opens the school used most recently. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
-| <a id="t5"></a>#5 — **built** | [`GET /auth/me`](#e5) | **Who am I.** Name, the open school, every school they belong to, and `needsSchoolSetup`, which tells the app to show "Set up your school". | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`schools`](../../models/core/School.java) |
-| <a id="t6"></a>#6 — **built** | [`POST /auth/sign-out`](#e6) | **Sign out** on this device. Other devices stay signed in. | [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t1"></a>#1 — **built** · **in web** | [`POST /auth/sign-up`](#e1) | **Sign up.** A school owner makes their own login: name, email, optional phone and a password. It has no school yet. A 6-digit code is emailed. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
+| <a id="t2"></a>#2 — **built** · **in web** | [`POST /auth/verify-email`](#e2) | **Enter the emailed code.** The account becomes `ACTIVE` and the person is signed in, still with no school. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t3"></a>#3 — **built** · **in web** | [`POST /auth/resend-code`](#e3) | **Send a new code**, for sign-up or a password reset. At most one a minute and five an hour. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
+| <a id="t4"></a>#4 — **built** · **in web** | [`POST /auth/sign-in`](#e4) | **Sign in** with an email or phone, and a password. Opens the school used most recently. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t5"></a>#5 — **built** · **in web** | [`GET /auth/me`](#e5) | **Who am I.** Name, the open school, every school they belong to, and `needsSchoolSetup`, which tells the app to show "Set up your school". | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`schools`](../../models/core/School.java) |
+| <a id="t6"></a>#6 — **built** · **in web** | [`POST /auth/sign-out`](#e6) | **Sign out** on this device. Other devices stay signed in. | [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t7"></a>#7 — **built** | [`POST /auth/refresh`](#e7) | **Stay signed in.** Swaps both cookies for new ones. The app calls it quietly about every 15 minutes. | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java) |
 
 ## 2. Set up the school · [Build order ↓](#build-order)
@@ -103,7 +104,7 @@ The step between having a login and having a school.
 
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
-| <a id="t8"></a>#8 — **built** | [`POST /auth/school-setup`](#e8) | **Set up my school.** Makes the school, its roles and number sequences, a free trial, the owner's Staff record and their first membership, all together. | [`schools`](../../models/core/School.java), [`roles`](../../models/identity/Role.java), [`number_sequences`](../../models/institution/NumberSequence.java), [`plan_definitions`](../../models/plans/PlanDefinition.java), [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`staff`](../../models/people/staff/Staff.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t8"></a>#8 — **built** · **in web** | [`POST /auth/school-setup`](#e8) | **Set up my school.** Makes the school, its roles and number sequences, a free trial, the owner's Staff record and their first membership, all together. | [`schools`](../../models/core/School.java), [`roles`](../../models/identity/Role.java), [`number_sequences`](../../models/institution/NumberSequence.java), [`plan_definitions`](../../models/plans/PlanDefinition.java), [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`staff`](../../models/people/staff/Staff.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 
 ## 3. Forgot and change password · [Build order ↓](#build-order)
 
@@ -133,12 +134,12 @@ A school inviting its people and managing who can use it. The `/schools/current`
 
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
-| <a id="t18"></a>#18 — **built** | [`GET /platform/auth/me`](#e18) | **Am I a platform user?** The same check guards every `/platform/**` endpoint. Platform users sign in with [#4](#e4). | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java) |
+| <a id="t18"></a>#18 — **built** · **in web** | [`GET /platform/auth/me`](#e18) | **Am I a platform user?** The same check guards every `/platform/**` endpoint. Platform users sign in with [#4](#e4). | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java) |
 | <a id="t19"></a>#19 — **built** | [`POST /platform/users`](#e19) | **Make a new platform user.** Only a platform user can. Their password and a code are emailed; they verify with [#2](#e2), then change the password. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t20"></a>#20 — **built** | [`GET /platform/users`](#e20) | **Every platform user**, the oldest first. | [`user_accounts`](../../models/identity/UserAccount.java) |
 | <a id="t21"></a>#21 — **built** | [`DELETE /platform/users/{userAccountDocsId}`](#e21) | **Stop somebody being a platform user.** Their account stays. Never the last active one. | [`user_accounts`](../../models/identity/UserAccount.java) |
 | <a id="t22"></a>#22 — **built** | [`POST /platform/users/{userAccountDocsId}/reinvite`](#e22) | **Send the invite again with a new password**, for a platform user who never verified. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
-| <a id="t23"></a>#23 — **built** | [`POST /platform/auth/sign-in`](#e23) | **Sign in to the platform.** The platform access key first, then the same login and password as [#4](#e4), then the account must be a platform user. Added 2026-12-25 as an extra door in front of the platform web app. | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java) |
+| <a id="t23"></a>#23 — **built** · **in web** | [`POST /platform/auth/sign-in`](#e23) | **Sign in to the platform.** The platform access key first, then the same login and password as [#4](#e4), then the account must be a platform user. Added 2026-12-25 as an extra door in front of the platform web app. | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java) |
 
 ---
 
@@ -399,7 +400,7 @@ they are built.
 ## Sign up and sign in  ·  #1–#7
 
 <a id="e1"></a>
-**[#1](#t1) · `POST /auth/sign-up`** — built
+**[#1](#t1) · `POST /auth/sign-up`** — built · in web
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail`, `normalizedPhone`, `status` — is the email or phone already used, and by a finished account or an unfinished one
 - [`one_time_codes`](../../models/identity/OneTimeCode.java) — *reads*: `lastRequestedAt`, `requestCount`, `requestCountStartedAt` — only when the email has an unfinished account
@@ -477,7 +478,7 @@ email at the same moment (one account was made). Email was sent to a test mail s
 machine, not yet through the real sending service. There are no automated tests.
 
 <a id="e2"></a>
-**[#2](#t2) · `POST /auth/verify-email`** — built
+**[#2](#t2) · `POST /auth/verify-email`** — built · in web
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail`, `status`, `passwordHash`
 - [`one_time_codes`](../../models/identity/OneTimeCode.java) — *reads*: `codeHash`, `expiresAt`, `wrongTries`
@@ -565,7 +566,7 @@ at the same moment (one session was made) and checking that the cookie's refresh
 saved hash. There are no automated tests.
 
 <a id="e3"></a>
-**[#3](#t3) · `POST /auth/resend-code`** — built
+**[#3](#t3) · `POST /auth/resend-code`** — built · in web
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail`, `status`
 - [`one_time_codes`](../../models/identity/OneTimeCode.java) — *reads*: `lastRequestedAt`, `requestCount`, `requestCountStartedAt`
@@ -629,7 +630,7 @@ out, so somebody who comes back the next day still gets a code.
 an active account asking for `VERIFY_EMAIL`, a reset code and a reset code again at once. There are no automated tests.
 
 <a id="e4"></a>
-**[#4](#t4) · `POST /auth/sign-in`** — built
+**[#4](#t4) · `POST /auth/sign-in`** — built · in web
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail` or `normalizedPhone`, `passwordHash`, `status`, `lockedUntil`
 - [`user_accounts`](../../models/identity/UserAccount.java) — *updates*: `failedLoginCount` + 1 on a wrong password, and `lockedUntil` on the fifth. On the right one, the count goes back to 0 and `lastLoginAt` is set
@@ -700,7 +701,7 @@ phone, three schools with one `ENDED`, and a School endpoint called with the new
 automated tests.
 
 <a id="e5"></a>
-**[#5](#t5) · `GET /auth/me`** — built
+**[#5](#t5) · `GET /auth/me`** — built · in web
 
 - [`auth_sessions`](../../models/identity/AuthSession.java) — *reads*: `userAccountDocsId`, `active`, `expiresAt`, `authenticatedAt`, `schoolMembershipDocsId` — the session named in the cookie must still be open
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `fullName`, `normalizedEmail`, `normalizedPhone`, `status`, `mustChangePassword`, `passwordChangedAt`
@@ -783,7 +784,7 @@ school, the same rule [#8](#e8) uses.
 open, someone else's session id, and a password changed after signing in. There are no automated tests.
 
 <a id="e6"></a>
-**[#6](#t6) · `POST /auth/sign-out`** — built
+**[#6](#t6) · `POST /auth/sign-out`** — built · in web
 
 - [`auth_sessions`](../../models/identity/AuthSession.java) — *reads*: the one whose `refreshTokenHash` matches the cookie
 - [`auth_sessions`](../../models/identity/AuthSession.java) — *updates*: `active` = false, `endedAt`, `endReason` = `SIGNED_OUT`
@@ -885,7 +886,7 @@ after sign-out. There are no automated tests.
 ## Set up the school  ·  #8
 
 <a id="e8"></a>
-**[#8](#t8) · `POST /auth/school-setup`** — built
+**[#8](#t8) · `POST /auth/school-setup`** — built · in web
 
 - [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: does this account already belong to a school
 - [`schools`](../../models/core/School.java) — *reads*: `subdomain` — is it free; *insert*: the school, then `status` = `ACTIVE` and `activatedAt`
@@ -1404,7 +1405,7 @@ A new idtoken for the school just opened.
 ## Platform users  ·  #18 to #22
 
 <a id="e18"></a>
-**[#18](#t18) · `GET /platform/auth/me`** — built, with the platform guard
+**[#18](#t18) · `GET /platform/auth/me`** — built, with the platform guard · in web
 
 - [`auth_sessions`](../../models/identity/AuthSession.java) — *reads*: the session in the idtoken, the same check as [#5](#e5)
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `status`, `platformUser`, `platformUserSince`
@@ -1623,7 +1624,7 @@ tests.
 
 
 <a id="e23"></a>
-**[#23](#t23) · `POST /platform/auth/sign-in`** — built 2026-12-25
+**[#23](#t23) · `POST /platform/auth/sign-in`** — built 2026-12-25 · in web
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — everything [#4](#e4) reads and updates; then *reads*: `platformUser`, `platformUserSince`
 - [`auth_sessions`](../../models/identity/AuthSession.java) — *inserts* the session as [#4](#e4) does; *updates* it closed again when the account turns out not to be a platform user
