@@ -1,9 +1,22 @@
+import { useEffect } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
 import { Link, Outlet } from 'react-router-dom'
-import { Orbit } from 'lucide-react'
+import { Orbit, ArrowRight } from 'lucide-react'
 import { links } from '../nav.js'
+import { checkMe, selectMe, selectMeStatus } from '../auth/authSlice.js'
 
-/** Top bar and footer for the public pages. No sidebar: nobody is signed in here. */
+/**
+ * Top bar and footer for the public pages. The top bar asks /auth/me once: a person who is
+ * already signed in gets "Go to your school" where everybody else sees Sign in and Get started.
+ */
 export default function PublicShell() {
+  const dispatch = useDispatch()
+  const me = useSelector(selectMe)
+  const meStatus = useSelector(selectMeStatus)
+  useEffect(() => {
+    if (meStatus === 'unknown') dispatch(checkMe())
+  }, [dispatch, meStatus])
+
   return (
     <div className="flex min-h-full flex-col bg-white">
       <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/90 backdrop-blur">
@@ -16,8 +29,20 @@ export default function PublicShell() {
             {links.map((l) => <a key={l.to} href={l.to} className="hover:text-gray-900">{l.label}</a>)}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <Link to="/sign-in" className="rounded-xl px-3.5 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900">Sign in</Link>
-            <Link to="/sign-up" className="rounded-xl bg-orange-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-orange-700">Get started</Link>
+            {me ? (
+              <>
+                <span className="hidden text-sm text-gray-600 sm:block">{me.fullName}</span>
+                {/* A new tab: the school app is a separate workspace, and the marketing page stays open. */}
+                <a href="/school" target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-orange-700">
+                  Go to your school <ArrowRight size={15} />
+                </a>
+              </>
+            ) : meStatus === 'ready' && (
+              <>
+                <Link to="/sign-in" className="rounded-xl px-3.5 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900">Sign in</Link>
+                <Link to="/sign-up" className="rounded-xl bg-orange-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-orange-700">Get started</Link>
+              </>
+            )}
           </div>
         </div>
       </header>

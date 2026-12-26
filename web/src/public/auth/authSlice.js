@@ -11,6 +11,8 @@ import { api } from '../lib/api.js'
  * resendCode:   POST /auth/resend-code with { emailAddress, purpose }. 200 says a new code went
  *               out; 429 says how long to wait before asking again.
  * signIn:       POST /auth/sign-in with { login, password }. 200 is who they are, cookies set.
+ * checkMe:      GET /auth/me, asked once when a public page opens, so the top bar can offer
+ *               "Go to your school" instead of Sign in to somebody already signed in.
  */
 export const signUp = createAsyncThunk('publicAuth/signUp', async (form, { rejectWithValue }) => {
   // An empty box is left out, so "no phone" is sent as no phone and not as "". The country code
@@ -40,6 +42,15 @@ export const resendCode = createAsyncThunk('publicAuth/resendCode', async ({ ema
   }
 })
 
+// A refusal just means nobody is signed in on this browser.
+export const checkMe = createAsyncThunk('publicAuth/checkMe', async () => {
+  try {
+    return await api.get('/auth/me')
+  } catch {
+    return null
+  }
+})
+
 export const signIn = createAsyncThunk('publicAuth/signIn', async ({ login, password }, { rejectWithValue }) => {
   try {
     return await api.post('/auth/sign-in', { login, password })
@@ -64,6 +75,7 @@ const authSlice = createSlice({
     signIn: { busy: false, error: null, code: null, fieldErrors: {} },
     // Who is signed in, once verify-email (or later sign-in) has answered.
     me: null,
+    meStatus: 'unknown', // 'unknown' | 'checking' | 'ready'
   },
   reducers: {
     // Back to the form from the "check your email" screen, or to clear an old refusal.
@@ -123,6 +135,10 @@ const authSlice = createSlice({
         state.resend.message = action.payload?.message || action.error?.message || 'Could not send a new code.'
       })
 
+      .addCase(checkMe.pending, (state) => { state.meStatus = 'checking' })
+      .addCase(checkMe.fulfilled, (state, action) => { state.me = action.payload; state.meStatus = 'ready' })
+      .addCase(checkMe.rejected, (state) => { state.me = null; state.meStatus = 'ready' })
+
       .addCase(signIn.pending, (state) => {
         state.signIn.busy = true
         state.signIn.error = null
@@ -149,4 +165,5 @@ export const selectVerify = (state) => state.auth.verify
 export const selectResend = (state) => state.auth.resend
 export const selectSignIn = (state) => state.auth.signIn
 export const selectMe = (state) => state.auth.me
+export const selectMeStatus = (state) => state.auth.meStatus
 export default authSlice.reducer
