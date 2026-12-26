@@ -93,7 +93,6 @@ function NoSchool() {
 const roleWords = { STAFF: 'Staff', GUARDIAN: 'Parent' }
 
 function SchoolShell() {
-  const dispatch = useDispatch()
   const me = useSelector(selectMe)
   const { schoolId } = useParams()
 
@@ -111,7 +110,6 @@ function SchoolShell() {
       user={{ name: me.fullName, role: membership.accountOwner ? 'Owner' : (roleWords[membership.personType] ?? 'Member'), initials }}
       context={mockSchool.academicYear}
       searchHint="Search a student, staff or class"
-      onSignOut={() => dispatch(signOut())}
     />
   )
 }

@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Building2, KeyRound } from 'lucide-react'
+import { Building2, KeyRound, LogOut } from 'lucide-react'
 import { Card, Chip } from '../components/ui.jsx'
 import ChangePasswordDialog from '../components/ChangePasswordDialog.jsx'
+import SignOutDialog from '../components/SignOutDialog.jsx'
+import { signOut } from '../redux/auth/authSlice.js'
 import { loadProfile, selectProfile, selectProfileError, selectProfileStatus } from '../redux/profile/profileSlice.js'
 
 /**
  * The school's own details, from GET /schools/current. Read-only for now; the edit endpoints
- * (profile, address, localization, logo) come next. Change password opens a box for the signed-in
- * person's own password (identity #11).
+ * (profile, address, localization, logo) come next. At the bottom, the signed-in person's own two
+ * actions: change password (identity #11) and sign out (#6), each behind a box that asks first.
  */
 export default function Profile() {
   const dispatch = useDispatch()
@@ -16,6 +18,7 @@ export default function Profile() {
   const status = useSelector(selectProfileStatus)
   const error = useSelector(selectProfileError)
   const [changingPassword, setChangingPassword] = useState(false)
+  const [askingOut, setAskingOut] = useState(false)
 
   useEffect(() => {
     if (status === 'idle') dispatch(loadProfile())
@@ -48,11 +51,7 @@ export default function Profile() {
           <div className="text-xs text-gray-400">School id</div>
           <div className="font-mono text-xs text-gray-600">{school.schoolId}</div>
         </div>
-        <button type="button" onClick={() => setChangingPassword(true)} className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-gray-200 px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-          <KeyRound size={16} /> Change password
-        </button>
       </div>
-      {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} />}
 
       <Card title="Contact">
         <Rows>
@@ -79,6 +78,20 @@ export default function Profile() {
           <Row label="Time zone" value={timeZoneName(school.defaultTimeZone)} />
         </Rows>
       </Card>
+
+      <Card title="Your account">
+        <div className="flex flex-wrap items-center gap-2 px-5 pb-5">
+          <button type="button" onClick={() => setChangingPassword(true)} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            <KeyRound size={16} /> Change password
+          </button>
+          <button type="button" onClick={() => setAskingOut(true)} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            <LogOut size={16} /> Sign out
+          </button>
+        </div>
+      </Card>
+
+      {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} />}
+      {askingOut && <SignOutDialog onCancel={() => setAskingOut(false)} onConfirm={() => { setAskingOut(false); dispatch(signOut()) }} />}
     </div>
   )
 }
