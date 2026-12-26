@@ -14,12 +14,14 @@ export function AuthCard({ title, sub, children, footer }) {
   )
 }
 
-export function Field({ label, hint, children }) {
+export function Field({ label, hint, error, children }) {
   return (
     <label className="flex flex-col gap-1.5">
       <span className="text-sm font-medium">{label}</span>
       {children}
-      {hint && <span className="text-xs text-gray-400">{hint}</span>}
+      {error
+        ? <span className="text-xs text-red-700">{error}</span>
+        : hint && <span className="text-xs text-gray-400">{hint}</span>}
     </label>
   )
 }
