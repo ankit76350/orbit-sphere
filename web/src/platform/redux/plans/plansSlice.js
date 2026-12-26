@@ -1,0 +1,116 @@
+import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
+import { api } from '../../lib/api.js'
+
+/**
+ * The plan catalogue (plans #8): GET /platform/plans, searched, filtered, sorted, paged.
+ *
+ * Every answer is kept for a while, keyed by the exact query it answered. Opening the page again,
+ * turning back a page, or putting a filter back the way it was shows the kept answer and asks the
+ * backend nothing. Only a query nobody has asked in the last FRESH_FOR, or the Refresh button,
+ * costs a call.
+ *
+ * status:  'idle'     nothing asked yet
+ *          'loading'  a request is in flight (the last page, if any, stays on screen meanwhile)
+ *          'ready'    `page` holds the answer for the current filters
+ *          'failed'   the latest request was refused; `error` says why
+ */
+
+const FRESH_FOR = 5 * 60 * 1000 // how long a kept answer is trusted
+const KEEP_AT_MOST = 20 // kept answers; the oldest goes when a new one arrives
+
+// sort '' is the backend's own order: plan code A to Z, newest version first, which reads as a menu.
+export const defaultFilters = { search: '', status: '', publiclyAvailable: '', sort: '', page: 0, size: 20 }
+
+function toQuery(filters) {
+  const q = new URLSearchParams()
+  if (filters.search.trim()) q.set('search', filters.search.trim())
+  if (filters.status) q.set('status', filters.status)
+  if (filters.publiclyAvailable) q.set('publiclyAvailable', filters.publiclyAvailable)
+  if (filters.sort) q.set('sort', filters.sort)
+  q.set('page', filters.page)
+  q.set('size', filters.size)
+  return q.toString()
+}
+
+const isFresh = (kept) => Boolean(kept) && Date.now() - kept.at < FRESH_FOR
+
+/**
+ * Asks for the current filters. `loadPlans()` is free when the answer is already kept and fresh,
+ * or when the very same question is already in flight; `loadPlans({ force: true })` always asks.
+ */
+export const loadPlans = createAsyncThunk(
+  'platformPlans/load',
+  async (_, { getState, rejectWithValue }) => {
+    const key = toQuery(getState().plans.filters)
+    try {
+      return { key, data: await api.get(`/platform/plans?${key}`) }
+    } catch (err) {
+      return rejectWithValue({ code: err.code, message: err.message })
+    }
+  },
+  {
+    condition: (arg, { getState }) => {
+      const s = getState().plans
+      const key = toQuery(s.filters)
+      if (s.status === 'loading' && s.loadingKey === key) return false
+      if (!arg?.force && isFresh(s.kept[key])) return false
+      return true
+    },
+  },
+)
+
+const plansSlice = createSlice({
+  name: 'platformPlans',
+  initialState: { filters: defaultFilters, page: null, status: 'idle', error: null, loadingKey: null, latest: null, kept: {} },
+  reducers: {
+    // Any change other than turning the page starts again from the first page. If the answer
+    // for the new filters is already kept and fresh, it is shown at once and nothing is asked.
+    setFilters(state, action) {
+      const next = { ...state.filters, ...action.payload }
+      if (!('page' in action.payload)) next.page = 0
+      state.filters = next
+      const kept = state.kept[toQuery(next)]
+      if (isFresh(kept)) {
+        state.page = kept.data
+        state.status = 'ready'
+        state.error = null
+      }
+    },
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(loadPlans.pending, (state, action) => {
+        state.status = 'loading'
+        state.error = null
+        state.loadingKey = toQuery(state.filters)
+        state.latest = action.meta.requestId
+      })
+      .addCase(loadPlans.fulfilled, (state, action) => {
+        const { key, data } = action.payload
+        state.kept[key] = { data, at: Date.now() }
+        const keys = Object.keys(state.kept)
+        if (keys.length > KEEP_AT_MOST) delete state.kept[keys[0]]
+        // Only the newest request may change what is on screen: typing fast fires several, and
+        // a slow old one must not overwrite the list the person is actually looking for.
+        if (action.meta.requestId !== state.latest) return
+        state.page = data
+        state.status = 'ready'
+        state.loadingKey = null
+      })
+      .addCase(loadPlans.rejected, (state, action) => {
+        if (action.meta.requestId !== state.latest) return
+        state.status = 'failed'
+        state.loadingKey = null
+        state.error = action.payload?.message || action.error?.message || 'Could not load the plans.'
+      })
+  },
+})
+
+export const { setFilters } = plansSlice.actions
+
+export const selectPlanFilters = (state) => state.plans.filters
+export const selectPlanPage = (state) => state.plans.page
+export const selectPlansStatus = (state) => state.plans.status
+export const selectPlansError = (state) => state.plans.error
+
+export default plansSlice.reducer

@@ -14,6 +14,17 @@ export function money(amount) {
   return `₹${inr.format(amount)}`
 }
 
+/** 49999 + "INR" -> "₹49,999"; the fraction is shown only when there is one */
+export function price(amount, currency = 'INR') {
+  if (amount == null) return '—'
+  const whole = Number.isInteger(Number(amount))
+  try {
+    return new Intl.NumberFormat('en-IN', { style: 'currency', currency, minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 }).format(amount)
+  } catch {
+    return `${inr.format(amount)} ${currency}`
+  }
+}
+
 /** 0.94 -> "94%" */
 export function pct(fraction) {
   return `${Math.round(fraction * 100)}%`

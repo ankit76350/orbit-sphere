@@ -6,6 +6,7 @@ import ComingSoon from './pages/ComingSoon.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Schools from './pages/Schools.jsx'
 import SchoolDetail from './pages/SchoolDetail.jsx'
+import Plans from './pages/Plans.jsx'
 import SignIn from './pages/SignIn.jsx'
 import { store } from './redux/store.js'
 import { checkMe, selectAuthStatus, selectMe, signOut } from './redux/auth/authSlice.js'
@@ -15,6 +16,7 @@ import { nav, bottomNav, base } from './nav.js'
 const built = {
   [base]: <Dashboard />,
   [`${base}/schools`]: <Schools />,
+  [`${base}/plans`]: <Plans />,
 }
 
 /**
