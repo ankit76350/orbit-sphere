@@ -27,7 +27,7 @@ export default function VerifyEmailForm({ emailAddress = '', onChangeEmail, init
     const result = await dispatch(verifyEmail(form))
     if (verifyEmail.fulfilled.match(result)) {
       // No school yet means the owner sets one up next; otherwise they are in.
-      navigate(result.payload.needsSchoolSetup ? '/school-setup' : '/school', { replace: true })
+      navigate('/school', { replace: true })
     }
   }
 

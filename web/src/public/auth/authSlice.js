@@ -48,13 +48,6 @@ export const signIn = createAsyncThunk('publicAuth/signIn', async ({ login, pass
   }
 })
 
-/** Where a signed-in person goes: the owner with no school yet sets one up; our team to the platform; everybody else to their school. */
-export function homeFor(me) {
-  if (me.needsSchoolSetup) return '/school-setup'
-  if (me.platformUser && !(me.memberships?.length)) return '/platform'
-  return '/school'
-}
-
 // One message per box, the first the backend gave.
 function firstMessagePerField(fieldErrors) {
   return Object.fromEntries(

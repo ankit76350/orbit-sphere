@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { AuthCard, Field, inputClass, submitClass } from '../components/AuthCard.jsx'
-import { homeFor, selectSignIn, signIn } from '../auth/authSlice.js'
+import { selectSignIn, signIn } from '../auth/authSlice.js'
 
 /**
- * POST /auth/sign-in with { login, password }. A 200 sets the cookies and says who they are, which
- * decides where they land. EMAIL_NOT_VERIFIED gets a link straight to the code page with the email
+ * POST /auth/sign-in with { login, password }. A 200 sets the cookies and opens the school area,
+ * which asks /auth/me who it is and whether a school still needs setting up. EMAIL_NOT_VERIFIED gets a link straight to the code page with the email
  * filled in; ACCOUNT_LOCKED and the rest show the backend's own sentence.
  */
 export default function SignIn() {
@@ -21,7 +21,7 @@ export default function SignIn() {
   async function submit(e) {
     e.preventDefault()
     const result = await dispatch(signIn(form))
-    if (signIn.fulfilled.match(result)) navigate(homeFor(result.payload), { replace: true })
+    if (signIn.fulfilled.match(result)) navigate('/school', { replace: true })
   }
 
   const notVerified = code === 'EMAIL_NOT_VERIFIED'
