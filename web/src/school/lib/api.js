@@ -19,6 +19,7 @@ async function call(method, path, body) {
     const err = new Error(data?.message || `${res.status} ${res.statusText}`)
     err.status = res.status
     err.code = data?.code
+    err.fieldErrors = data?.fieldErrors || null
     throw err
   }
   return data
