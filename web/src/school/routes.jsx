@@ -1,25 +1,31 @@
 import { useEffect } from 'react'
 import { Provider, useDispatch, useSelector } from 'react-redux'
-import { Navigate, Outlet, Route } from 'react-router-dom'
+import { Navigate, Outlet, Route, useParams } from 'react-router-dom'
 import AppShell from './layout/AppShell.jsx'
 import ComingSoon from './pages/ComingSoon.jsx'
 import Dashboard from './pages/Dashboard.jsx'
+import Profile from './pages/Profile.jsx'
 import SchoolSetup from './pages/SchoolSetup.jsx'
 import Students from './pages/Students.jsx'
 import { store } from './store.js'
 import { checkMe, selectAuthStatus, selectMe, signOut } from './auth/authSlice.js'
-import { nav, bottomNav, base } from './nav.js'
-import { school } from './data/mock.js'
+import { nav, bottomNav, base, schoolBase, schoolPath } from './nav.js'
+import { school as mockSchool } from './data/mock.js'
 
-/** Screens that exist. Anything in the menu but not here shows a "coming next" card. */
+/** Screens that exist, by the part of the URL after /{schoolId}/school. Anything else shows a "coming next" card. */
 const built = {
-  [base]: <Dashboard />,
-  [`${base}/students`]: <Students />,
+  '': <Dashboard />,
+  students: <Students />,
+  profile: <Profile />,
 }
 
 /**
- * Every school page needs a sign-in (the cookie), or it sends you to the public /sign-in.
- * Once /auth/me answers, needsSchoolSetup decides between the setup form and the real pages.
+ * URLs:
+ *   /school                 no id: sends you to your school, or to setup when you have none
+ *   /school/setup           the owner's first screen, before a school exists
+ *   /{schoolId}/school/...  the school's pages; the id is the school's MongoDB id
+ *
+ * Every one needs a sign-in (the cookie), or it sends you to the public /sign-in.
  */
 function SchoolArea() {
   return (
@@ -42,7 +48,7 @@ function WhoAmI({ children }) {
 }
 
 /** Waits for /auth/me, then either shows the page or sends the person where they belong. */
-function SignedIn({ needsSetup, children }) {
+function SignedIn({ needsSetup = false, children }) {
   const me = useSelector(selectMe)
   const status = useSelector(selectAuthStatus)
 
@@ -55,21 +61,46 @@ function SignedIn({ needsSetup, children }) {
   return children
 }
 
+/** /school with no id: the open membership's school, else the first one. */
+function MySchool() {
+  const me = useSelector(selectMe)
+  const membership = me.current ?? me.memberships?.[0]
+  if (!membership) return <NoSchool />
+  return <Navigate to={schoolBase(membership.schoolId)} replace />
+}
+
+function NoSchool() {
+  const dispatch = useDispatch()
+  return (
+    <div className="rounded-2xl border border-gray-200 bg-white mx-auto mt-16 flex max-w-md flex-col items-center px-8 py-12 text-center">
+      <h2 className="text-lg font-semibold">You are not in any school</h2>
+      <p className="mt-1 text-sm text-gray-600">Ask your school to add you, then sign in again.</p>
+      <button onClick={() => dispatch(signOut())} className="mt-5 text-sm font-medium text-orange-700 hover:underline">Sign out</button>
+    </div>
+  )
+}
+
 /** What the top bar calls the person: the membership's kind, in plain words. */
 const roleWords = { STAFF: 'Staff', GUARDIAN: 'Parent' }
 
 function SchoolShell() {
   const dispatch = useDispatch()
   const me = useSelector(selectMe)
-  const current = me.current
+  const { schoolId } = useParams()
+
+  // The id in the URL must be one of this person's schools; otherwise send them to their own.
+  const membership = me.memberships?.find((m) => m.schoolId === schoolId)
+  if (!membership) return <Navigate to={base} replace />
+
+  const withId = (items) => items.map((item) => ({ ...item, to: schoolPath(schoolId, item.path) }))
   const initials = me.fullName.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
   return (
     <AppShell
-      brand={{ name: current?.schoolName ?? 'Orbit Sphere', sub: 'School' }}
-      nav={nav}
-      bottomNav={bottomNav}
-      user={{ name: me.fullName, role: current?.accountOwner ? 'Owner' : (roleWords[current?.personType] ?? 'Member'), initials }}
-      context={school.academicYear}
+      brand={{ name: membership.schoolName, sub: 'School' }}
+      nav={withId(nav)}
+      bottomNav={withId(bottomNav)}
+      user={{ name: me.fullName, role: membership.accountOwner ? 'Owner' : (roleWords[membership.personType] ?? 'Member'), initials }}
+      context={mockSchool.academicYear}
       searchHint="Search a student, staff or class"
       onSignOut={() => dispatch(signOut())}
     />
@@ -79,10 +110,16 @@ function SchoolShell() {
 export function schoolRoutes() {
   return (
     <Route element={<SchoolArea />}>
+      <Route path={base} element={<SignedIn><MySchool /></SignedIn>} />
       <Route path={`${base}/setup`} element={<SignedIn needsSetup><SchoolSetup /></SignedIn>} />
-      <Route element={<SignedIn><SchoolShell /></SignedIn>}>
+      <Route path={`/:schoolId${base}`} element={<SignedIn><SchoolShell /></SignedIn>}>
         {[...nav, ...bottomNav].map((item) => (
-          <Route key={item.to} path={item.to} element={built[item.to] ?? <ComingSoon label={item.label} hint={item.hint} />} />
+          <Route
+            key={item.path}
+            index={item.path === ''}
+            path={item.path || undefined}
+            element={built[item.path] ?? <ComingSoon label={item.label} hint={item.hint} />}
+          />
         ))}
       </Route>
     </Route>

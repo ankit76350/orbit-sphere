@@ -6,10 +6,12 @@ import FeeCollection from '../components/FeeCollection.jsx'
 import { Card, Button, Chip, Table } from '../components/ui.jsx'
 import { summary, attendanceWeek, classesNeedingAttention, enquiries, today, notices, user } from '../data/mock.js'
 import { num, money, pct, longDate, greeting } from '../lib/format.js'
+import { useSchoolPath } from '../lib/paths.js'
 
 const stageTone = { New: 'neutral', 'Visit booked': 'neutral', 'Form sent': 'neutral', Admitted: 'good' }
 
 export default function Dashboard() {
+  const to = useSchoolPath()
   return (
     <div className="flex flex-col gap-6">
       {/* Greeting + the four things people do most */}
@@ -36,10 +38,10 @@ export default function Dashboard() {
 
       {/* Attendance + fees */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card title="Attendance this week" className="xl:col-span-2" action={<Link to="/school/attendance" className="text-sm font-medium text-orange-700 hover:underline">See all</Link>}>
+        <Card title="Attendance this week" className="xl:col-span-2" action={<Link to={to('attendance')} className="text-sm font-medium text-orange-700 hover:underline">See all</Link>}>
           <AttendanceChart data={attendanceWeek} total={summary.students} />
         </Card>
-        <Card title="Fees this month" action={<Link to="/school/fees" className="text-sm font-medium text-orange-700 hover:underline">See all</Link>}>
+        <Card title="Fees this month" action={<Link to={to('fees')} className="text-sm font-medium text-orange-700 hover:underline">See all</Link>}>
           <FeeCollection collected={summary.feesCollected} expected={summary.feesExpected} overdue={summary.feesOverdue} />
         </Card>
       </div>
@@ -77,7 +79,7 @@ export default function Dashboard() {
           </ul>
         </Card>
 
-        <Card title="Recent notices" action={<Link to="/school/notices" className="text-sm font-medium text-orange-700 hover:underline">See all</Link>}>
+        <Card title="Recent notices" action={<Link to={to('notices')} className="text-sm font-medium text-orange-700 hover:underline">See all</Link>}>
           <ul className="flex flex-col px-5 pb-4">
             {notices.map((n) => (
               <li key={n.title} className="flex items-start gap-3 border-t border-gray-200 py-3 first:border-t-0">
@@ -93,7 +95,7 @@ export default function Dashboard() {
       </div>
 
       {/* Admissions */}
-      <Card title="New admission enquiries" action={<Link to="/school/admissions" className="text-sm font-medium text-orange-700 hover:underline">See all</Link>}>
+      <Card title="New admission enquiries" action={<Link to={to('admissions')} className="text-sm font-medium text-orange-700 hover:underline">See all</Link>}>
         <Table
           keyField="id"
           rows={enquiries}
