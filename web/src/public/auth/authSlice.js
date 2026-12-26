@@ -8,6 +8,8 @@ import { api } from '../lib/api.js'
  *               201 means a 6-digit code was emailed; the account cannot sign in until it is entered.
  * verifyEmail:  POST /auth/verify-email with { emailAddress, code, password }. 200 confirms the
  *               account and signs them in: the answer is who they are, and the cookies are set.
+ * resendCode:   POST /auth/resend-code with { emailAddress, purpose }. 200 says a new code went
+ *               out; 429 says how long to wait before asking again.
  */
 export const signUp = createAsyncThunk('publicAuth/signUp', async (form, { rejectWithValue }) => {
   // An empty box is left out, so "no phone" is sent as no phone and not as "". The country code
@@ -29,6 +31,14 @@ export const verifyEmail = createAsyncThunk('publicAuth/verifyEmail', async ({ e
   }
 })
 
+export const resendCode = createAsyncThunk('publicAuth/resendCode', async ({ emailAddress, purpose = 'VERIFY_EMAIL' }, { rejectWithValue }) => {
+  try {
+    return await api.post('/auth/resend-code', { emailAddress, purpose })
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message })
+  }
+})
+
 // One message per box, the first the backend gave.
 function firstMessagePerField(fieldErrors) {
   return Object.fromEntries(
@@ -41,6 +51,7 @@ const authSlice = createSlice({
   initialState: {
     signUp: { busy: false, done: null, error: null, fieldErrors: {} },
     verify: { busy: false, error: null, fieldErrors: {} },
+    resend: { busy: false, message: null, ok: null },
     // Who is signed in, once verify-email (or later sign-in) has answered.
     me: null,
   },
@@ -84,11 +95,29 @@ const authSlice = createSlice({
         state.verify.fieldErrors = firstMessagePerField(refusal?.fieldErrors)
         state.verify.error = refusal?.fieldErrors ? null : (refusal?.message || action.error?.message || 'Could not confirm the code.')
       })
+
+      .addCase(resendCode.pending, (state) => {
+        state.resend.busy = true
+        state.resend.message = null
+        state.resend.ok = null
+      })
+      .addCase(resendCode.fulfilled, (state, action) => {
+        state.resend.busy = false
+        state.resend.ok = action.payload.codeSent
+        state.resend.message = action.payload.nextStep
+      })
+      .addCase(resendCode.rejected, (state, action) => {
+        state.resend.busy = false
+        state.resend.ok = false
+        // A 429 says how long to wait; that text is the whole point, so it is shown as is.
+        state.resend.message = action.payload?.message || action.error?.message || 'Could not send a new code.'
+      })
   },
 })
 
 export const { resetSignUp } = authSlice.actions
 export const selectSignUp = (state) => state.auth.signUp
 export const selectVerify = (state) => state.auth.verify
+export const selectResend = (state) => state.auth.resend
 export const selectMe = (state) => state.auth.me
 export default authSlice.reducer
