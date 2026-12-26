@@ -32,6 +32,12 @@ export default function VerifyEmailForm({ emailAddress = '', password = '' }) {
 
   return (
     <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
+      {known && (
+        <div className="flex items-center justify-between rounded-xl bg-gray-50 px-3.5 py-2.5 text-sm">
+          <span className="text-gray-600">Email</span>
+          <span className="font-medium text-gray-900">{emailAddress}</span>
+        </div>
+      )}
       {!known && (
         <>
           <Field label="Email" hint="The one you signed up with." error={fieldErrors.emailAddress}>

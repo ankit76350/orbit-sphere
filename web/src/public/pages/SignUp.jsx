@@ -31,7 +31,7 @@ export default function SignUp() {
     return (
       <AuthCard
         title="Check your email"
-        sub={done.codeEmailed ? `We sent a 6-digit code to ${form.emailAddress}.` : 'The code could not be emailed right now. Ask for a new one in a minute.'}
+        sub={done.codeEmailed ? `We sent a 6-digit code to .` : `We could not email a code to  right now. Ask for a new one in a minute.`}
         footer={<button type="button" onClick={() => dispatch(resetSignUp())} className="font-medium text-orange-700 hover:underline">Use a different email</button>}
       >
         <VerifyEmailForm emailAddress={form.emailAddress} password={form.password} />
