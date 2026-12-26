@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Building2, Globe, MapPin, Phone, Mail, UserRound, Languages, Clock } from 'lucide-react'
+import { Building2 } from 'lucide-react'
 import { Card, Chip } from '../components/ui.jsx'
 import { loadProfile, selectProfile, selectProfileError, selectProfileStatus } from '../profile/profileSlice.js'
 
@@ -25,46 +25,53 @@ export default function Profile() {
     return <div className="py-16 text-center text-sm text-gray-400">Loading the school…</div>
   }
 
-  const address = [school.addressLine, school.city, school.stateOrProvince, school.postalCode].filter(Boolean).join(', ')
   const statusTone = school.status === 'ACTIVE' ? 'good' : school.status === 'SUSPENDED' ? 'bad' : 'neutral'
+  const webAddress = `${school.subdomain}.orbitsphere.in`
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-4">
+    <div className="mx-auto flex max-w-3xl flex-col gap-5">
+      <div className="rounded-2xl border border-gray-200 bg-white flex items-center gap-4 px-6 py-5">
         {school.logoUrl
-          ? <img src={school.logoUrl} alt="" className="size-16 rounded-2xl border border-gray-200 object-cover" />
-          : <div className="grid size-16 place-items-center rounded-2xl bg-orange-50 text-orange-700"><Building2 size={28} /></div>}
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h2 className="truncate text-xl font-semibold">{school.schoolName}</h2>
+          ? <img src={school.logoUrl} alt="" className="size-14 shrink-0 rounded-xl border border-gray-200 object-cover" />
+          : <div className="grid size-14 shrink-0 place-items-center rounded-xl bg-orange-50 text-orange-700"><Building2 size={26} /></div>}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="truncate text-lg font-semibold">{school.schoolName}</h2>
             <Chip tone={statusTone}>{statusWord(school.status)}</Chip>
           </div>
-          <p className="text-sm text-gray-600">{school.subdomain}.orbitsphere.in</p>
+          <div className="mt-0.5 text-sm text-gray-600">{webAddress}</div>
+        </div>
+        <div className="hidden shrink-0 text-right sm:block">
+          <div className="text-xs text-gray-400">School id</div>
+          <div className="font-mono text-xs text-gray-600">{school.schoolId}</div>
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Contact">
-          <Row icon={UserRound} label="Account holder" value={school.accountHolderName} />
-          <Row icon={Phone} label="Phone" value={school.phoneNumber} />
-          <Row icon={Mail} label="Email" value={school.emailAddress} />
-          <Row icon={Globe} label="Web address" value={`${school.subdomain}.orbitsphere.in`} />
-        </Card>
+      <Card title="Contact">
+        <Rows>
+          <Row label="Account holder" value={school.accountHolderName} />
+          <Row label="Web address" value={webAddress} />
+          <Row label="Phone" value={school.phoneNumber} />
+          <Row label="Email" value={school.emailAddress} />
+        </Rows>
+      </Card>
 
-        <Card title="Address">
-          <Row icon={MapPin} label="Address" value={address} />
-          <Row icon={Globe} label="Country" value={school.countryCode} />
-        </Card>
+      <Card title="Address">
+        <Rows>
+          <Row label="Address line" value={school.addressLine} wide />
+          <Row label="City" value={school.city} />
+          <Row label="State" value={school.stateOrProvince} />
+          <Row label="PIN code" value={school.postalCode} />
+          <Row label="Country" value={countryName(school.countryCode)} />
+        </Rows>
+      </Card>
 
-        <Card title="Language and time">
-          <Row icon={Languages} label="Language" value={school.defaultLocale} />
-          <Row icon={Clock} label="Time zone" value={school.defaultTimeZone} />
-        </Card>
-
-        <Card title="Record">
-          <Row icon={Building2} label="School id" value={school.schoolId} mono />
-        </Card>
-      </div>
+      <Card title="Language and time">
+        <Rows>
+          <Row label="Language" value={languageName(school.defaultLocale)} />
+          <Row label="Time zone" value={timeZoneName(school.defaultTimeZone)} />
+        </Rows>
+      </Card>
     </div>
   )
 }
@@ -73,17 +80,39 @@ function statusWord(status) {
   return { ACTIVE: 'Active', SUSPENDED: 'Suspended', PENDING: 'Being set up' }[status] ?? status
 }
 
-/** One line of a detail card: a small icon, the label, and the value or a grey "Not set". */
-function Row({ icon: Icon, label, value, mono = false }) {
+// The backend stores codes; people read names. The browser knows them, so no list is kept here.
+function countryName(code) {
+  if (!code) return null
+  try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) } catch { return code }
+}
+
+function languageName(tag) {
+  if (!tag) return null
+  try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(tag) } catch { return tag }
+}
+
+/** "Asia/Kolkata" becomes "Asia/Kolkata (GMT+5:30)", so a wrong zone is easy to spot. */
+function timeZoneName(zone) {
+  if (!zone) return null
+  try {
+    const parts = new Intl.DateTimeFormat('en', { timeZone: zone, timeZoneName: 'shortOffset' }).formatToParts(new Date())
+    const offset = parts.find((p) => p.type === 'timeZoneName')?.value
+    return offset ? `${zone} (${offset})` : zone
+  } catch { return zone }
+}
+
+/** The label-over-value pairs of a card, two to a line so no card is left half empty. */
+function Rows({ children }) {
+  return <div className="grid gap-x-8 gap-y-5 px-5 pb-5 sm:grid-cols-2">{children}</div>
+}
+
+function Row({ label, value, wide = false }) {
   return (
-    <div className="flex items-start gap-3 border-b border-gray-100 py-3 last:border-0">
-      <Icon size={16} className="mt-0.5 shrink-0 text-gray-400" />
-      <div className="min-w-0 flex-1">
-        <div className="text-xs text-gray-400">{label}</div>
-        {value
-          ? <div className={`truncate text-sm ${mono ? 'font-mono text-xs' : ''}`}>{value}</div>
-          : <div className="text-sm text-gray-400">Not set</div>}
-      </div>
+    <div className={`min-w-0 ${wide ? 'sm:col-span-2' : ''}`}>
+      <div className="text-xs text-gray-400">{label}</div>
+      {value
+        ? <div className="truncate text-sm">{value}</div>
+        : <div className="text-sm text-gray-400">Not set</div>}
     </div>
   )
 }
