@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { AuthCard, Field, inputClass, submitClass } from '../components/AuthCard.jsx'
+import { AuthCard, Field, inputBase, inputClass, submitClass } from '../components/AuthCard.jsx'
 import { resetSignUp, selectSignUp, signUp } from '../auth/authSlice.js'
 import VerifyEmailForm from '../components/VerifyEmailForm.jsx'
 
@@ -54,8 +54,8 @@ export default function SignUp() {
         </Field>
         <Field label="Mobile number" hint="Optional." error={fieldErrors.phoneNumber || fieldErrors.phoneCountryCode}>
           <div className="flex gap-2">
-            <input className={`${inputClass} w-20 shrink-0 ${invalid('phoneCountryCode')}`} value={form.phoneCountryCode} onChange={set('phoneCountryCode')} autoComplete="tel-country-code" />
-            <input className={`${inputClass} ${invalid('phoneNumber')}`} value={form.phoneNumber} onChange={set('phoneNumber')} placeholder="98290 11223" autoComplete="tel-national" />
+            <input className={`${inputBase} w-20 shrink-0 text-center ${invalid('phoneCountryCode')}`} value={form.phoneCountryCode} onChange={set('phoneCountryCode')} autoComplete="tel-country-code" aria-label="Country code" />
+            <input className={`${inputBase} min-w-0 flex-1 ${invalid('phoneNumber')}`} value={form.phoneNumber} onChange={set('phoneNumber')} placeholder="98290 11223" autoComplete="tel-national" />
           </div>
         </Field>
         <Field label="Password" hint="At least 8 characters." error={fieldErrors.password}>

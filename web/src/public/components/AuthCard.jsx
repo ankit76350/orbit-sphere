@@ -26,8 +26,11 @@ export function Field({ label, hint, error, children }) {
   )
 }
 
-export const inputClass =
-  'w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:border-orange-600 focus:ring-2 focus:ring-orange-100'
+/** Everything an input needs except its width, so a row of two can size each one. */
+export const inputBase =
+  'rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:border-orange-600 focus:ring-2 focus:ring-orange-100 autofill:shadow-[inset_0_0_0_1000px_#fff]'
+
+export const inputClass = `${inputBase} w-full`
 
 export const submitClass =
   'mt-2 w-full rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-700'
