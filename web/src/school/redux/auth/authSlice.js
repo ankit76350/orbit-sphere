@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
-import { api } from '../lib/api.js'
+import { api } from '../../lib/api.js'
 
 /**
  * Who is signed in to the school area: GET /auth/me (identity #5).

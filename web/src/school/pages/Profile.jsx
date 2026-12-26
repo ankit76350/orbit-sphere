@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Building2 } from 'lucide-react'
 import { Card, Chip } from '../components/ui.jsx'
-import { loadProfile, selectProfile, selectProfileError, selectProfileStatus } from '../profile/profileSlice.js'
+import { loadProfile, selectProfile, selectProfileError, selectProfileStatus } from '../redux/profile/profileSlice.js'
 
 /**
  * The school's own details, from GET /schools/current. Read-only for now; the edit endpoints

@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { Link, Outlet } from 'react-router-dom'
 import { Orbit, ArrowRight } from 'lucide-react'
 import { links } from '../nav.js'
-import { checkMe, selectMe, selectMeStatus } from '../auth/authSlice.js'
+import { checkMe, selectMe, selectMeStatus } from '../redux/auth/authSlice.js'
 
 /**
  * Top bar and footer for the public pages. The top bar asks /auth/me once: a person who is

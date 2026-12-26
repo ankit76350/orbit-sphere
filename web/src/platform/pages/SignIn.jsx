@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { Orbit } from 'lucide-react'
 import { useDispatch, useSelector } from 'react-redux'
-import { selectAuthError, selectAuthStatus, selectMe, selectSigningIn, signIn } from '../auth/authSlice.js'
+import { selectAuthError, selectAuthStatus, selectMe, selectSigningIn, signIn } from '../redux/auth/authSlice.js'
 import AccessKeyModal from '../components/AccessKeyModal.jsx'
 import { base } from '../nav.js'
 

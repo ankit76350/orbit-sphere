@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
-import { api } from '../lib/api.js'
+import { api } from '../../lib/api.js'
 
 /**
  * The school itself: GET /schools/current (core), read from the sign-in cookie's school.

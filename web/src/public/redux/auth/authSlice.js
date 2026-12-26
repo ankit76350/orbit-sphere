@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
-import { api } from '../lib/api.js'
+import { api } from '../../lib/api.js'
 
 /**
  * Signing up and signing in, for the public pages.

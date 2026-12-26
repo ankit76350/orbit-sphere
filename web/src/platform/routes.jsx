@@ -5,8 +5,8 @@ import AppShell from './layout/AppShell.jsx'
 import ComingSoon from './pages/ComingSoon.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import SignIn from './pages/SignIn.jsx'
-import { store } from './store.js'
-import { checkMe, selectAuthStatus, selectMe, signOut } from './auth/authSlice.js'
+import { store } from './redux/store.js'
+import { checkMe, selectAuthStatus, selectMe, signOut } from './redux/auth/authSlice.js'
 import { nav, bottomNav, base } from './nav.js'
 
 const built = {

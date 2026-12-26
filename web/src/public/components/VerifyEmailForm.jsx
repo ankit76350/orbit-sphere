@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { Field, inputClass, submitClass } from './AuthCard.jsx'
-import { resendCode, selectResend, selectVerify, verifyEmail } from '../auth/authSlice.js'
+import { resendCode, selectResend, selectVerify, verifyEmail } from '../redux/auth/authSlice.js'
 
 /**
  * The 6-digit code box, for POST /auth/verify-email.

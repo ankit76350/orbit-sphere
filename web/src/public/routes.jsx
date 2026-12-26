@@ -5,7 +5,7 @@ import Landing from './pages/Landing.jsx'
 import SignIn from './pages/SignIn.jsx'
 import SignUp from './pages/SignUp.jsx'
 import VerifyEmail from './pages/VerifyEmail.jsx'
-import { store } from './store.js'
+import { store } from './redux/store.js'
 
 function PublicArea() {
   return (

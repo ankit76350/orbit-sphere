@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Orbit } from 'lucide-react'
 import { Field, Section, inputClass, submitClass } from '../components/form.jsx'
-import { selectMe, selectSetup, setUpSchool, signOut } from '../auth/authSlice.js'
+import { selectMe, selectSetup, setUpSchool, signOut } from '../redux/auth/authSlice.js'
 
 /**
  * The first screen an owner sees when /auth/me says needsSchoolSetup. It collects what

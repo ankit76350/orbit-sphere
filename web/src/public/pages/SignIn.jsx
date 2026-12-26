@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { AuthCard, Field, inputClass, submitClass } from '../components/AuthCard.jsx'
-import { selectSignIn, signIn } from '../auth/authSlice.js'
+import { selectSignIn, signIn } from '../redux/auth/authSlice.js'
 
 /**
  * POST /auth/sign-in with { login, password }. A 200 sets the cookies and opens the school area,
