@@ -45,14 +45,15 @@ export default function Schools() {
   const status = useSelector(selectSchoolsStatus)
   const error = useSelector(selectSchoolsError)
 
-  // The list is asked for again whenever a filter changes.
-  useEffect(() => { dispatch(loadSchools(filters)) }, [dispatch, filters])
+  // Asked whenever a filter changes. The slice answers from what it already has when it can, so
+  // opening the page again or turning back a page costs no call.
+  useEffect(() => { dispatch(loadSchools()) }, [dispatch, filters])
 
   // The search box waits for a short pause in typing before asking the backend.
   const [search, setSearch] = useState(filters.search)
   useEffect(() => {
     if (search === filters.search) return undefined
-    const timer = setTimeout(() => dispatch(setFilters({ search })), 300)
+    const timer = setTimeout(() => dispatch(setFilters({ search })), 400)
     return () => clearTimeout(timer)
   }, [search, filters.search, dispatch])
 
@@ -70,6 +71,8 @@ export default function Schools() {
             {page ? `${num(total)} ${total === 1 ? 'school' : 'schools'} on the platform.` : 'Every school on the platform.'}
           </p>
         </div>
+        <Button variant="secondary" icon={RefreshCw} disabled={status === 'loading'} className="disabled:opacity-40"
+          onClick={() => dispatch(loadSchools({ force: true }))}>Refresh</Button>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -95,7 +98,7 @@ export default function Schools() {
         <Card>
           <div className="flex flex-col items-center gap-3 px-8 py-12 text-center">
             <p className="text-sm text-red-700">{error}</p>
-            <Button variant="secondary" icon={RefreshCw} onClick={() => dispatch(loadSchools(filters))}>Try again</Button>
+            <Button variant="secondary" icon={RefreshCw} onClick={() => dispatch(loadSchools({ force: true }))}>Try again</Button>
           </div>
         </Card>
       ) : !page ? (

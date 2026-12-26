@@ -4,11 +4,19 @@ import { api } from '../../lib/api.js'
 /**
  * The operator's school list (core G1): GET /platform/schools, searched, filtered, sorted, paged.
  *
+ * Every answer is kept for a while, keyed by the exact query it answered. Opening the page again,
+ * turning back a page, or putting a filter back the way it was shows the kept answer and asks the
+ * backend nothing. Only a query nobody has asked in the last FRESH_FOR, or the Refresh button,
+ * costs a call.
+ *
  * status:  'idle'     nothing asked yet
  *          'loading'  a request is in flight (the last page, if any, stays on screen meanwhile)
- *          'ready'    `page` holds the latest answer
+ *          'ready'    `page` holds the answer for the current filters
  *          'failed'   the latest request was refused; `error` says why
  */
+
+const FRESH_FOR = 5 * 60 * 1000 // how long a kept answer is trusted
+const KEEP_AT_MOST = 20 // kept answers; the oldest goes when a new one arrives
 
 export const defaultFilters = { search: '', status: '', sort: 'createdAt,desc', page: 0, size: 20 }
 
@@ -22,23 +30,50 @@ function toQuery(filters) {
   return q.toString()
 }
 
-export const loadSchools = createAsyncThunk('platformSchools/load', async (filters, { rejectWithValue }) => {
-  try {
-    return await api.get(`/platform/schools?${toQuery(filters)}`)
-  } catch (err) {
-    return rejectWithValue({ code: err.code, message: err.message })
-  }
-})
+const isFresh = (kept) => Boolean(kept) && Date.now() - kept.at < FRESH_FOR
+
+/**
+ * Asks for the current filters. `loadSchools()` is free when the answer is already kept and
+ * fresh, or when the very same question is already in flight; `loadSchools({ force: true })`
+ * always asks.
+ */
+export const loadSchools = createAsyncThunk(
+  'platformSchools/load',
+  async (_, { getState, rejectWithValue }) => {
+    const key = toQuery(getState().schools.filters)
+    try {
+      return { key, data: await api.get(`/platform/schools?${key}`) }
+    } catch (err) {
+      return rejectWithValue({ code: err.code, message: err.message })
+    }
+  },
+  {
+    condition: (arg, { getState }) => {
+      const s = getState().schools
+      const key = toQuery(s.filters)
+      if (s.status === 'loading' && s.loadingKey === key) return false
+      if (!arg?.force && isFresh(s.kept[key])) return false
+      return true
+    },
+  },
+)
 
 const schoolsSlice = createSlice({
   name: 'platformSchools',
-  initialState: { filters: defaultFilters, page: null, status: 'idle', error: null, latest: null },
+  initialState: { filters: defaultFilters, page: null, status: 'idle', error: null, loadingKey: null, latest: null, kept: {} },
   reducers: {
-    // Any change other than turning the page starts again from the first page.
+    // Any change other than turning the page starts again from the first page. If the answer
+    // for the new filters is already kept and fresh, it is shown at once and nothing is asked.
     setFilters(state, action) {
       const next = { ...state.filters, ...action.payload }
       if (!('page' in action.payload)) next.page = 0
       state.filters = next
+      const kept = state.kept[toQuery(next)]
+      if (isFresh(kept)) {
+        state.page = kept.data
+        state.status = 'ready'
+        state.error = null
+      }
     },
   },
   extraReducers: (builder) => {
@@ -46,18 +81,25 @@ const schoolsSlice = createSlice({
       .addCase(loadSchools.pending, (state, action) => {
         state.status = 'loading'
         state.error = null
+        state.loadingKey = toQuery(state.filters)
         state.latest = action.meta.requestId
       })
-      // Only the newest request may answer: typing fast fires several, and a slow old one must not
-      // overwrite the list the person is actually looking for.
       .addCase(loadSchools.fulfilled, (state, action) => {
+        const { key, data } = action.payload
+        state.kept[key] = { data, at: Date.now() }
+        const keys = Object.keys(state.kept)
+        if (keys.length > KEEP_AT_MOST) delete state.kept[keys[0]]
+        // Only the newest request may change what is on screen: typing fast fires several, and
+        // a slow old one must not overwrite the list the person is actually looking for.
         if (action.meta.requestId !== state.latest) return
-        state.page = action.payload
+        state.page = data
         state.status = 'ready'
+        state.loadingKey = null
       })
       .addCase(loadSchools.rejected, (state, action) => {
         if (action.meta.requestId !== state.latest) return
         state.status = 'failed'
+        state.loadingKey = null
         state.error = action.payload?.message || action.error?.message || 'Could not load the schools.'
       })
   },
