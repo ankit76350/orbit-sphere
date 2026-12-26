@@ -55,7 +55,7 @@ uses:
 | Marker | Meaning |
 |---|---|
 | **built** | It exists and answers. 32 of them. |
-| **in web** | The web app (`web/`) calls it from a real screen. 2 of them: the platform school list reads G1, the school profile page reads G4. |
+| **in web** | The web app (`web/`) calls it from a real screen. 3 of them: the platform school list reads G1 and opens a school with G2, the school profile page reads G4. |
 | **deferred** | Planned, not started, and not next. |
 | **optional** | A convenience nobody is waiting on. |
 | **not being built** | Decided against, struck through, and the reason is in its own section. |
@@ -127,7 +127,7 @@ that grows without limit.
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
 | <a id="tg1"></a>G1 — **built** · **in web** | [`GET /platform/schools`](#eg1) | The operator's school list: filter, search, sort, page. A bare call gives the newest twenty, which is what somebody opening the console usually wants.  | [`schools`](../../models/core/School.java) |
-| <a id="tg2"></a>G2 — **built** | [`GET /platform/schools/{id}`](#eg2) | One school in full for the operator, including the lifecycle fields the school itself never sees. Returns a school at any status — closed and deleted included.  | [`schools`](../../models/core/School.java) |
+| <a id="tg2"></a>G2 — **built** · **in web** | [`GET /platform/schools/{id}`](#eg2) | One school in full for the operator, including the lifecycle fields the school itself never sees. Returns a school at any status — closed and deleted included.  | [`schools`](../../models/core/School.java) |
 | <a id="tg3"></a>~~G3~~ **not being built** | [~~GET /platform/schools/subdomain-available?value=~~](#eg3) | **Dropped.** Dropped on 2026-08-31, having been built the same day. #1 and #10 already answer it with the same codes, so a signup form submits once instead of asking per keystroke. | [`schools`](../../models/core/School.java) |
 
 ## 5. Reads — school surface · [Build order ↓](#build-order)
@@ -1983,7 +1983,7 @@ A bare call returns the newest twenty.
 #G2 is where the full record lives.
 
 <a id="eg2"></a>
-**[G2](#tg2) · `GET /platform/schools/{id}`** — built
+**[G2](#tg2) · `GET /platform/schools/{id}`** — built · in web
 
 - [`schools`](../../models/core/School.java) — *reads*: every field except `encryptionKeyReference`, including `statusReason`, `activatedAt`, `suspendedAt`, `createdAt`, `updatedAt`
 

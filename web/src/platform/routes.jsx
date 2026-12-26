@@ -5,6 +5,7 @@ import AppShell from './layout/AppShell.jsx'
 import ComingSoon from './pages/ComingSoon.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Schools from './pages/Schools.jsx'
+import SchoolDetail from './pages/SchoolDetail.jsx'
 import SignIn from './pages/SignIn.jsx'
 import { store } from './redux/store.js'
 import { checkMe, selectAuthStatus, selectMe, signOut } from './redux/auth/authSlice.js'
@@ -80,6 +81,7 @@ export function platformRoutes() {
         {[...nav, ...bottomNav].map((item) => (
           <Route key={item.to} path={item.to} element={built[item.to] ?? <ComingSoon label={item.label} hint={item.hint} />} />
         ))}
+        <Route path={`${base}/schools/:schoolId`} element={<SchoolDetail />} />
       </Route>
     </Route>
   )

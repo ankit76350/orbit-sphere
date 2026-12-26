@@ -1,24 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
+import { Link, useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, RefreshCw, School, Search } from 'lucide-react'
 import { Button, Card, Chip, Table } from '../components/ui.jsx'
 import { num, shortDate } from '../lib/format.js'
+import { countryName, statusLabel, statusTone, statuses } from '../lib/schoolStatus.js'
+import { base } from '../nav.js'
 import {
   loadSchools, setFilters,
   selectSchoolFilters, selectSchoolPage, selectSchoolsError, selectSchoolsStatus,
 } from '../redux/schools/schoolsSlice.js'
-
-// The backend's status words, said plainly. Order is the order of a school's life.
-const statuses = [
-  ['PROVISIONING', 'Setting up', 'neutral'],
-  ['ACTIVE', 'Active', 'good'],
-  ['SUSPENDED', 'Suspended', 'bad'],
-  ['OFFBOARDING', 'Leaving', 'warn'],
-  ['CLOSED', 'Closed', 'neutral'],
-  ['DELETION_PENDING', 'Being deleted', 'bad'],
-]
-const statusLabel = Object.fromEntries(statuses.map(([code, label]) => [code, label]))
-const statusTone = Object.fromEntries(statuses.map(([code, , tone]) => [code, tone]))
 
 const sorts = [
   ['createdAt,desc', 'Newest first'],
@@ -27,11 +18,8 @@ const sorts = [
   ['name,desc', 'Name Z to A'],
 ]
 
-const countryName = new Intl.DisplayNames(['en'], { type: 'region' })
 function place(row) {
-  let country = row.countryCode
-  try { country = countryName.of(row.countryCode) ?? row.countryCode } catch { /* keep the code */ }
-  return [row.city, country].filter(Boolean).join(', ') || '—'
+  return [row.city, countryName(row.countryCode)].filter(Boolean).join(', ') || '—'
 }
 
 const fieldClass =
@@ -40,6 +28,7 @@ const fieldClass =
 /** Every school on the platform (core G1): search, filter by status, sort, and page through. */
 export default function Schools() {
   const dispatch = useDispatch()
+  const navigate = useNavigate()
   const filters = useSelector(selectSchoolFilters)
   const page = useSelector(selectSchoolPage)
   const status = useSelector(selectSchoolsStatus)
@@ -122,10 +111,11 @@ export default function Schools() {
           <Table
             keyField="schoolId"
             rows={rows}
+            onRowClick={(r) => navigate(`${base}/schools/${r.schoolId}`)}
             columns={[
               { key: 'school', label: 'School', render: (r) => (
                 <div>
-                  <div className="font-medium">{r.schoolName}</div>
+                  <Link to={`${base}/schools/${r.schoolId}`} className="font-medium hover:underline">{r.schoolName}</Link>
                   <div className="text-xs text-gray-400">{r.subdomain}.orbitsphere.in</div>
                 </div>
               ) },

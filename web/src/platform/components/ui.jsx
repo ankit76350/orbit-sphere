@@ -44,7 +44,8 @@ export function Chip({ tone = 'neutral', children }) {
 }
 
 /** Plain table: header row in grey, hairlines between rows. */
-export function Table({ columns, rows, keyField }) {
+/** `onRowClick(row)` makes every row open something; the first cell should also hold a real link. */
+export function Table({ columns, rows, keyField, onRowClick }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
@@ -57,7 +58,8 @@ export function Table({ columns, rows, keyField }) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row[keyField]} className="border-t border-gray-200 hover:bg-gray-50/60">
+            <tr key={row[keyField]} onClick={onRowClick ? () => onRowClick(row) : undefined}
+              className={`border-t border-gray-200 hover:bg-gray-50/60 ${onRowClick ? 'cursor-pointer' : ''}`}>
               {columns.map((c) => (
                 <td key={c.key} className={`px-5 py-3 ${c.align === 'right' ? 'text-right tabular-nums' : ''}`}>
                   {c.render ? c.render(row) : row[c.key]}
