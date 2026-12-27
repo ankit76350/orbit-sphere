@@ -525,12 +525,15 @@ function SchoolSetup({ signedInAs }) {
 function WhoAmI() {
   const { call } = useApi()
   const [answer, setAnswer] = useState(null)
+  // #5's answer when it is a 200, kept whole: it is drawn as sections below rather than as text.
+  const [me, setMe] = useState(null)
   const [asking, setAsking] = useState(false)
 
   const signOut = async () => {
     setAsking(true)
     const result = await call('sign-out', { label: 'Sign out' })
     setAsking(false)
+    if (result.ok) setMe(null)
     setAnswer(result.ok
       ? { ok: true, title: 'Signed out', text: 'This browser\'s session is ended and both cookies are cleared.\nPick a school in the top bar again before using the School screens.' }
       : { ok: false, title: result.bodyJson?.code || 'No answer', text: result.bodyJson?.message || 'Nothing came back. Is the backend running on 3456?' })
@@ -550,22 +553,22 @@ function WhoAmI() {
     setAsking(true)
     const result = await call('who-am-i', { label: 'Who am I' })
     setAsking(false)
-    const me = result.bodyJson
+    const body = result.bodyJson
     if (!result.ok) {
-      setAnswer({ ok: false, title: me?.code || 'No answer', text: me?.message || 'Nothing came back. Is the backend running on 3456?' })
+      setMe(null)
+      setAnswer({ ok: false, title: body?.code || 'No answer', text: body?.message || 'Nothing came back. Is the backend running on 3456?' })
       return
     }
-    const schools = (me.memberships || [])
-      .map((one) => `${one.schoolName || '(school not found)'} · ${one.personType} · ${one.roleKeys.join(', ') || 'no roles'} · ${one.status}`
-        + (me.current?.schoolMembershipDocsId === one.schoolMembershipDocsId ? '  ← open now' : ''))
-    setAnswer({
-      ok: true,
-      title: `${me.fullName} · ${me.status}`,
-      text: `${me.emailAddress}${me.phoneNumber ? ` · ${me.phoneCountryCode} ${me.phoneNumber}` : ''}\n`
-        + `Platform user: ${me.platformUser ? 'yes, the Platform screens work' : 'no'}\n\n`
-        + (schools.length ? schools.join('\n') : 'No school yet: the app would show "Set up your school".'),
-    })
+    setAnswer(null)
+    setMe(body)
   }
+
+  // ONE SECTION PER COLLECTION, PARENT FIRST. #5 reads four collections and answers with one
+  // object, so the answer is drawn as the SESSION (auth_sessions — which membership the cookie
+  // has open), then the ACCOUNT (user_accounts), then the MEMBERSHIPS (school_memberships), each
+  // row carrying the school it is of (schools) in its last columns.
+  const open = me?.current ?? null
+  const memberships = me?.memberships ?? []
 
   return (
     <Card
@@ -580,6 +583,125 @@ function WhoAmI() {
               <span className="resp-status" data-ok={answer.ok}>{answer.title}</span>
             </div>
             <pre className="resp-body">{answer.text}</pre>
+          </div>
+        ) : null}
+
+        {me ? (
+          <div className="stack" role="status">
+            <div>
+              <h3 className="card-title">Session</h3>
+              <p className="muted">The sign-in the idtoken cookie names, and which school it has open.</p>
+              <dl className="dl">
+                <div>
+                  <span className="dl-term">School open now</span>
+                  <span className="dl-value">
+                    {open
+                      ? <>{open.schoolName || '(school not found)'} <span className="muted mono">{open.subdomain}</span></>
+                      : <span className="muted">none — no membership is open on this session</span>}
+                  </span>
+                </div>
+                <div>
+                  <span className="dl-term">Open membership</span>
+                  <span className="dl-value mono" data-empty={!open?.schoolMembershipDocsId}>
+                    {open?.schoolMembershipDocsId}
+                  </span>
+                </div>
+                <div>
+                  <span className="dl-term">Needs school setup</span>
+                  <span className="dl-value">
+                    {me.needsSchoolSetup ? 'Yes — the app would show "Set up your school"' : 'No'}
+                  </span>
+                </div>
+              </dl>
+            </div>
+
+            <div>
+              <h3 className="card-title">Account</h3>
+              <p className="muted">The login itself. One person, one login, however many schools.</p>
+              <dl className="dl">
+                <div>
+                  <span className="dl-term">Name</span>
+                  <span className="dl-value">{me.fullName}</span>
+                </div>
+                <div>
+                  <span className="dl-term">Status</span>
+                  <span className="dl-value">{me.status}</span>
+                </div>
+                <div>
+                  <span className="dl-term">Email</span>
+                  <span className="dl-value mono">{me.emailAddress}</span>
+                </div>
+                <div>
+                  <span className="dl-term">Phone</span>
+                  <span className="dl-value mono" data-empty={!me.phoneNumber}>
+                    {me.phoneNumber ? `${me.phoneCountryCode ?? ''} ${me.phoneNumber}` : ''}
+                  </span>
+                </div>
+                <div>
+                  <span className="dl-term">Platform user</span>
+                  <span className="dl-value">{me.platformUser ? 'Yes — the Platform screens work' : 'No'}</span>
+                </div>
+                <div>
+                  <span className="dl-term">Must change password</span>
+                  <span className="dl-value">{me.mustChangePassword ? 'Yes' : 'No'}</span>
+                </div>
+                <div>
+                  <span className="dl-term">Account id</span>
+                  <span className="dl-value mono">{me.userAccountDocsId}</span>
+                </div>
+              </dl>
+            </div>
+
+            <div>
+              <h3 className="card-title">Memberships — {memberships.length}</h3>
+              <p className="muted">
+                One row per school this login belongs to. The membership&apos;s own columns first,
+                then the school it is of.
+              </p>
+              {memberships.length === 0 ? (
+                <p className="muted">No school yet: the app would show &quot;Set up your school&quot;.</p>
+              ) : (
+                <div className="table-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th colSpan={5}>Membership</th>
+                        <th colSpan={3}>School</th>
+                      </tr>
+                      <tr>
+                        <th>Person</th>
+                        <th>Roles</th>
+                        <th>Status</th>
+                        <th>Owner</th>
+                        <th>Membership id</th>
+                        <th>Name</th>
+                        <th>Subdomain</th>
+                        <th>School id</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {memberships.map((one) => (
+                        <tr key={one.schoolMembershipDocsId}
+                          data-now={open?.schoolMembershipDocsId === one.schoolMembershipDocsId || undefined}>
+                          <td>
+                            {one.personType}
+                            {open?.schoolMembershipDocsId === one.schoolMembershipDocsId
+                              ? <> <span className="muted">← open now</span></> : null}
+                          </td>
+                          <td>{(one.roleKeys ?? []).join(', ') || <span className="muted">no roles</span>}</td>
+                          <td>{one.status}</td>
+                          <td>{one.accountOwner ? 'yes' : <span className="muted">—</span>}</td>
+                          <td><span className="muted mono">{one.schoolMembershipDocsId}</span></td>
+                          <td>{one.schoolName || <span className="muted">(school not found)</span>}</td>
+                          <td><span className="mono">{one.subdomain}</span></td>
+                          <td><span className="muted mono">{one.schoolId}</span></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
         ) : null}
         <div className="toolbar">

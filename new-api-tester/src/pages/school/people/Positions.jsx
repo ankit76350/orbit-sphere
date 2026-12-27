@@ -191,17 +191,25 @@ export default function Positions() {
           />
         ) : (
           <div className="table-scroll">
+            {/* ONE ROW PER SEAT, COLUMNS GROUPED BY COLLECTION, PARENT FIRST: the seat's own
+                fields (staff_positions), then what is counted from current employment records.
+                The group row says which is which. */}
             <table className="data-table">
               <thead>
                 <tr>
+                  <th colSpan={6}>The seat</th>
+                  <th colSpan={2}>Current employment records</th>
+                  <th />
+                </tr>
+                <tr>
                   <th>Title</th>
                   <th>Approved</th>
-                  <th>Filled</th>
-                  <th>Vacancies</th>
                   <th>Teaching</th>
                   <th>Status</th>
                   <th>Department id</th>
                   <th>Position id</th>
+                  <th>Filled</th>
+                  <th>Vacancies</th>
                   <th />
                 </tr>
               </thead>
@@ -218,6 +226,16 @@ export default function Positions() {
                     {/* The title IS the identity — positionCode was removed 2026-09-15. */}
                     <td>{one.title}</td>
                     <td>{one.approvedHeadcount}</td>
+                    <td>{one.teachingPosition
+                      ? <Badge tone="brand">teaching</Badge>
+                      : <span className="muted">no</span>}</td>
+                    <td>
+                      <Badge tone={one.active ? 'good' : undefined}>
+                        {one.active ? 'active' : 'retired'}
+                      </Badge>
+                    </td>
+                    <td><span className="muted mono">{one.departmentDocsId}</span></td>
+                    <td><span className="muted mono">{one.positionDocsId}</span></td>
                     {/* COMPUTED FROM CURRENT EMPLOYMENT RECORDS, never stored. */}
                     <td><b>{one.filledHeadcount}</b></td>
                     <td>
@@ -230,16 +248,6 @@ export default function Positions() {
                           ? <Badge tone="good">{one.vacancies}</Badge>
                           : <span className="muted">full</span>}
                     </td>
-                    <td>{one.teachingPosition
-                      ? <Badge tone="brand">teaching</Badge>
-                      : <span className="muted">no</span>}</td>
-                    <td>
-                      <Badge tone={one.active ? 'good' : undefined}>
-                        {one.active ? 'active' : 'retired'}
-                      </Badge>
-                    </td>
-                    <td><span className="muted mono">{one.departmentDocsId}</span></td>
-                    <td><span className="muted mono">{one.positionDocsId}</span></td>
                     <td><ChevronRight size={14} className="muted" /></td>
                   </tr>
                 ))}

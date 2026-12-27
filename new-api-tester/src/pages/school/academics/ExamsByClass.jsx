@@ -5,6 +5,7 @@ import { useApi, useApiState } from '../../../api/apiContext.js'
 import EndpointTag from '../../../components/EndpointTag.jsx'
 import Select from '../../../components/ui/Select.jsx'
 import { Badge, Button, Card, Field, Input, Modal, TextArea } from '../../../components/ui/Kit.jsx'
+import { GroupHead } from './collections.jsx'
 
 /**
  * The "By class" tab of Exams — /school-academics/exams/classes
@@ -22,6 +23,10 @@ import { Badge, Button, Card, Field, Input, Modal, TextArea } from '../../../com
  * A TABULATION SHEET IS PER EXAM, and no exam has been chosen at this level — so step 3 has an exam
  * picker on top. It starts on the most recent exam that has papers for this section, worked out by
  * reading each exam's datesheet (#11) filtered to the class and section; the picker shows the count.
+ *
+ * ONE SECTION PER COLLECTION (see collections.jsx): the sheet names its exam, scheme, papers and
+ * results one row each above the grid, and the grid's columns are grouped candidate · papers ·
+ * result.
  */
 export default function ExamsByClass({ reloadKey = 0 }) {
   const { call } = useApi()
@@ -219,19 +224,33 @@ function SectionSheet({ year, classDocsId, sectionNo, examDocsId, className, exa
         <pre className="resp-body">{tabulationProblem.bodyJson?.message ?? tabulationProblem.bodyText}</pre>
       ) : !tabulation ? null : (
         <>
-          <p>
-            <b>{tabulation.examName}</b>.{' '}
-            {tabulation.gradingSchemeName ? <>Grades from <b>{tabulation.gradingSchemeName}</b>. </> : <span className="muted">The exam has no grading scheme, so there is no overall grade. </span>}
-            {tabulation.finalColumns} of {tabulation.columns.length} paper{tabulation.columns.length === 1 ? '' : 's'} final.{'  '}
-            {Object.entries(tabulation.byResult).filter(([, count]) => count > 0).map(([result, count]) => (
-              <span key={result}><Badge>{result}</Badge> {count}{'  '}</span>
-            ))}
-          </p>
+          {/* WHAT THE SHEET IS FOR, one row per collection #27 draws on besides the grid: the
+              exam, the scheme its grade comes from (grading_schemes), the papers that are its
+              columns (exam_schedules) and the results worked out. */}
+          <div className="table-scroll">
+            <table className="data-table">
+              <tbody>
+                <tr><th>Exam</th><td><b>{tabulation.examName}</b></td></tr>
+                <tr><th>Grading scheme</th><td>{tabulation.gradingSchemeName ? <b>{tabulation.gradingSchemeName}</b> : <span className="muted">none — the exam has no grading scheme, so there is no overall grade</span>}</td></tr>
+                <tr><th>Papers</th><td>{tabulation.columns.length}, {tabulation.finalColumns} final</td></tr>
+                <tr><th>Results</th><td>
+                  {Object.entries(tabulation.byResult).filter(([, count]) => count > 0).map(([result, count]) => (
+                    <span key={result}><Badge>{result}</Badge> {count}{'  '}</span>
+                  ))}
+                </td></tr>
+              </tbody>
+            </table>
+          </div>
           {tabulation.columns.length === 0 ? <p className="muted">This exam has no paper for this section.</p> : null}
           {tabulation.students.length === 0 ? <p className="muted">No candidates in this section for this exam — add them on the exam's page.</p> : (
             <div className="table-scroll">
               <table className="data-table">
                 <thead>
+                  {/* ONE ROW PER CANDIDATE, COLUMNS GROUPED: who they are (students, with the
+                      candidate row's status under the name), one column per paper (exam_schedules)
+                      holding the mark (student_marks) or the candidate's code, then the result
+                      and the grade the scheme gives it. */}
+                  <GroupHead groups={[['Candidate', 2], ...(tabulation.columns.length ? [['Papers', tabulation.columns.length]] : []), ['Result', 4]]} />
                   <tr>
                     <th>Roll</th><th>Name</th>
                     {tabulation.columns.map((col) => (

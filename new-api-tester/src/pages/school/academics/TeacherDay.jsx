@@ -5,6 +5,7 @@ import EndpointTag from '../../../components/EndpointTag.jsx'
 import Select from '../../../components/ui/Select.jsx'
 import { Badge, Button, Card, Empty, Field, Input } from '../../../components/ui/Kit.jsx'
 import NoSchoolChosen from '../NoSchoolChosen.jsx'
+import { GroupHead } from './collections.jsx'
 
 /**
  * One teacher's day: /school-academics/timetable/teacher-day
@@ -152,87 +153,106 @@ export default function TeacherDay() {
       ) : null}
 
       {day ? (
-        <Card
-          title={day.teacherName ?? 'That person'}
-          description="Earliest first — a real order here, because a teacher cannot be in two places at once."
-          action={
-            <div className="btn-row">
-              <Badge>{day.entryCount} periods</Badge>
-              <Badge>{day.lessonCount} lessons</Badge>
-              <Badge>{day.sectionCount} sections</Badge>
-            </div>
-          }
-        >
-          {/* THE ENDS OF THE DAY, and what they are not. */}
-          {day.firstStartTime ? (
-            <p className="muted">
-              <Info size={12} /> <b>Committed from {day.firstStartTime} to {day.lastEndTime}.</b>
-              {' '}That is the bracket, <b>not</b> a statement that the hours between are busy — the
-              gaps are not computed here. Who is <em>free</em> to cover a period is #12 — the Free
-              teachers tab.
-            </p>
-          ) : null}
+        <>
+          {/* ONE SECTION PER COLLECTION, PARENT FIRST — #9 reads the staff member (staff), then
+              the day's periods that name them (daily_timetables), then the class and subject
+              names those periods point at (school_classes). The person was asked for, so they
+              are on top. */}
+          <Card
+            title={day.teacherName ?? 'That person'}
+            description="The staff member the day was read for — must be this school's, or it is 404 TEACHER_NOT_FOUND."
+          >
+            <p>{day.teacherName ?? <span className="muted">unnamed</span>} <span className="mono muted">{day.teacherDocsId}</span></p>
+          </Card>
 
-          {rows.length === 0 ? (
-            <Empty
-              title="Nothing on that day"
-              description="A 200, not a 404 — this is a real person with a free day. An unknown id would have been 404 TEACHER_NOT_FOUND, and no first or last time is reported because there is no first period."
-            />
-          ) : (
-            <div className="table-scroll">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Period</th>
-                    <th>Time</th>
-                    <th>Class</th>
-                    <th>Section</th>
-                    <th>Slot</th>
-                    <th>Subject</th>
-                    <th>Label</th>
-                    <th>Room id</th>
-                    <th>Entry id</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((entry) => (
-                    <tr key={entry.timetableEntryId}>
-                      <td><span className="mono">{entry.periodCode}</span></td>
-                      <td>{entry.startTime} – {entry.endTime}</td>
-                      <td>
-                        {entry.className ?? <span className="muted">unknown</span>}
-                        <div className="muted mono">{entry.classDocsId}</div>
-                      </td>
-                      <td>{entry.sectionNo}</td>
-                      <td><Badge>{entry.slotType}</Badge></td>
-                      <td>
-                        {entry.subjectName || entry.subjectCode || <span className="muted">—</span>}
-                      </td>
-                      <td>{entry.slotLabel || <span className="muted">—</span>}</td>
-                      <td>
-                        {entry.roomDocsId
-                          ? <span className="mono">{entry.roomDocsId}</span>
-                          : <span className="muted">—</span>}
-                      </td>
-                      <td><span className="muted mono">{entry.timetableEntryId}</span></td>
+          <Card
+            title={`The day — ${day.date}`}
+            description="Earliest first — a real order here, because a teacher cannot be in two places at once."
+            action={
+              <div className="btn-row">
+                <Badge>{day.entryCount} periods</Badge>
+                <Badge>{day.lessonCount} lessons</Badge>
+                <Badge>{day.sectionCount} sections</Badge>
+              </div>
+            }
+          >
+            <p className="muted">
+              Timetable <span className="mono">{day.dailyTimetableDocsId}</span> in <span className="mono">{day.academicYear}</span>
+            </p>
+            {/* THE ENDS OF THE DAY, and what they are not. */}
+            {day.firstStartTime ? (
+              <p className="muted">
+                <Info size={12} /> <b>Committed from {day.firstStartTime} to {day.lastEndTime}.</b>
+                {' '}That is the bracket, <b>not</b> a statement that the hours between are busy — the
+                gaps are not computed here. Who is <em>free</em> to cover a period is #12 — the Free
+                teachers tab.
+              </p>
+            ) : null}
+
+            {rows.length === 0 ? (
+              <Empty
+                title="Nothing on that day"
+                description="A 200, not a 404 — this is a real person with a free day. An unknown id would have been 404 TEACHER_NOT_FOUND, and no first or last time is reported because there is no first period."
+              />
+            ) : (
+              <div className="table-scroll">
+                <table className="data-table">
+                  <thead>
+                    {/* ONE ROW PER PERIOD, COLUMNS GROUPED BY COLLECTION: the period as stored,
+                        then the class and subject names it resolves to. */}
+                    <GroupHead groups={[['Period', 8], ['Class', 2]]} />
+                    <tr>
+                      <th>Period</th>
+                      <th>Time</th>
+                      <th>Section</th>
+                      <th>Slot</th>
+                      <th>Label</th>
+                      <th>Subject code</th>
+                      <th>Room id</th>
+                      <th>Entry id</th>
+                      <th>Class</th>
+                      <th>Subject</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <p className="muted">
-            <Info size={12} /> <b>A break they supervise is in this list.</b> It counts against
-            their day, which is why <span className="mono">entryCount</span> and{' '}
-            <span className="mono">lessonCount</span> differ — and why somebody supervising lunch
-            cannot also be teaching period 4.
-          </p>
-          <p className="muted">
-            <Info size={12} /> <b>Sections are counted paired with their class</b> —
-            &ldquo;A&rdquo; of one class and &ldquo;A&rdquo; of another are two.
-          </p>
-          <p className="muted">{day.nextStep}</p>
-        </Card>
+                  </thead>
+                  <tbody>
+                    {rows.map((entry) => (
+                      <tr key={entry.timetableEntryId}>
+                        <td><span className="mono">{entry.periodCode}</span></td>
+                        <td>{entry.startTime} – {entry.endTime}</td>
+                        <td>{entry.sectionNo}</td>
+                        <td><Badge>{entry.slotType}</Badge></td>
+                        <td>{entry.slotLabel || <span className="muted">—</span>}</td>
+                        <td>{entry.subjectCode ? <span className="mono">{entry.subjectCode}</span> : <span className="muted">—</span>}</td>
+                        <td>
+                          {entry.roomDocsId
+                            ? <span className="mono">{entry.roomDocsId}</span>
+                            : <span className="muted">—</span>}
+                        </td>
+                        <td><span className="muted mono">{entry.timetableEntryId}</span></td>
+                        <td>
+                          {entry.className ?? <span className="muted">unknown</span>}
+                          <div className="muted mono">{entry.classDocsId}</div>
+                        </td>
+                        <td>{entry.subjectName || <span className="muted">—</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="muted">
+              <Info size={12} /> <b>A break they supervise is in this list.</b> It counts against
+              their day, which is why <span className="mono">entryCount</span> and{' '}
+              <span className="mono">lessonCount</span> differ — and why somebody supervising lunch
+              cannot also be teaching period 4.
+            </p>
+            <p className="muted">
+              <Info size={12} /> <b>Sections are counted paired with their class</b> —
+              &ldquo;A&rdquo; of one class and &ldquo;A&rdquo; of another are two.
+            </p>
+            <p className="muted">{day.nextStep}</p>
+          </Card>
+        </>
       ) : null}
 
       <Card title="Before this ships">

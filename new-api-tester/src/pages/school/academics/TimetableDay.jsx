@@ -10,6 +10,7 @@ import { tabPath } from '../../../paths.js'
 import TimetableCopy from './TimetableCopy.jsx'
 import { AddEntryModal, PatchEntryModal } from './TimetableEntryForms.jsx'
 import TimetableReplace from './TimetableReplace.jsx'
+import { GroupHead } from './collections.jsx'
 
 const LIST = tabPath('school', 'academics', 'timetable', 'view-timetable')
 
@@ -53,6 +54,11 @@ const LIST = tabPath('school', 'academics', 'timetable', 'view-timetable')
  * that a screen can tell them apart. Nothing here predicts which one fires.
  *
  * NOTHING IS DISABLED. Every refusal must stay reachable by typing a date into the address.
+ *
+ * ONE SECTION PER COLLECTION (see collections.jsx). The day card is the document (daily_timetables);
+ * the period tables group their columns period · class · teacher, the order #7 reads them — the
+ * period as stored with the ids it points by, then the names the server resolved from the class
+ * (school_classes) and the staff record (staff).
  */
 export default function TimetableDay() {
   const { date } = useParams()
@@ -141,6 +147,9 @@ export default function TimetableDay() {
     group.rows.push(entry)
   }
 
+  //! ONE ROW PER PERIOD, COLUMNS GROUPED BY COLLECTION in the order #7 reads them: the period as
+  //! stored (daily_timetables) with the ids it points by, then the names those ids resolve to —
+  //! the class's name and the subject's (school_classes), the teacher's (staff).
   const row = (entry) => (
     <tr key={entry.timetableEntryId}>
       <td><span className="mono">{entry.periodCode}</span></td>
@@ -148,18 +157,9 @@ export default function TimetableDay() {
         {entry.startTime} – {entry.endTime}
       </td>
       <td><Badge>{entry.slotType}</Badge></td>
-      <td>
-        {/* THE NAME, AND THE ID UNDER IT. A break carries neither, and shows nothing. */}
-        {entry.subjectName || entry.subjectCode || <span className="muted">—</span>}
-        {entry.subjectName && entry.subjectCode
-          ? <div className="muted mono">{entry.subjectCode}</div> : null}
-      </td>
-      <td>
-        {entry.teacherName || entry.teacherDocsId || <span className="muted">—</span>}
-        {entry.teacherName
-          ? <div className="muted mono">{entry.teacherDocsId}</div> : null}
-      </td>
       <td>{entry.slotLabel || <span className="muted">—</span>}</td>
+      {/* THE CODE AS STORED. A break carries none, and shows nothing. */}
+      <td>{entry.subjectCode ? <span className="mono">{entry.subjectCode}</span> : <span className="muted">—</span>}</td>
       <td>
         {/* NOT RESOLVED, deliberately: #1 never checked the room exists, so there is no name to
             show and inventing one would hide that. */}
@@ -168,6 +168,15 @@ export default function TimetableDay() {
           : <span className="muted">—</span>}
       </td>
       <td><span className="muted mono">{entry.timetableEntryId}</span></td>
+      <td>
+        {/* THE NAME THE SERVER RESOLVED, and the id it resolved it by under it. */}
+        {entry.subjectName || <span className="muted">—</span>}
+      </td>
+      <td>
+        {entry.teacherName || entry.teacherDocsId || <span className="muted">—</span>}
+        {entry.teacherName
+          ? <div className="muted mono">{entry.teacherDocsId}</div> : null}
+      </td>
       <td>{actions(entry)}</td>
     </tr>
   )
@@ -183,15 +192,17 @@ export default function TimetableDay() {
 
   const head = (
     <thead>
+      <GroupHead groups={[['Period', 7], ['Class', 1], ['Teacher', 1], ['', 1]]} />
       <tr>
         <th>Period</th>
         <th>Time</th>
         <th>Slot</th>
-        <th>Subject</th>
-        <th>Teacher</th>
         <th>Label</th>
+        <th>Subject code</th>
         <th>Room id</th>
         <th>Entry id</th>
+        <th>Subject</th>
+        <th>Teacher</th>
         <th />
       </tr>
     </thead>
@@ -347,17 +358,21 @@ export default function TimetableDay() {
             <div className="table-scroll">
               <table className="data-table">
                 <thead>
+                  {/* THE SAME GROUPS AS THE SECTION VIEW, with the section's own columns in the
+                      period group since nothing above the table names it here. */}
+                  <GroupHead groups={[['Period', 8], ['Class', 2], ['Teacher', 1], ['', 1]]} />
                   <tr>
                     <th>Period</th>
-                    <th>Class</th>
                     <th>Section</th>
                     <th>Time</th>
                     <th>Slot</th>
-                    <th>Subject</th>
-                    <th>Teacher</th>
                     <th>Label</th>
+                    <th>Subject code</th>
                     <th>Room id</th>
                     <th>Entry id</th>
+                    <th>Class</th>
+                    <th>Subject</th>
+                    <th>Teacher</th>
                     <th />
                   </tr>
                 </thead>
@@ -365,31 +380,28 @@ export default function TimetableDay() {
                   {entries.map((entry) => (
                     <tr key={entry.timetableEntryId}>
                       <td><span className="mono">{entry.periodCode}</span></td>
-                      <td>
-                        {entry.className ?? <span className="muted">unknown</span>}
-                        <div className="muted mono">{entry.classDocsId}</div>
-                      </td>
                       <td>{entry.sectionNo}</td>
                       <td>{entry.startTime} – {entry.endTime}</td>
                       <td><Badge>{entry.slotType}</Badge></td>
-                      <td>
-                        {entry.subjectName || entry.subjectCode || <span className="muted">—</span>}
-                        {entry.subjectName && entry.subjectCode
-                          ? <div className="muted mono">{entry.subjectCode}</div> : null}
-                      </td>
-                      <td>
-                        {entry.teacherName || entry.teacherDocsId
-                          || <span className="muted">—</span>}
-                        {entry.teacherName
-                          ? <div className="muted mono">{entry.teacherDocsId}</div> : null}
-                      </td>
                       <td>{entry.slotLabel || <span className="muted">—</span>}</td>
+                      <td>{entry.subjectCode ? <span className="mono">{entry.subjectCode}</span> : <span className="muted">—</span>}</td>
                       <td>
                         {entry.roomDocsId
                           ? <span className="mono">{entry.roomDocsId}</span>
                           : <span className="muted">—</span>}
                       </td>
                       <td><span className="muted mono">{entry.timetableEntryId}</span></td>
+                      <td>
+                        {entry.className ?? <span className="muted">unknown</span>}
+                        <div className="muted mono">{entry.classDocsId}</div>
+                      </td>
+                      <td>{entry.subjectName || <span className="muted">—</span>}</td>
+                      <td>
+                        {entry.teacherName || entry.teacherDocsId
+                          || <span className="muted">—</span>}
+                        {entry.teacherName
+                          ? <div className="muted mono">{entry.teacherDocsId}</div> : null}
+                      </td>
                       <td>{actions(entry)}</td>
                     </tr>
                   ))}

@@ -149,10 +149,17 @@ export default function PlanDetail() {
 
       <Card title="History">
         <Rows>
-          <Row label="Schools ever on this plan" value={num(plan.schoolsOnThisPlan ?? 0)} />
           <Row label="Created" value={shortDate(plan.createdAt)} />
           <Row label="Last changed" value={shortDate(plan.updatedAt)} />
         </Rows>
+      </Card>
+
+      {/* school_subscriptions — the one fact here that is not the plan's own */}
+      <Card title="Subscriptions">
+        <Rows>
+          <Row label="Schools ever on this plan" value={num(plan.schoolsOnThisPlan ?? 0)} />
+        </Rows>
+        {plan.note && <p className="border-t border-gray-200 px-5 py-4 text-sm text-gray-600">{plan.note}</p>}
       </Card>
 
       {doing === 'edit' && <EditPlanDialog plan={plan} onClose={() => setDoing(null)} />}

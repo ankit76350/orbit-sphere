@@ -56,6 +56,12 @@ each endpoint **in web** in their tables.
 | Platform: plans, one plan in full, a new draft, editing, setting the features of and publishing a draft, retiring a plan, and putting it on or off the public list | plans #8, #10, #1, #2, #3, #4, #6, #7 |
 | Platform: the Schools tab of the Plans page opens what a school is on: its subscription in full | plans #27 |
 
+**One section per collection.** When a GET answers with data from two or more collections, the
+screen shows one section per collection, never one blended card: the thing that was clicked on
+top, then the row that belongs to it, then what that row points at. A school's subscription
+(plans #27) is School, then Subscription, then Plan. Each section is titled in plain words, not
+by the collection's name. The backend README lists the collections an endpoint reads.
+
 **No call is made twice for the same question.** The list and detail slices keep every answer for
 five minutes, keyed by the exact query. Opening a page again, turning back a page, putting a filter
 back, or opening a school or plan already opened shows the kept answer and sends nothing, and a

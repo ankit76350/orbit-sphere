@@ -210,8 +210,9 @@ export default function ReviewDetail() {
                 </div>
                 <div>
                   <p className="muted">Reviewer</p>
-                  <p>{review.reviewerName ?? <span className="muted">not staff any more</span>}</p>
-                  <p className="mono muted">{review.reviewerDocsId}</p>
+                  {/* THE REVIEW'S OWN FIELD IS THE ID. The person it names is another
+                      collection, so their name is the section below, not blended in here. */}
+                  <p className="mono">{review.reviewerDocsId}</p>
                 </div>
                 <div>
                   <p className="muted">Acting as</p>
@@ -237,6 +238,25 @@ export default function ReviewDetail() {
                   <p className="muted">Recommends</p>
                   <p>{review.recommendation ?? <span className="muted">nothing yet</span>}</p>
                 </div>
+              </div>
+            </div>
+          </Card>
+
+          {/* THE REVIEWER — `staff`. The review above points at them by id; #25 resolves the
+              name in one query for every reviewer on the form. Its own section, after the
+              review it belongs to. */}
+          <Card
+            title="The reviewer"
+            description="Who the review's reviewerDocsId resolves to in this school's staff."
+          >
+            <div className="field-grid">
+              <div>
+                <p className="muted">Name</p>
+                <p>{review.reviewerName ?? <span className="muted">not staff any more</span>}</p>
+              </div>
+              <div>
+                <p className="muted">Staff id</p>
+                <p className="mono muted">{review.reviewerDocsId}</p>
               </div>
             </div>
           </Card>

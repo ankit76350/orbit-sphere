@@ -8,6 +8,7 @@ import Select from '../../../components/ui/Select.jsx'
 import NoSchoolChosen from '../NoSchoolChosen.jsx'
 import { childPath } from '../../../paths.js'
 import { readableDateTime } from '../../../lib/dates.js'
+import { GroupHead } from './collections.jsx'
 
 /**
  * One paper, on its own page: /school-academics/exams/{termId}/exams/{examId}/papers/{paperId}
@@ -22,6 +23,11 @@ import { readableDateTime } from '../../../lib/dates.js'
  * EXPECTED is the section's children on the paper's date who are ELIGIBLE candidates, plus anyone
  * already marked at this paper. Debarred children and children who are not candidates are counted
  * here, never listed on the hall register.
+ *
+ * ONE SECTION PER COLLECTION, PARENT FIRST (see collections.jsx). #12 joins nine, so the top of
+ * the page is eight cards — paper, exam, class and subject, rooms, invigilators, the section that
+ * day, candidates, marks — not one; the hall register and the mark sheet keep one row per child
+ * with their columns grouped the same way.
  */
 export default function ExamPaper() {
   const { call } = useApi()
@@ -105,25 +111,24 @@ export default function ExamPaper() {
 
       {paper ? (
         <>
-          <Card title="The paper">
+          {/* ONE SECTION PER COLLECTION, PARENT FIRST — #12 reads nine, in this order: the paper
+              (exam_schedules), its exam's name (exams), its class and subject names
+              (school_classes), its rooms (rooms), their invigilators (staff), who was in the
+              section on its date (student_academic_records), the candidates and how they were
+              marked in the hall (exam_candidates), and its marks per status (student_marks). The
+              paper was opened, so it is on top; every other card is what it points at. */}
+          <Card title="Paper" description="The paper as stored. Its class, rooms and people are the cards below.">
             <div className="table-scroll">
               <table className="data-table">
                 <tbody>
-                  <tr><th>Class</th><td>{paper.className ?? paper.classDocsId} — section {paper.sectionNo}</td></tr>
-                  <tr><th>Subject</th><td>{paper.subjectName ?? paper.subjectCode} <span className="mono muted">{paper.subjectCode}</span></td></tr>
+                  <tr><th>Section</th><td>{paper.sectionNo} <span className="mono muted">of class {paper.classDocsId}</span></td></tr>
+                  <tr><th>Subject code</th><td className="mono">{paper.subjectCode}</td></tr>
                   <tr><th>Part</th><td>{paper.componentName ?? <span className="muted">whole subject</span>}</td></tr>
                   <tr><th>When</th><td className="mono">{paper.examDate} {paper.startTime}–{paper.endTime}</td></tr>
                   <tr><th>Marks</th><td>{paper.maximumMarks}{paper.passingMarks != null ? ` (pass ${paper.passingMarks})` : ''}</td></tr>
-                  <tr><th>Rooms</th><td>
-                    {paper.rooms.length === 0 ? <span className="muted">no rooms yet</span> : paper.rooms.map((r) => (
-                      <div key={r.roomDocsId}>
-                        <b>{r.roomName ?? r.roomDocsId}</b> · {r.seatCount == null ? 'seats not given' : `${r.seatCount} seat${r.seatCount === 1 ? '' : 's'} for the sitting`}
-                        {r.invigilators.length ? ` · ${r.invigilators.map((i) => i.fullName ?? i.staffDocsId).join(', ')}` : ''}
-                      </div>
-                    ))}
-                    {paper.rooms.length ? <div className="muted">{paper.totalSeats} seats in all, shared by the sections of this sitting</div> : null}
-                  </td></tr>
+                  <tr><th>Seats</th><td>{paper.rooms.length ? `${paper.totalSeats} in all, shared by the sections of this sitting` : <span className="muted">no rooms yet</span>}</td></tr>
                   <tr><th>Status</th><td><Badge>{paper.status}</Badge></td></tr>
+                  <tr><th>Exam id</th><td className="mono muted">{paper.examDocsId}</td></tr>
                   <tr><th>Version</th><td className="mono">{paper.version}</td></tr>
                   <tr><th>Id</th><td className="mono muted">{paper.examScheduleDocsId}</td></tr>
                 </tbody>
@@ -131,11 +136,68 @@ export default function ExamPaper() {
             </div>
           </Card>
 
-          <Card title="In the hall" description="Who should sit this paper, and what the hall register says so far.">
+          <Card title="Exam" description="The exam this paper belongs to — its name, read by the paper's exam id.">
+            <p><b>{data.examName ?? <span className="muted">no exam of that id any more</span>}</b> <span className="mono muted">{paper.examDocsId}</span></p>
+          </Card>
+
+          <Card title="Class and subject" description="The names behind the paper's class id and subject code, read from the class.">
             <div className="table-scroll">
               <table className="data-table">
                 <tbody>
-                  <tr><th>In the section that day</th><td>{hall.sectionSize}</td></tr>
+                  <tr><th>Class</th><td>{paper.className ?? <span className="muted">no class of that id any more</span>} <span className="mono muted">{paper.classDocsId}</span></td></tr>
+                  <tr><th>Subject</th><td>{paper.subjectName ?? <span className="muted">no subject of that code in the class</span>} <span className="mono muted">{paper.subjectCode}</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </Card>
+
+          <Card title={`Rooms — ${paper.rooms.length}`} description="Where it is sat, each room with the seats kept for this sitting.">
+            {paper.rooms.length === 0 ? <p className="muted">No rooms yet.</p> : (
+              <div className="table-scroll">
+                <table className="data-table">
+                  <thead><tr><th>Room</th><th>Seats for the sitting</th><th>Id</th></tr></thead>
+                  <tbody>
+                    {paper.rooms.map((r) => (
+                      <tr key={r.roomDocsId}>
+                        <td><b>{r.roomName ?? <span className="muted">no room of that id any more</span>}</b></td>
+                        <td>{r.seatCount == null ? <span className="muted">not given</span> : r.seatCount}</td>
+                        <td className="mono muted">{r.roomDocsId}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+
+          <Card title="Invigilators" description="Who watches each room — staff, named by the ids the paper stores.">
+            {paper.rooms.length === 0 ? <p className="muted">No rooms, so nobody to watch them yet.</p> : (
+              <div className="table-scroll">
+                <table className="data-table">
+                  <thead><tr><th>Room</th><th>Invigilators</th></tr></thead>
+                  <tbody>
+                    {paper.rooms.map((r) => (
+                      <tr key={r.roomDocsId}>
+                        <td>{r.roomName ?? <span className="mono muted">{r.roomDocsId}</span>}</td>
+                        <td>{r.invigilators.length
+                          ? r.invigilators.map((i) => <div key={i.staffDocsId}>{i.fullName ?? <span className="muted">not staff any more</span>} <span className="mono muted">{i.staffDocsId}</span></div>)
+                          : <span className="muted">nobody yet</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+
+          <Card title="In the section that day" description="How many children the section's placements put in it on the paper's date.">
+            <p><b>{hall.sectionSize}</b> in the section</p>
+          </Card>
+
+          <Card title="Candidates" description="Among those children, who may sit — and what the hall register says so far.">
+            <div className="table-scroll">
+              <table className="data-table">
+                <tbody>
                   <tr><th>Eligible candidates</th><td>{hall.eligible}</td></tr>
                   <tr><th>Debarred — not on the register</th><td>{hall.debarred}</td></tr>
                   <tr><th>Not candidates — not on the register</th><td>{hall.notCandidates}</td></tr>
@@ -150,6 +212,15 @@ export default function ExamPaper() {
             </div>
           </Card>
 
+          <Card title={`Marks — ${marks.entered} entered`} description="Only a child marked present gets a mark.">
+            <p>
+              {Object.entries(marks.byStatus).map(([status, count]) => (
+                <span key={status}><Badge>{status}</Badge> {count}{'  '}</span>
+              ))}
+            </p>
+            <p className="muted">Present with no mark yet: {marks.notEntered}</p>
+          </Card>
+
           <Card
             title={register ? `Hall register — ${register.counts.expected} expected` : 'Hall register'}
             description="Every eligible candidate of the section on the paper's date, in roll order, with their hall entry — plus anyone already marked here. Debarred children are counted, never named."
@@ -161,6 +232,21 @@ export default function ExamPaper() {
               </>
             )}
           >
+            {register ? (
+              <div className="table-scroll">
+                {/* WHAT THE REGISTER IS FOR, one row per collection #14 names it by: the paper
+                    (exam_schedules), its exam (exams), its class and subject (school_classes),
+                    its rooms (rooms). */}
+                <table className="data-table">
+                  <tbody>
+                    <tr><th>Paper</th><td><span className="mono">{register.examDate} {register.startTime}–{register.endTime}</span> · section {register.sectionNo} · {register.componentName ?? 'whole subject'} · <Badge>{register.status}</Badge> · version <span className="mono">{register.version}</span></td></tr>
+                    <tr><th>Exam</th><td>{register.examName ?? <span className="mono muted">{register.examDocsId}</span>}</td></tr>
+                    <tr><th>Class and subject</th><td>{register.className ?? register.classDocsId} · {register.subjectName ?? register.subjectCode}</td></tr>
+                    <tr><th>Rooms</th><td>{register.rooms.length ? register.rooms.map((r) => r.roomName ?? r.roomDocsId).join(', ') : <span className="muted">none yet</span>}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
             {registerProblem ? (
               <pre className="resp-body">{registerProblem.bodyJson?.message ?? registerProblem.bodyText}</pre>
             ) : !register ? null : (
@@ -179,18 +265,21 @@ export default function ExamPaper() {
                   <div className="table-scroll">
                     <table className="data-table">
                       <thead>
-                        <tr><th>Roll</th><th>Name</th><th>Admission no.</th><th>Hall</th><th>Answer Copy No</th><th>Room · seat</th><th>In · out</th><th>Marked</th></tr>
+                        {/* ONE ROW PER CHILD, COLUMNS GROUPED BY COLLECTION in the order #14 reads
+                            them: the placement on the paper's date (student_academic_records), the
+                            candidate and their hall entry (exam_candidates), the child (students). */}
+                        <GroupHead groups={[['Placement', 2], ['Candidate', 6], ['Child', 2]]} />
+                        <tr><th>Roll</th><th>In the section</th><th>Status</th><th>Hall</th><th>Answer Copy No</th><th>Room · seat</th><th>In · out</th><th>Marked</th><th>Name</th><th>Admission no.</th></tr>
                       </thead>
                       <tbody>
                         {register.students.map((one) => (
                           <tr key={one.studentDocsId}>
                             <td>{one.rollNo ?? '—'}</td>
+                            <td>{one.inSection ? <Badge tone="good">yes</Badge> : <Badge tone="warn">has left</Badge>}</td>
                             <td>
-                              {one.fullName ?? one.studentDocsId}
+                              <Badge>{one.candidateStatus}</Badge>
                               {one.candidateStatus === 'DEBARRED' ? <div className="muted">debarred after sitting</div> : null}
-                              {one.inSection ? null : <div className="muted">has left the section</div>}
                             </td>
-                            <td>{one.admissionNo ?? '—'}</td>
                             <td>{one.entry ? <Badge>{one.entry.attendanceStatus}</Badge> : <span className="muted">not marked</span>}</td>
                             <td>
                               {one.entry?.answerCopyNo ?? '—'}
@@ -203,6 +292,8 @@ export default function ExamPaper() {
                               {!one.entry?.reportedAt && !one.entry?.submittedAt ? '—' : null}
                             </td>
                             <td className="muted">{one.entry?.markedAt ? readableDateTime(one.entry.markedAt) : '—'}{one.entry?.remarks ? <div>{one.entry.remarks}</div> : null}</td>
+                            <td>{one.fullName ?? one.studentDocsId}</td>
+                            <td>{one.admissionNo ?? '—'}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -247,13 +338,15 @@ export default function ExamPaper() {
                   <div className="table-scroll">
                     <table className="data-table">
                       <thead>
-                        <tr><th>Roll</th><th>Name</th><th>Hall</th><th>Obtained</th><th>Grace</th><th>Effective</th><th>Grade</th><th>Status</th><th>Entered</th></tr>
+                        {/* ONE ROW PER CHILD, COLUMNS GROUPED BY COLLECTION in the order #18 reads
+                            them: the hall entry (exam_candidates), the mark (student_marks), the
+                            child (students). */}
+                        <GroupHead groups={[['Hall', 1], ['Mark', 6], ['Child', 3]]} />
+                        <tr><th>Hall</th><th>Obtained</th><th>Grace</th><th>Effective</th><th>Grade</th><th>Status</th><th>Entered</th><th>Roll</th><th>Name</th><th>Admission no.</th></tr>
                       </thead>
                       <tbody>
                         {sheet.students.map((one) => (
                           <tr key={one.studentDocsId}>
-                            <td>{one.rollNo ?? '—'}</td>
-                            <td>{one.fullName ?? one.studentDocsId}<div className="muted">{one.admissionNo ?? ''}</div></td>
                             <td><Badge>{one.attendanceStatus}</Badge></td>
                             {one.mark ? (
                               <>
@@ -267,6 +360,9 @@ export default function ExamPaper() {
                             ) : (
                               <td colSpan={6} className="muted">{one.canBeMarked ? 'not entered' : 'no mark — did not sit'}</td>
                             )}
+                            <td>{one.rollNo ?? '—'}</td>
+                            <td>{one.fullName ?? one.studentDocsId}</td>
+                            <td className="muted">{one.admissionNo ?? '—'}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -277,14 +373,6 @@ export default function ExamPaper() {
             )}
           </Card>
 
-          <Card title={`Marks — ${marks.entered} entered`} description="Only a child marked present gets a mark.">
-            <p>
-              {Object.entries(marks.byStatus).map(([status, count]) => (
-                <span key={status}><Badge>{status}</Badge> {count}{'  '}</span>
-              ))}
-            </p>
-            <p className="muted">Present with no mark yet: {marks.notEntered}</p>
-          </Card>
         </>
       ) : null}
 

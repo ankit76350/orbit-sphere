@@ -117,6 +117,8 @@ function PlatformSignIn() {
 function AmIPlatformUser() {
   const { call } = useApi()
   const [answer, setAnswer] = useState(null)
+  // #18's answer when it is a 200, kept whole and drawn as sections rather than as text.
+  const [me, setMe] = useState(null)
   const [asking, setAsking] = useState(false)
 
   const ask = async () => {
@@ -124,11 +126,18 @@ function AmIPlatformUser() {
     const result = await call('platform-me', { label: 'Am I a platform user?' })
     setAsking(false)
     const body = result.bodyJson
-    setAnswer(result.ok
-      ? { ok: true, title: `Platform user · ${body.fullName}`, text: `${body.emailAddress}\nA platform user since ${body.platformUserSince ? new Date(body.platformUserSince).toLocaleString() : '(no date)'}.\nThe Platform screens work for this browser.` }
-      : { ok: false, title: body?.code || 'No answer', text: body?.message || 'Nothing came back. Is the backend running on 3456?' })
+    if (result.ok) {
+      setAnswer(null)
+      setMe(body)
+    } else {
+      setMe(null)
+      setAnswer({ ok: false, title: body?.code || 'No answer', text: body?.message || 'Nothing came back. Is the backend running on 3456?' })
+    }
   }
 
+  // ONE SECTION PER COLLECTION, PARENT FIRST. #18 reads the session (auth_sessions) and the
+  // account (user_accounts). The session carries nothing to show beyond having passed the
+  // check, so its section says that; the account's fields follow.
   return (
     <Card
       title="Am I a platform user?"
@@ -142,6 +151,41 @@ function AmIPlatformUser() {
               <span className="resp-status" data-ok={answer.ok}>{answer.title}</span>
             </div>
             <pre className="resp-body">{answer.text}</pre>
+          </div>
+        ) : null}
+
+        {me ? (
+          <div className="stack" role="status">
+            <div>
+              <h3 className="card-title">Session</h3>
+              <p className="muted">
+                The idtoken names an open session — the same check as <span className="mono">/auth/me</span>,
+                and the platform guard passed it. The Platform screens work for this browser.
+              </p>
+            </div>
+            <div>
+              <h3 className="card-title">Account</h3>
+              <dl className="dl">
+                <div>
+                  <span className="dl-term">Name</span>
+                  <span className="dl-value">{me.fullName}</span>
+                </div>
+                <div>
+                  <span className="dl-term">Email</span>
+                  <span className="dl-value mono">{me.emailAddress}</span>
+                </div>
+                <div>
+                  <span className="dl-term">Platform user since</span>
+                  <span className="dl-value" data-empty={!me.platformUserSince}>
+                    {me.platformUserSince ? new Date(me.platformUserSince).toLocaleString() : ''}
+                  </span>
+                </div>
+                <div>
+                  <span className="dl-term">Account id</span>
+                  <span className="dl-value mono">{me.userAccountDocsId}</span>
+                </div>
+              </dl>
+            </div>
           </div>
         ) : null}
         <div className="toolbar">

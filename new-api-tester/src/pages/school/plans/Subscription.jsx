@@ -129,8 +129,11 @@ export default function Subscription() {
   return (
     <div className="page stack">
       <div className="toolbar">
+        {/* THE SCHOOL ON TOP. On this surface the school is the tenant rather than a row the
+            read returns, so it is the heading — then the subscription, then the plan, one
+            section per collection in that order. */}
         <div>
-          <h1 className="page-title">{bill.planName}</h1>
+          <h1 className="page-title">Subscription</h1>
           <p className="muted">
             <span className="mono">{actingSubdomain}</span> · what this school is paying for
           </p>
@@ -150,9 +153,11 @@ export default function Subscription() {
         </Card>
       ) : null}
 
+      {/* THE SUBSCRIPTION — `school_subscriptions`: the bill. Number, status, price, period,
+          renewal. The plan's own fields are in the section below it, not mixed in here. */}
       <Card
-        title="The bill"
-        description={bill.planDescription || 'What the school is on, and when it renews.'}
+        title="The subscription"
+        description="The bill: what the school is on, and when it renews."
         action={<EndpointTag id="get-my-subscription" name="The bill" />}
       >
         <div className="stack">
@@ -162,8 +167,11 @@ export default function Subscription() {
               <span className="dl-value mono">{bill.subscriptionNo}</span>
             </div>
             <div>
-              <span className="dl-term">Plan</span>
-              <span className="dl-value">{bill.planName}</span>
+              <span className="dl-term">Status</span>
+              <span className="dl-value">
+                <Badge tone={STATUS_TONE[bill.status]}>{bill.status}</Badge>
+                {bill.periodEnded ? <Badge tone="bad">period ended</Badge> : null}
+              </span>
             </div>
             <div>
               <span className="dl-term">Price</span>
@@ -219,6 +227,25 @@ export default function Subscription() {
         </div>
       </Card>
 
+      {/* THE PLAN — `plan_definitions`: the two fields the school is told about it. The code
+          is withheld on purpose (see WITHHELD), so the name is how a school knows its plan. */}
+      <Card
+        title="The plan"
+        description="What the subscription is on. A school reads the name; the code is ours."
+        action={<EndpointTag id="get-my-subscription" name="The plan" />}
+      >
+        <dl className="dl">
+          <div>
+            <span className="dl-term">Name</span>
+            <span className="dl-value">{bill.planName}</span>
+          </div>
+          <div className="dl-wide">
+            <span className="dl-term">Description</span>
+            <span className="dl-value" data-empty={!bill.planDescription}>{bill.planDescription}</span>
+          </div>
+        </dl>
+      </Card>
+
       <FeatureAccess featureAccess={featureAccess} onReload={load} />
 
       <details className="raw">
@@ -256,35 +283,73 @@ function FeatureAccess({ featureAccess, onReload }) {
   const e = featureAccess
   const usable = e.features.filter((one) => one.allowed).length
 
+  // ONE SECTION PER COLLECTION, PARENT FIRST. #34 reads the subscription and the plan and
+  // answers with both in one object; the screen shows the SUBSCRIPTION half (whether it is
+  // granting, its number, status, period end and the limits it resolves) and then the PLAN half
+  // (its name and the features it includes, each marked with whether it is allowed right now).
   return (
-    <Card
-      title="What this school may use"
-      description="The read every other module asks before letting a school use anything."
-      action={<EndpointTag id="get-feature-access" name="What we may use" />}
-    >
-      <div className="stack">
-        {/* The one thing every caller has to honour. When this is red, nothing on the plan may
-            be used — whatever the plan says. */}
-        {e.active ? (
-          <p className="banner" data-tone="good">
-            <ShieldCheck size={14} />
-            This subscription is granting what the plan includes.
-          </p>
-        ) : (
-          <p className="banner" data-tone="bad">
-            <AlertTriangle size={14} />
-            <span><strong>Nothing is allowed.</strong> {e.reason}</span>
-          </p>
-        )}
+    <>
+      <Card
+        title="What the subscription grants"
+        description="The read every other module asks before letting a school use anything — the subscription's half of the answer."
+        action={<EndpointTag id="get-feature-access" name="What we may use" />}
+      >
+        <div className="stack">
+          {/* The one thing every caller has to honour. When this is red, nothing on the plan may
+              be used — whatever the plan says. */}
+          {e.active ? (
+            <p className="banner" data-tone="good">
+              <ShieldCheck size={14} />
+              This subscription is granting what the plan includes.
+            </p>
+          ) : (
+            <p className="banner" data-tone="bad">
+              <AlertTriangle size={14} />
+              <span><strong>Nothing is allowed.</strong> {e.reason}</span>
+            </p>
+          )}
 
+          <dl className="dl">
+            <div>
+              <span className="dl-term">Number</span>
+              <span className="dl-value mono" data-empty={!e.subscriptionNo}>{e.subscriptionNo}</span>
+            </div>
+            <div>
+              <span className="dl-term">Status</span>
+              <span className="dl-value" data-empty={!e.status}>
+                {e.status ? <Badge tone={STATUS_TONE[e.status]}>{e.status}</Badge> : null}
+              </span>
+            </div>
+            <div>
+              <span className="dl-term">Period ends</span>
+              <span className="dl-value" data-empty={!e.currentPeriodEnd}>{when(e.currentPeriodEnd)}</span>
+            </div>
+            <div>
+              <span className="dl-term">Students</span>
+              <span className="dl-value">{e.maxStudents}</span>
+            </div>
+            <div>
+              <span className="dl-term">Users</span>
+              <span className="dl-value">{e.maxUsers}</span>
+            </div>
+          </dl>
+          <p className="muted">
+            The two limits are what this subscription resolves — a negotiated override when there
+            is one, the plan&apos;s figure otherwise. Which of the two it is, the school is not told.
+          </p>
+        </div>
+      </Card>
+
+      <Card
+        title="What the plan includes"
+        description="The plan's half of the answer. `allowed` is read, not `includedInPlan`: a feature is usable only when the plan includes it AND the subscription above is granting."
+        action={<EndpointTag id="get-feature-access" name="What we may use" />}
+      >
+      <div className="stack">
         <dl className="dl">
           <div>
-            <span className="dl-term">Students</span>
-            <span className="dl-value">{e.maxStudents}</span>
-          </div>
-          <div>
-            <span className="dl-term">Users</span>
-            <span className="dl-value">{e.maxUsers}</span>
+            <span className="dl-term">Plan</span>
+            <span className="dl-value" data-empty={!e.planName}>{e.planName}</span>
           </div>
           <div>
             <span className="dl-term">Features available</span>
@@ -330,6 +395,7 @@ function FeatureAccess({ featureAccess, onReload }) {
           </ul>
         )}
       </div>
-    </Card>
+      </Card>
+    </>
   )
 }

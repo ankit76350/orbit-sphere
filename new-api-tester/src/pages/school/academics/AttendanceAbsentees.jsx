@@ -3,12 +3,16 @@ import { useApi, useApiState } from '../../../api/apiContext.js'
 import EndpointTag from '../../../components/EndpointTag.jsx'
 import { Badge, Card, Empty, Field, Input } from '../../../components/ui/Kit.jsx'
 import Select from '../../../components/ui/Select.jsx'
+import { GroupHead } from './collections.jsx'
 
 /**
  * Attendance tab "Absentees": /school-academics/attendance/absentees
  *
  * ONE ENDPOINT — #11: every child marked absent in a DAILY register on a date, and whether their
  * guardian has been told. "Not told yet" is the follow-up list.
+ *
+ * ONE ROW PER ABSENCE, COLUMNS GROUPED BY COLLECTION — absence · register · child · class, the
+ * order #11 reads them in.
  */
 
 /** Today in the browser's own calendar, as YYYY-MM-DD. */
@@ -75,22 +79,25 @@ export default function AttendanceAbsentees({ reloadKey }) {
           <div className="table-scroll">
             <table className="data-table">
               <thead>
-                <tr><th>Section</th><th>Child</th><th>Absence</th><th>Reason</th><th>Guardian</th><th>Register</th></tr>
+                {/* ONE ROW PER ABSENCE, COLUMNS GROUPED BY COLLECTION in the order #11 reads them:
+                    the absence mark (student_attendance_records), the register it is in
+                    (attendance_sessions), the child (students), then the class (school_classes). */}
+                <GroupHead groups={[['Absence', 3], ['Register', 2], ['Child', 2], ['Class', 1]]} />
+                <tr><th>Absence</th><th>Reason</th><th>Guardian</th><th>Register</th><th>Section</th><th>Name</th><th>Admission no</th><th>Class</th></tr>
               </thead>
               <tbody>
                 {data.absentees.map((r) => (
                   <tr key={`${r.attendanceSessionDocsId}-${r.studentDocsId}`}>
-                    <td><b>{r.className ?? 'class deleted'}</b> {r.sectionNo}</td>
-                    <td>
-                      {r.fullName ?? <span className="mono muted">{r.studentDocsId}</span>}
-                      {r.admissionNo ? <div className="mono muted">{r.admissionNo}</div> : null}
-                    </td>
                     <td><Badge tone={r.status === 'UNAUTHORISED_ABSENCE' ? 'bad' : undefined}>{r.status}</Badge></td>
                     <td>{r.reason ?? <span className="muted">—</span>}</td>
                     <td>{r.guardianNotified
                       ? <Badge tone="good">told{r.guardianAcknowledgedAt ? ', acknowledged' : ''}</Badge>
                       : <Badge tone="warn">not told</Badge>}</td>
-                    <td>{r.registerStatus}</td>
+                    <td>{r.registerStatus}<div className="mono muted">{r.attendanceSessionDocsId}</div></td>
+                    <td>{r.sectionNo}</td>
+                    <td>{r.fullName ?? <span className="mono muted">{r.studentDocsId}</span>}</td>
+                    <td className="mono">{r.admissionNo ?? '—'}</td>
+                    <td><b>{r.className ?? 'class deleted'}</b></td>
                   </tr>
                 ))}
               </tbody>

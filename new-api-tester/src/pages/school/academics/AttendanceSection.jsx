@@ -6,6 +6,7 @@ import EndpointTag from '../../../components/EndpointTag.jsx'
 import { Badge, Button, Card, Empty, Field, Input, Modal } from '../../../components/ui/Kit.jsx'
 import Select from '../../../components/ui/Select.jsx'
 import NoSchoolChosen from '../NoSchoolChosen.jsx'
+import { GroupHead } from './collections.jsx'
 import { detailPath, grandchildPath } from '../../../paths.js'
 
 /**
@@ -102,7 +103,10 @@ export default function AttendanceSection() {
           <div className="table-scroll">
             <table className="data-table">
               <thead>
-                <tr><th>Kind</th><th>Teacher</th><th>Status</th><th className="num">Marked</th><th></th></tr>
+                {/* TWO COLLECTIONS, GROUPED IN ORDER: the register row (attendance_sessions), then
+                    the marks counted against it (student_attendance_records). */}
+                <GroupHead groups={[['Register', 3], ['Marks', 2], ['', 1]]} />
+                <tr><th>Kind</th><th>Teacher</th><th>Status</th><th className="num">Marked</th><th>By status</th><th></th></tr>
               </thead>
               <tbody>
                 {sessions.map((s) => (
@@ -111,6 +115,11 @@ export default function AttendanceSection() {
                     <td>{s.teacherName ?? <span className="muted">—</span>}</td>
                     <td><Badge tone={s.status === 'OPEN' ? 'good' : undefined}>{s.status}</Badge></td>
                     <td className="num">{s.markedCount}</td>
+                    <td>
+                      {Object.entries(s.markCounts ?? {}).filter(([, n]) => n > 0).map(([status, n]) => (
+                        <span key={status}><Badge>{status}</Badge> {n} </span>
+                      ))}
+                    </td>
                     <td>
                       <Button icon={ClipboardCheck}
                         onClick={() => openRegister(s.attendanceSessionDocsId)}>Open</Button>

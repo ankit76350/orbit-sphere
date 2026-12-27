@@ -4,6 +4,7 @@ import { useApi, useApiState } from '../../../api/apiContext.js'
 import EndpointTag from '../../../components/EndpointTag.jsx'
 import { Badge, Button, Card, Empty, Field, Input } from '../../../components/ui/Kit.jsx'
 import NoSchoolChosen from '../NoSchoolChosen.jsx'
+import { GroupHead } from './collections.jsx'
 
 /**
  * Who is free to cover: /school-academics/timetable/free-teachers
@@ -15,6 +16,9 @@ import NoSchoolChosen from '../NoSchoolChosen.jsx'
  * because it is the one thing about this answer that would mislead somebody acting on it.
  *
  * NOTHING IS DISABLED — a backwards window is 400 INVALID_TIME_WINDOW, worth being able to send.
+ *
+ * ONE SECTION PER COLLECTION (see collections.jsx): the day and the window on top
+ * (daily_timetables), then the people (staff), each row with the day's counts first.
  */
 export default function FreeTeachers() {
   const { call } = useApi()
@@ -83,38 +87,61 @@ export default function FreeTeachers() {
       ) : null}
 
       {answer ? (
-        <Card
-          title={`${answer.freeCount} of ${answer.staffCount} free from ${answer.startTime} to ${answer.endTime}`}
-          description="Least busy first. The counts are the whole day, so you can weigh free against already busy."
-        >
-          {rows.length === 0 ? (
-            <Empty title="Nobody is free" description="Every staff member has a period overlapping this window." />
-          ) : (
+        <>
+          {/* ONE SECTION PER COLLECTION, PARENT FIRST — #12 reads the day (daily_timetables) and
+              then every staff member of the school (staff). The day and the window were asked
+              about, so they are on top; the people are the rows below, each with what the day's
+              timetable holds for them first and who they are second. */}
+          <Card
+            title={`The day — ${answer.date}`}
+            description="The window checked against the day's timetable."
+          >
             <div className="table-scroll">
               <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Staff</th>
-                    <th>Employee no</th>
-                    <th className="num">Periods today</th>
-                    <th className="num">Lessons today</th>
-                  </tr>
-                </thead>
                 <tbody>
-                  {rows.map((one) => (
-                    <tr key={one.staffDocsId}>
-                      <td>{one.fullName}<div className="mono muted">{one.staffDocsId}</div></td>
-                      <td className="mono">{one.employeeNo ?? '—'}</td>
-                      <td className="num">{one.periodCount}</td>
-                      <td className="num">{one.lessonCount}</td>
-                    </tr>
-                  ))}
+                  <tr><th>Date</th><td><span className="mono">{answer.date}</span> in <span className="mono">{answer.academicYear}</span></td></tr>
+                  <tr><th>Timetable</th><td><span className="mono muted">{answer.dailyTimetableDocsId}</span></td></tr>
+                  <tr><th>Window</th><td>{answer.startTime} to {answer.endTime}</td></tr>
+                  <tr><th>Free</th><td><b>{answer.freeCount}</b> of {answer.staffCount} staff</td></tr>
                 </tbody>
               </table>
             </div>
-          )}
-          <p className="muted"><Info size={12} /> {answer.nextStep}</p>
-        </Card>
+          </Card>
+
+          <Card
+            title={`Staff — ${answer.freeCount} free`}
+            description="Least busy first. The counts are the whole day, so you can weigh free against already busy."
+          >
+            {rows.length === 0 ? (
+              <Empty title="Nobody is free" description="Every staff member has a period overlapping this window." />
+            ) : (
+              <div className="table-scroll">
+                <table className="data-table">
+                  <thead>
+                    <GroupHead groups={[['On the timetable', 2], ['Staff', 2]]} />
+                    <tr>
+                      <th className="num">Periods today</th>
+                      <th className="num">Lessons today</th>
+                      <th>Name</th>
+                      <th>Employee no</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((one) => (
+                      <tr key={one.staffDocsId}>
+                        <td className="num">{one.periodCount}</td>
+                        <td className="num">{one.lessonCount}</td>
+                        <td>{one.fullName}<div className="mono muted">{one.staffDocsId}</div></td>
+                        <td className="mono">{one.employeeNo ?? '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="muted"><Info size={12} /> {answer.nextStep}</p>
+          </Card>
+        </>
       ) : null}
     </>
   )

@@ -189,14 +189,22 @@ export default function StudentDetail() {
               />
             ) : (
               <div className="table-scroll">
+                {/* ONE ROW PER GUARDIAN, COLUMNS GROUPED BY COLLECTION, PARENT FIRST: the link
+                    (relation and flags, which live on the CHILD's document) first, then the
+                    person it points at (guardians) last. */}
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Contact</th>
+                      <th colSpan={2}>This child&rsquo;s link</th>
+                      <th colSpan={4}>The guardian</th>
+                      <th></th>
+                    </tr>
+                    <tr>
                       <th>Relation</th>
+                      <th>For this child</th>
+                      <th>Contact</th>
                       <th>Phone</th>
                       <th>Email</th>
-                      <th>For this child</th>
                       <th>Guardian id</th>
                       <th></th>
                     </tr>
@@ -204,12 +212,18 @@ export default function StudentDetail() {
                   <tbody>
                     {guardians.map((g) => (
                       <tr key={g.guardianDocsId}>
+                        <td>{g.relation}</td>
+                        <td>
+                          {g.primaryContact ? <Badge tone="good">primary</Badge> : null}{' '}
+                          {g.emergencyContact ? <Badge tone="warn">emergency</Badge> : null}{' '}
+                          {g.pickupAuthorized ? <Badge>may collect</Badge> : null}{' '}
+                          {g.portalAccess ? <Badge>portal</Badge> : null}
+                        </td>
                         <td>
                           {g.fullName}
                           {g.occupation ? <div className="muted">{g.occupation}</div> : null}
                           {g.address ? <div className="muted">{g.address}</div> : null}
                         </td>
-                        <td>{g.relation}</td>
                         <td>
                           <span className="mono">{g.phoneNumber ?? '—'}</span>
                           {g.alternatePhoneNumber
@@ -217,12 +231,6 @@ export default function StudentDetail() {
                             : null}
                         </td>
                         <td>{g.emailAddress ?? <span className="muted">none</span>}</td>
-                        <td>
-                          {g.primaryContact ? <Badge tone="good">primary</Badge> : null}{' '}
-                          {g.emergencyContact ? <Badge tone="warn">emergency</Badge> : null}{' '}
-                          {g.pickupAuthorized ? <Badge>may collect</Badge> : null}{' '}
-                          {g.portalAccess ? <Badge>portal</Badge> : null}
-                        </td>
                         <td><span className="mono muted">{g.guardianDocsId}</span></td>
                         <td>
                           {/* ON EVERY ROW, the primary included — detaching the primary is a

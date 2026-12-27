@@ -8,6 +8,7 @@ import { Badge, Button, Card, Field, Input, Modal } from '../../../components/ui
 import NoSchoolChosen from '../NoSchoolChosen.jsx'
 import { detailPath, grandchildPath } from '../../../paths.js'
 import { readableDateTime } from '../../../lib/dates.js'
+import { GroupHead } from './collections.jsx'
 
 /**
  * One exam, on its own page: /school-academics/exams/{termId}/exams/{examId}
@@ -20,6 +21,10 @@ import { readableDateTime } from '../../../lib/dates.js'
  * ONLY WHAT WAS CHANGED IS SENT, with the exam's version. Sending nothing else is 400
  * NOTHING_TO_UPDATE, a stale version is 409 CONCURRENT_MODIFICATION, and a new term while the exam
  * has papers is 409 EXAM_HAS_PAPERS. Nothing is disabled.
+ *
+ * ONE SECTION PER COLLECTION, PARENT FIRST (see collections.jsx). #7 joins six, so it is five
+ * cards — exam, term, scheme, papers, marks — rather than one; the datesheet, candidate and
+ * mark-entry tables keep one row per record with their columns grouped the same way.
  */
 export default function ExamDetail() {
   const { call } = useApi()
@@ -155,17 +160,21 @@ export default function ExamDetail() {
 
       {exam ? (
         <>
-          <Card title="The exam">
+          {/* ONE SECTION PER COLLECTION, PARENT FIRST — #7 reads six: the year (only to exist),
+              the exam (exams), its term (academic_terms), its grading scheme (grading_schemes),
+              its papers per status (exam_schedules) and its marks per status (student_marks).
+              The exam was opened, so it is on top; the rest follow in the README's order. */}
+          <Card title="Exam" description="The exam as stored. The term and scheme it points at are the two cards below.">
             <div className="table-scroll">
               <table className="data-table">
                 <tbody>
                   <tr><th>Name</th><td><b>{exam.name}</b></td></tr>
-                  <tr><th>Term</th><td>{exam.termName ?? <span className="mono muted">{exam.termDocsId}</span>}</td></tr>
                   <tr><th>Type</th><td>{exam.examType}</td></tr>
                   <tr><th>Dates</th><td><span className="mono">{exam.startDate}</span> to <span className="mono">{exam.endDate}</span></td></tr>
                   <tr><th>Weight</th><td>{exam.weightPercent != null ? `${exam.weightPercent}%` : <span className="muted">not weighted</span>}</td></tr>
-                  <tr><th>Grading scheme</th><td>{exam.gradingSchemeName ?? <span className="muted">none</span>}</td></tr>
                   <tr><th>Status</th><td><Badge>{exam.status}</Badge></td></tr>
+                  <tr><th>Term id</th><td className="mono muted">{exam.termDocsId}</td></tr>
+                  <tr><th>Grading scheme id</th><td className="mono muted">{exam.gradingSchemeDocsId ?? '—'}</td></tr>
                   <tr><th>Version</th><td className="mono">{exam.version}</td></tr>
                   <tr><th>Id</th><td className="mono muted">{exam.examDocsId}</td></tr>
                 </tbody>
@@ -173,9 +182,27 @@ export default function ExamDetail() {
             </div>
           </Card>
 
+          <Card title="Term" description="The term the exam sits in — its name, read by the exam's term id. The id alone shows if the term has gone.">
+            <p>{exam.termName ? <b>{exam.termName}</b> : <span className="muted">no term of that id any more</span>} <span className="mono muted">{exam.termDocsId}</span></p>
+          </Card>
+
+          <Card title="Grading scheme" description="The scheme the exam grades on, when it has one.">
+            <p>{exam.gradingSchemeName
+              ? <><b>{exam.gradingSchemeName}</b> <span className="mono muted">{exam.gradingSchemeDocsId}</span></>
+              : <span className="muted">none — the exam names no scheme</span>}</p>
+          </Card>
+
           <Card title={`Papers — ${data.paperTotal}`} description="Every paper of the exam, by status.">
             <p>
               {Object.entries(data.papersByStatus).map(([status, count]) => (
+                <span key={status}><Badge>{status}</Badge> {count}{'  '}</span>
+              ))}
+            </p>
+          </Card>
+
+          <Card title={`Marks — ${data.markTotal}`} description="Every mark entered for the exam, by status.">
+            <p>
+              {Object.entries(data.marksByStatus).map(([status, count]) => (
                 <span key={status}><Badge>{status}</Badge> {count}{'  '}</span>
               ))}
             </p>
@@ -205,6 +232,9 @@ export default function ExamDetail() {
                 <Select value={filterStatus} options={['', 'DRAFT', 'SCHEDULED', 'PUBLISHED', 'COMPLETED', 'CANCELLED']} onChange={setFilterStatus} />
               </Field>
             </div>
+            {sheet ? (
+              <p className="muted">Exam: <b>{sheet.examName}</b> · <span className="mono">{sheet.startDate}</span> to <span className="mono">{sheet.endDate}</span></p>
+            ) : null}
             {sheetProblem ? (
               <pre className="resp-body">{sheetProblem.bodyJson?.message ?? sheetProblem.bodyText}</pre>
             ) : !sheet || sheet.papers.length === 0 ? (
@@ -213,28 +243,38 @@ export default function ExamDetail() {
               <div className="table-scroll">
                 <table className="data-table">
                   <thead>
-                    <tr><th>Date</th><th>Time</th><th>Class</th><th>Section</th><th>Subject</th><th>Part</th><th>Marks</th><th>Rooms (seats, invigilators)</th><th>Status</th><th /></tr>
+                    {/* ONE ROW PER PAPER, COLUMNS GROUPED BY COLLECTION in the order #11 reads
+                        them: the paper (exam_schedules), the class and subject names
+                        (school_classes), the rooms (rooms), the invigilators (staff). */}
+                    <GroupHead groups={[['Paper', 6], ['Class', 2], ['Rooms', 1], ['Invigilators', 1], ['', 1]]} />
+                    <tr><th>Date</th><th>Time</th><th>Section</th><th>Part</th><th>Marks</th><th>Status</th><th>Class</th><th>Subject</th><th>Rooms (seats)</th><th>Invigilators</th><th /></tr>
                   </thead>
                   <tbody>
                     {sheet.papers.map((one) => (
                       <tr key={one.examScheduleDocsId}>
                         <td className="mono">{one.examDate}</td>
                         <td className="mono">{one.startTime}–{one.endTime}</td>
-                        <td>{one.className ?? one.classDocsId}</td>
                         <td>{one.sectionNo}</td>
-                        <td>{one.subjectName ?? one.subjectCode}<div className="mono muted">{one.subjectCode}</div></td>
                         <td>{one.componentName ?? <span className="muted">whole subject</span>}</td>
                         <td>{one.maximumMarks}{one.passingMarks != null ? ` (pass ${one.passingMarks})` : ''}</td>
+                        <td><Badge tone={one.status === 'CANCELLED' ? 'bad' : undefined}>{one.status}</Badge></td>
+                        <td>{one.className ?? one.classDocsId}</td>
+                        <td>{one.subjectName ?? one.subjectCode}<div className="mono muted">{one.subjectCode}</div></td>
                         <td>
                           {one.rooms.length === 0 ? <span className="muted">no rooms yet</span> : one.rooms.map((r) => (
                             <div key={r.roomDocsId}>
                               <b>{r.roomName ?? r.roomDocsId}</b> · {r.seatCount == null ? 'seats not given' : `${r.seatCount} seat${r.seatCount === 1 ? '' : 's'} for the sitting`}
-                              {r.invigilators.length ? ` · ${r.invigilators.map((i) => i.fullName ?? i.staffDocsId).join(', ')}` : ''}
                             </div>
                           ))}
                           {one.rooms.length > 1 ? <div className="muted">{one.totalSeats} seats in all, for the sitting</div> : null}
                         </td>
-                        <td><Badge tone={one.status === 'CANCELLED' ? 'bad' : undefined}>{one.status}</Badge></td>
+                        <td>
+                          {one.rooms.length === 0 ? <span className="muted">—</span> : one.rooms.map((r) => (
+                            <div key={r.roomDocsId}>
+                              {r.invigilators.length ? r.invigilators.map((i) => i.fullName ?? i.staffDocsId).join(', ') : <span className="muted">nobody yet</span>}
+                            </div>
+                          ))}
+                        </td>
                         <td>
                           <Button icon={ChevronRight}
                             onClick={() => navigate(grandchildPath('school', 'academics', 'exams', termId ?? '', 'exams', examId ?? '', 'papers', one.examScheduleDocsId))}>
@@ -273,6 +313,9 @@ export default function ExamDetail() {
                 <Select value={candReason} options={['', 'FEES_DUE', 'ATTENDANCE_SHORTAGE', 'DISCIPLINARY', 'DOCUMENTS_PENDING', 'OTHER']} onChange={setCandReason} />
               </Field>
             </div>
+            {candidates ? (
+              <p className="muted">Exam: <b>{candidates.examName}</b></p>
+            ) : null}
             {candidatesProblem ? (
               <pre className="resp-body">{candidatesProblem.bodyJson?.message ?? candidatesProblem.bodyText}</pre>
             ) : !candidates ? null : (
@@ -291,16 +334,16 @@ export default function ExamDetail() {
                   <div className="table-scroll">
                     <table className="data-table">
                       <thead>
-                        <tr><th>Class</th><th>Section</th><th>Roll</th><th>Name</th><th>Admission no.</th><th>Status</th><th>History</th><th /></tr>
+                        {/* ONE ROW PER CANDIDATE, COLUMNS GROUPED BY COLLECTION in the order #44 reads
+                            them: the class (school_classes), the candidate row (exam_candidates), the
+                            record they were added with (student_academic_records), the child (students). */}
+                        <GroupHead groups={[['Class', 1], ['Candidate', 2], ['Placement', 2], ['Child', 2], ['', 1]]} />
+                        <tr><th>Class</th><th>Status</th><th>History</th><th>Section</th><th>Roll</th><th>Name</th><th>Admission no.</th><th /></tr>
                       </thead>
                       <tbody>
                         {candidates.candidates.map((one) => (
                           <tr key={one.examCandidateDocsId}>
                             <td>{one.className ?? one.classDocsId ?? '—'}</td>
-                            <td>{one.sectionNo ?? '—'}</td>
-                            <td>{one.rollNo ?? '—'}</td>
-                            <td>{one.fullName ?? one.studentDocsId}</td>
-                            <td>{one.admissionNo ?? '—'}</td>
                             <td>
                               <Badge>{one.status}</Badge>
                               {one.debarmentReason ? <div className="muted">{one.debarmentReason}{one.debarmentNote ? ` — ${one.debarmentNote}` : ''}</div> : null}
@@ -310,6 +353,10 @@ export default function ExamDetail() {
                                 <div key={index} className="muted">{change.status}{change.reason ? ` (${change.reason})` : ''} · {readableDateTime(change.changedAt)}</div>
                               ))}
                             </td>
+                            <td>{one.sectionNo ?? '—'}</td>
+                            <td>{one.rollNo ?? '—'}</td>
+                            <td>{one.fullName ?? one.studentDocsId}</td>
+                            <td>{one.admissionNo ?? '—'}</td>
                             <td>
                               <div className="picker-pair">
                                 <Button onClick={() => setDebarring(one)}>Debar</Button>
@@ -349,6 +396,9 @@ export default function ExamDetail() {
                   <div className="table-scroll">
                     <table className="data-table">
                       <thead>
+                        {/* TWO COLLECTIONS: the paper (exam_schedules), then its marks counted per status
+                            (student_marks). The stage is worked out from both. */}
+                        <GroupHead groups={[['Paper', 5], ['Marks', 5], ['', 2]]} />
                         <tr><th>Date</th><th>Class</th><th>Section</th><th>Subject</th><th>Paper</th><th>Sat</th><th>Entered</th><th>Not entered</th><th>Draft</th><th>Published</th><th>Stage</th><th /></tr>
                       </thead>
                       <tbody>
@@ -381,13 +431,6 @@ export default function ExamDetail() {
             )}
           </Card>
 
-          <Card title={`Marks — ${data.markTotal}`} description="Every mark entered for the exam, by status.">
-            <p>
-              {Object.entries(data.marksByStatus).map(([status, count]) => (
-                <span key={status}><Badge>{status}</Badge> {count}{'  '}</span>
-              ))}
-            </p>
-          </Card>
         </>
       ) : null}
 

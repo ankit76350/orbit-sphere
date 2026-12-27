@@ -383,9 +383,10 @@ Activating a trial addresses it as `current`, because a subscription number is
 
 ### School › Plans › Subscription
 
-Two reads answering different questions, so two cards: `/subscription` is the bill,
-`/subscription/entitlements` is what the rest of the product asks before letting the school use
-anything.
+Two reads answering different questions: `/subscription` is the bill,
+`/subscription/feature-access` is what the rest of the product asks before letting the school use
+anything. Each reads the subscription and the plan, so each is shown as two sections — the
+subscription's half, then the plan's (see *Screens: one section per collection*).
 
 **It is deliberately less than the platform sees.** The platform's read of the same subscription
 carries the plan's list price, the gateway's customer reference and the negotiated limit
@@ -407,6 +408,22 @@ even though both features are in the plan.
 Its `note` is the school's, not the platform's: *"The current period ended on … Talk to us to
 carry on."* The platform's note on the same subscription explains that nothing marks a
 subscription expired yet — true, useful internally, and not something to tell a customer.
+
+## Screens: one section per collection
+
+When a `GET` answers with data from two or more backend collections, the screen shows it as
+**one section per collection**, never blended into one card. The order is parent first: the
+thing that was clicked on top, then the row that belongs to it, then the thing that row points
+at. Each section is titled by what it is in plain words — School, Subscription, Plan, Account,
+Memberships — not by the collection's name. A list keeps one row per record but groups its
+columns in the same parent-first order, with a group header row saying which columns are whose.
+Which collections are in play, and in which order, is the list under the endpoint's section in
+the backend module README (`- [`collection`](…) — *reads*: …`).
+
+The worked example is `GET /platform/schools/{id}/subscription` (plans #27): a **School**
+section on top, then a **Subscription** section with the `school_subscriptions` fields, then a
+**Plan** section with the `plan_definitions` fields, the features table included. Settled
+2026-12-27, and it applies to the web app too.
 
 ## What comes next
 

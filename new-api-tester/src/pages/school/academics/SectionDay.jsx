@@ -5,6 +5,7 @@ import EndpointTag from '../../../components/EndpointTag.jsx'
 import Select from '../../../components/ui/Select.jsx'
 import { Badge, Button, Card, Empty, Field, Input } from '../../../components/ui/Kit.jsx'
 import NoSchoolChosen from '../NoSchoolChosen.jsx'
+import { GroupHead } from './collections.jsx'
 
 /**
  * One section's day: /school-academics/timetable/section-day
@@ -178,73 +179,99 @@ export default function SectionDay() {
       ) : null}
 
       {day ? (
-        <Card
-          title={`${day.className ?? 'Class'} · section ${day.sectionNo}`}
-          description="Earliest first — a real order here, because a section cannot be in two places at once. #7 returns the whole school as stored, and says why."
-          action={
-            <div className="btn-row">
-              <Badge>{day.entryCount} periods</Badge>
-              <Badge>{day.lessonCount} lessons</Badge>
-              <Badge>{day.teacherCount} staff</Badge>
-            </div>
-          }
-        >
-          {rows.length === 0 ? (
-            <Empty
-              title="Nothing scheduled for this section"
-              description="A 200, not a 404 — the day exists and this section is simply free. The day-level 404s belong to the date, not to the section."
-            />
-          ) : (
+        <>
+          {/* ONE SECTION PER COLLECTION, PARENT FIRST — #8 reads the section (school_classes),
+              then the day's periods for it (daily_timetables), then the teachers those periods
+              name (staff). The section was asked for, so it is on top. */}
+          <Card
+            title={`${day.className ?? 'Class'} · section ${day.sectionNo}`}
+            description="The section the day was read for, resolved in the year named above."
+          >
             <div className="table-scroll">
               <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Period</th>
-                    <th>Time</th>
-                    <th>Slot</th>
-                    <th>Subject</th>
-                    <th>Teacher</th>
-                    <th>Label</th>
-                    <th>Room id</th>
-                    <th>Entry id</th>
-                  </tr>
-                </thead>
                 <tbody>
-                  {rows.map((entry) => (
-                    <tr key={entry.timetableEntryId}>
-                      <td><span className="mono">{entry.periodCode}</span></td>
-                      <td>{entry.startTime} – {entry.endTime}</td>
-                      <td><Badge>{entry.slotType}</Badge></td>
-                      <td>
-                        {entry.subjectName || entry.subjectCode || <span className="muted">—</span>}
-                        {entry.subjectName && entry.subjectCode
-                          ? <div className="muted mono">{entry.subjectCode}</div> : null}
-                      </td>
-                      <td>
-                        {entry.teacherName || entry.teacherDocsId
-                          || <span className="muted">—</span>}
-                      </td>
-                      <td>{entry.slotLabel || <span className="muted">—</span>}</td>
-                      <td>
-                        {entry.roomDocsId
-                          ? <span className="mono">{entry.roomDocsId}</span>
-                          : <span className="muted">—</span>}
-                      </td>
-                      <td><span className="muted mono">{entry.timetableEntryId}</span></td>
-                    </tr>
-                  ))}
+                  <tr><th>Class</th><td>{day.className ?? <span className="muted">unknown</span>} <span className="mono muted">{day.classDocsId}</span></td></tr>
+                  <tr><th>Section</th><td>{day.sectionNo}</td></tr>
+                  <tr><th>Year</th><td><span className="mono">{day.academicYear}</span></td></tr>
                 </tbody>
               </table>
             </div>
-          )}
-          <p className="muted">
-            <Info size={12} /> <b>The subject name follows the section, not just the code.</b> One
-            created without a <span className="mono">sectionNo</span> is class-wide; one created
-            with it belongs to that section alone — so two sections under one code get two
-            different names.
-          </p>
-          <p className="muted">{day.nextStep}</p>
-        </Card>
+          </Card>
+
+          <Card
+            title={`The day — ${day.date}`}
+            description="Earliest first — a real order here, because a section cannot be in two places at once. #7 returns the whole school as stored, and says why."
+            action={
+              <div className="btn-row">
+                <Badge>{day.entryCount} periods</Badge>
+                <Badge>{day.lessonCount} lessons</Badge>
+                <Badge>{day.teacherCount} staff</Badge>
+              </div>
+            }
+          >
+            <p className="muted">
+              Timetable <span className="mono">{day.dailyTimetableDocsId}</span> · {day.entryCount} periods, {day.lessonCount} of them lessons, {day.teacherCount} staff
+            </p>
+            {rows.length === 0 ? (
+              <Empty
+                title="Nothing scheduled for this section"
+                description="A 200, not a 404 — the day exists and this section is simply free. The day-level 404s belong to the date, not to the section."
+              />
+            ) : (
+              <div className="table-scroll">
+                <table className="data-table">
+                  <thead>
+                    {/* ONE ROW PER PERIOD, COLUMNS GROUPED BY COLLECTION: the period as stored,
+                        then the subject name the class resolves its code to, then the teacher. */}
+                    <GroupHead groups={[['Period', 7], ['Class', 1], ['Teacher', 1]]} />
+                    <tr>
+                      <th>Period</th>
+                      <th>Time</th>
+                      <th>Slot</th>
+                      <th>Label</th>
+                      <th>Subject code</th>
+                      <th>Room id</th>
+                      <th>Entry id</th>
+                      <th>Subject</th>
+                      <th>Teacher</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((entry) => (
+                      <tr key={entry.timetableEntryId}>
+                        <td><span className="mono">{entry.periodCode}</span></td>
+                        <td>{entry.startTime} – {entry.endTime}</td>
+                        <td><Badge>{entry.slotType}</Badge></td>
+                        <td>{entry.slotLabel || <span className="muted">—</span>}</td>
+                        <td>{entry.subjectCode ? <span className="mono">{entry.subjectCode}</span> : <span className="muted">—</span>}</td>
+                        <td>
+                          {entry.roomDocsId
+                            ? <span className="mono">{entry.roomDocsId}</span>
+                            : <span className="muted">—</span>}
+                        </td>
+                        <td><span className="muted mono">{entry.timetableEntryId}</span></td>
+                        <td>{entry.subjectName || <span className="muted">—</span>}</td>
+                        <td>
+                          {entry.teacherName || entry.teacherDocsId
+                            || <span className="muted">—</span>}
+                          {entry.teacherName
+                            ? <div className="muted mono">{entry.teacherDocsId}</div> : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="muted">
+              <Info size={12} /> <b>The subject name follows the section, not just the code.</b> One
+              created without a <span className="mono">sectionNo</span> is class-wide; one created
+              with it belongs to that section alone — so two sections under one code get two
+              different names.
+            </p>
+            <p className="muted">{day.nextStep}</p>
+          </Card>
+        </>
       ) : null}
 
       <Card title="Before this ships">

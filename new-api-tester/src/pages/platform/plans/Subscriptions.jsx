@@ -234,6 +234,7 @@ export default function Subscriptions() {
       ) : subscription ? (
         <TheSubscription
           subscription={subscription}
+          school={school}
           schoolId={schoolId}
           onEdit={() => setEditing(true)}
           onChangePlan={() => setChangingPlan(true)}
@@ -577,14 +578,9 @@ function SubscriptionHistory({ schoolId }) {
               <span className="toolbar-spacer" />
               <span className="muted">{row.billingCycle}</span>
             </div>
+            {/* ONE ROW, GROUPED BY COLLECTION: the subscription's own fields first, then the
+                plan it points at, last — the same order the detail above uses. */}
             <div className="stack" style={{ padding: '10px 12px', gap: 6 }}>
-              <span>
-                <strong>{row.planCode ?? '—'}</strong>
-                {row.planName ? ` · ${row.planName}` : ''}
-                {row.planCode === null
-                  ? ' · the plan this points at has been deleted, so its name cannot be shown'
-                  : ''}
-              </span>
               <span className="muted">
                 {readableDateTime(row.currentPeriodStart)} → {readableDateTime(row.currentPeriodEnd)}
                 {' · '}{money(row.contractedPrice, row.currencyCode)}
@@ -592,6 +588,14 @@ function SubscriptionHistory({ schoolId }) {
               {row.reasonForChanges
                 ? <span className="muted">“{row.reasonForChanges}”</span>
                 : null}
+              <span>
+                <span className="muted">plan </span>
+                <strong>{row.planCode ?? '—'}</strong>
+                {row.planName ? ` · ${row.planName}` : ''}
+                {row.planCode === null
+                  ? ' · the plan this points at has been deleted, so its name cannot be shown'
+                  : ''}
+              </span>
             </div>
           </div>
         ))}
@@ -891,8 +895,12 @@ function SubscriptionTrail({ schoolId }) {
         {rows.map((row) => {
           const planMoved = row.previousPlanCode !== row.newPlanCode
           return (
+            // ONE ROW, GROUPED BY COLLECTION, PARENT FIRST: the subscription the trail is of
+            // (school_subscriptions), then the history row itself, then the plans it names
+            // (plan_definitions) last.
             <div className="resp" key={row.historyId}>
               <div className="resp-head">
+                <span className="mono">{row.subscriptionNo}</span>
                 <Badge tone={EVENT_TONE[row.eventType]}>{row.eventType}</Badge>
                 <strong>
                   {row.previousStatus ?? 'nothing'} → {row.newStatus}
@@ -905,8 +913,15 @@ function SubscriptionTrail({ schoolId }) {
                   took effect {readableDateTime(row.effectiveAt)}
                   {' · recorded '}{readableDateTime(row.recordedAt)}
                 </span>
+                {row.reason ? <span>“{row.reason}”</span> : <span className="muted">no reason was given</span>}
+                <span className="muted">
+                  who: {row.performedByDocsId
+                    ?? 'not recorded — nothing populates performedByDocsId yet, so the source above is the only answer the record holds'}
+                  {row.sourceEventId ? ` · event ${row.sourceEventId}` : ''}
+                </span>
                 {planMoved ? (
                   <span>
+                    <span className="muted">plan </span>
                     <strong>{row.previousPlanCode ?? '—'}</strong>
                     {' → '}
                     <strong>{row.newPlanCode ?? '—'}</strong>
@@ -920,14 +935,6 @@ function SubscriptionTrail({ schoolId }) {
                     {row.newPlanName ? ` · ${row.newPlanName}` : ''}
                   </span>
                 )}
-                {row.reason ? <span>“{row.reason}”</span> : <span className="muted">no reason was given</span>}
-                <span className="muted">
-                  {row.subscriptionNo}
-                  {' · who: '}
-                  {row.performedByDocsId
-                    ?? 'not recorded — nothing populates performedByDocsId yet, so the source above is the only answer the record holds'}
-                  {row.sourceEventId ? ` · event ${row.sourceEventId}` : ''}
-                </span>
               </div>
             </div>
           )
@@ -978,7 +985,14 @@ function WhatTheSaleDid({ aftermath, onDismiss }) {
 
 /* -------------------------------------------------------------- what the school is on */
 
-function TheSubscription({ subscription, schoolId, onEdit, onChangePlan, onRenew, renewing,
+/**
+ * ONE SECTION PER COLLECTION, PARENT FIRST. #27 reads three collections and the response blends
+ * them into one object, so the screen separates them again: the SCHOOL that was picked on top,
+ * then the SUBSCRIPTION row that belongs to it, then the PLAN that row points at — features
+ * included, because they live on the plan. Each section is titled by what it is, not by the
+ * collection's name. Settled 2026-12-27; see "Screens: one section per collection" in README.md.
+ */
+function TheSubscription({ subscription, school, schoolId, onEdit, onChangePlan, onRenew, renewing,
   onSuspendOrResume, pausing, onEnd, ending }) {
   const s = subscription
   const renewRefusal = whyRenewWouldRefuse(s)
@@ -987,9 +1001,46 @@ function TheSubscription({ subscription, schoolId, onEdit, onChangePlan, onRenew
   const editRefusal = whyEditWouldRefuse(s)
   return (
     <>
+      {/* THE SCHOOL — `schools`. The parent: it is what was picked, and the subscription below
+          belongs to it. Its name and zone come from the school's own read, made beside #27. */}
+      <Card
+        title="The school"
+        description="The school this subscription belongs to."
+        action={<EndpointTag id="get-school" name="The school" pathParams={{ id: schoolId }} />}
+      >
+        <dl className="dl">
+          <div>
+            <span className="dl-term">Name</span>
+            <span className="dl-value" data-empty={!school?.schoolName}>{school?.schoolName}</span>
+          </div>
+          <div>
+            <span className="dl-term">Subdomain</span>
+            <span className="dl-value mono" data-empty={!school?.subdomain}>{school?.subdomain}</span>
+          </div>
+          <div>
+            <span className="dl-term">Status</span>
+            <span className="dl-value" data-empty={!school?.status}>
+              {school?.status ? <Badge>{school.status}</Badge> : null}
+            </span>
+          </div>
+          <div>
+            <span className="dl-term">Time zone</span>
+            <span className="dl-value mono" data-empty={!school?.defaultTimeZone}>
+              {school?.defaultTimeZone}
+            </span>
+          </div>
+          <div>
+            <span className="dl-term">School id</span>
+            <span className="dl-value mono">{s.schoolId ?? schoolId}</span>
+          </div>
+        </dl>
+      </Card>
+
+      {/* THE SUBSCRIPTION — `school_subscriptions`. The row itself: its number, status, period,
+          price and the limits it grants. Nothing of the plan's here beyond the id it points at. */}
       <Card
         title="The subscription"
-        description={`${s.planName} — ${s.planCode}`}
+        description="What this school is on now — the current row in school_subscriptions."
         action={<EndpointTag id="get-subscription" name="The subscription" pathParams={{ id: schoolId }} />}
       >
         <div className="stack">
@@ -1009,13 +1060,7 @@ function TheSubscription({ subscription, schoolId, onEdit, onChangePlan, onRenew
               <span className="dl-value">
                 <Badge tone={STATUS_TONE[s.status]}>{s.status}</Badge>
                 {s.periodEnded ? <Badge tone="bad">period ended</Badge> : null}
-              </span>
-            </div>
-            <div>
-              <span className="dl-term">Plan</span>
-              <span className="dl-value">
-                <span className="mono">{s.planCode}</span>
-                {s.planRetired ? <>{' '}<Badge>retired</Badge></> : null}
+                {s.current ? <Badge tone="good">current</Badge> : null}
               </span>
             </div>
             <div>
@@ -1023,10 +1068,8 @@ function TheSubscription({ subscription, schoolId, onEdit, onChangePlan, onRenew
               <span className="dl-value">
                 {money(s.contractedPrice, s.currencyCode)}
                 {/* The gap between the two is a discount, and a discount is what somebody rings
-                    up about — so both are shown whenever they differ. */}
-                {s.hasDiscount ? (
-                  <span className="muted"> list {money(s.planListPrice, s.currencyCode)}</span>
-                ) : null}
+                    up about — so it is flagged here, and the list price is on the plan below. */}
+                {s.hasDiscount ? <>{' '}<Badge tone="brand">discounted</Badge></> : null}
               </span>
             </div>
             <div>
@@ -1058,12 +1101,24 @@ function TheSubscription({ subscription, schoolId, onEdit, onChangePlan, onRenew
               </span>
             </div>
             <div>
-              <span className="dl-term">Limits</span>
+              <span className="dl-term">Limits in force</span>
               <span className="dl-value">
+                {/* The override when there is one, the plan's figure otherwise — which is what
+                    the API resolves, and the badge says when it is the former. */}
                 {s.maxStudents} students · {s.maxUsers} users
                 {s.hasLimitOverrides ? <Badge tone="brand">negotiated</Badge> : null}
               </span>
             </div>
+            <div>
+              <span className="dl-term">Plan it points at</span>
+              <span className="dl-value mono">{s.planDefinitionDocsId}</span>
+            </div>
+            {s.billingCustomerReference ? (
+              <div>
+                <span className="dl-term">Gateway customer</span>
+                <span className="dl-value mono">{s.billingCustomerReference}</span>
+              </div>
+            ) : null}
             {/* Why it looks the way it does, from the last edit. Only shown when there is one:
                 an empty row would suggest the field means "never edited", when in fact an edit
                 with no reason given clears it. */}
@@ -1207,10 +1262,42 @@ function TheSubscription({ subscription, schoolId, onEdit, onChangePlan, onRenew
         </div>
       </Card>
 
+      {/* THE PLAN — `plan_definitions`. What the subscription points at: its code, name, status,
+          list price and the features it includes, which is what this school may use. */}
       <Card
-        title="What this school may use"
-        description={`${plural(s.featureCount, 'feature')} on the plan it is on.`}
+        title="The plan"
+        description={`${s.planName} — ${plural(s.featureCount, 'feature')} on the plan this school is on.`}
+        action={<EndpointTag id="get-subscription" name="The plan" pathParams={{ id: schoolId }} />}
       >
+        <dl className="dl" style={{ marginBottom: 14 }}>
+          <div>
+            <span className="dl-term">Code</span>
+            <span className="dl-value">
+              <span className="mono">{s.planCode}</span>
+              {s.planRetired ? <>{' '}<Badge>retired</Badge></> : null}
+            </span>
+          </div>
+          <div>
+            <span className="dl-term">Name</span>
+            <span className="dl-value">{s.planName}</span>
+          </div>
+          <div>
+            <span className="dl-term">Status</span>
+            <span className="dl-value" data-empty={!s.planStatus}>
+              {s.planStatus ? <Badge tone={s.planStatus === 'PUBLISHED' ? 'good' : undefined}>{s.planStatus}</Badge> : null}
+            </span>
+          </div>
+          <div>
+            <span className="dl-term">List price</span>
+            <span className="dl-value">
+              {money(s.planListPrice, s.currencyCode)}
+              {/* Both prices are shown whenever they differ: the gap is the discount. */}
+              {s.hasDiscount ? (
+                <span className="muted"> — this school pays {money(s.contractedPrice, s.currencyCode)}</span>
+              ) : null}
+            </span>
+          </div>
+        </dl>
         {(s.features ?? []).length === 0 ? (
           <Empty
             title="No features on this plan"

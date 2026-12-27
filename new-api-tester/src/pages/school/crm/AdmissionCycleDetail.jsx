@@ -365,18 +365,28 @@ export default function AdmissionCycleDetail() {
             ) : (
               <>
                 <div className="table-scroll">
+                  {/* ONE ROW PER SEAT ROW, COLUMNS GROUPED BY COLLECTION, PARENT FIRST: what the
+                      round stores (admission_cycles.capacities), then the class the row points
+                      at (school_classes) — the name is resolved, so it is the last group. */}
                   <table className="data-table">
                     <thead>
                       <tr>
-                        <th>Class</th>
+                        <th colSpan={3}>Seat row on the round</th>
+                        <th>The class</th>
+                      </tr>
+                      <tr>
+                        <th>Class id</th>
                         <th className="num">Seats</th>
                         <th className="num">Reserved</th>
-                        <th>Class id</th>
+                        <th>Name</th>
                       </tr>
                     </thead>
                     <tbody>
                       {seats.map((seat) => (
                         <tr key={seat.classDocsId}>
+                          <td><span className="mono muted">{seat.classDocsId}</span></td>
+                          <td className="num">{seat.totalSeats}</td>
+                          <td className="num">{seat.reservedSeats}</td>
                           {/* A MISSING NAME IS MARKED, NOT TIDIED AWAY. #6 leaves it absent when
                               the class is gone, and that is a cycle holding seats for a class the
                               school no longer has — worth seeing, not worth hiding. */}
@@ -387,9 +397,6 @@ export default function AdmissionCycleDetail() {
                                 no such class
                               </Badge>}
                           </td>
-                          <td className="num">{seat.totalSeats}</td>
-                          <td className="num">{seat.reservedSeats}</td>
-                          <td><span className="mono muted">{seat.classDocsId}</span></td>
                         </tr>
                       ))}
                     </tbody>
@@ -1238,10 +1245,19 @@ function Capacity({ cycle }) {
       ) : (
         <>
           <div className="table-scroll">
+            {/* ONE ROW PER CLASS, COLUMNS GROUPED BY COLLECTION, PARENT FIRST: the seat row the
+                round stores (admission_cycles), then what is counted from the applications
+                (admission_applications) — Available is seats against those counts, so it sits
+                with them — then the class the row points at (school_classes), last. */}
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Class</th>
+                  <th colSpan={4}>Seat row on the round</th>
+                  <th colSpan={6}>Counted from the applications</th>
+                  <th>The class</th>
+                </tr>
+                <tr>
+                  <th>Class id</th>
                   <th className="num">Seats</th>
                   <th className="num">Held</th>
                   <th className="num">Open</th>
@@ -1251,16 +1267,13 @@ function Capacity({ cycle }) {
                   <th className="num">Accepted</th>
                   <th className="num">Committed</th>
                   <th className="num">Available</th>
+                  <th>Name</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((one) => (
                   <tr key={one.classDocsId}>
-                    <td>
-                      {one.className ?? <span className="muted">no such class</span>}
-                      <br />
-                      <span className="mono muted">{one.classDocsId}</span>
-                    </td>
+                    <td><span className="mono muted">{one.classDocsId}</span></td>
                     <td className="num">{one.totalSeats}</td>
                     <td className="num">{one.reservedSeats}</td>
                     <td className="num">{one.openSeats}</td>
@@ -1274,6 +1287,7 @@ function Capacity({ cycle }) {
                         ? <Badge tone="bad">{one.freeSeats}</Badge>
                         : one.freeSeats}
                     </td>
+                    <td>{one.className ?? <span className="muted">no such class</span>}</td>
                   </tr>
                 ))}
                 {data?.total ? (
@@ -1292,6 +1306,7 @@ function Capacity({ cycle }) {
                         ? <Badge tone="bad">{data.total.freeSeats}</Badge>
                         : <b>{data.total.freeSeats}</b>}
                     </td>
+                    <td />
                   </tr>
                 ) : null}
               </tbody>

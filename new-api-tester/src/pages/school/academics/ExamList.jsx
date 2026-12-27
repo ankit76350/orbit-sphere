@@ -6,6 +6,7 @@ import EndpointTag from '../../../components/EndpointTag.jsx'
 import Select from '../../../components/ui/Select.jsx'
 import { Badge, Button, Card, Empty, Field, Input, Modal } from '../../../components/ui/Kit.jsx'
 import { childPath } from '../../../paths.js'
+import { GroupHead } from './collections.jsx'
 
 /**
  * The exam list, shared by the "All exams" tab and a term's page — #6, with filters and paging,
@@ -17,6 +18,9 @@ import { childPath } from '../../../paths.js'
  * NOTHING IS DISABLED — dates the wrong way round are 400 INVALID_DATE_RANGE, dates outside the
  * term are 409 EXAM_DATES_OUTSIDE_TERM, and a name already used this year (any case) is 409
  * EXAM_NAME_TAKEN.
+ *
+ * ONE ROW PER EXAM, COLUMNS GROUPED BY COLLECTION — #6 reads five, so each row runs exam · term ·
+ * scheme · papers, the order the README lists them (see collections.jsx).
  */
 
 const EXAM_TYPES = ['UNIT_TEST', 'FORMATIVE', 'SUMMATIVE', 'MIDTERM', 'FINAL', 'PRACTICAL',
@@ -133,22 +137,26 @@ export default function ExamList({ termId = '', reloadKey = 0 }) {
           <div className="table-scroll">
             <table className="data-table">
               <thead>
+                {/* ONE ROW PER EXAM, COLUMNS GROUPED BY COLLECTION in the order #6 reads them: the
+                    exam (exams), its term's name (academic_terms), its scheme's name
+                    (grading_schemes), its papers counted (exam_schedules). */}
+                <GroupHead groups={[['Exam', 5], ...(!termId ? [['Term', 1]] : []), ['Scheme', 1], ['Papers', 1], ['', 1]]} />
                 <tr>
-                  <th>Name</th>{!termId ? <th>Term</th> : null}<th>Type</th><th>Dates</th>
-                  <th>Weight</th><th>Scheme</th><th>Papers</th><th>Status</th><th />
+                  <th>Name</th><th>Type</th><th>Dates</th><th>Weight</th><th>Status</th>
+                  {!termId ? <th>Term</th> : null}<th>Scheme</th><th>Papers</th><th />
                 </tr>
               </thead>
               <tbody>
                 {rows.map((one) => (
                   <tr key={one.examDocsId}>
                     <td><b>{one.name}</b><div className="mono muted">{one.examDocsId}</div></td>
-                    {!termId ? <td>{one.termName ?? <span className="mono muted">{one.termDocsId}</span>}</td> : null}
                     <td>{one.examType}</td>
                     <td><span className="mono">{one.startDate}</span> to <span className="mono">{one.endDate}</span></td>
                     <td>{one.weightPercent != null ? `${one.weightPercent}%` : <span className="muted">—</span>}</td>
+                    <td><Badge>{one.status}</Badge></td>
+                    {!termId ? <td>{one.termName ?? <span className="mono muted">{one.termDocsId}</span>}</td> : null}
                     <td>{one.gradingSchemeName ?? <span className="muted">—</span>}</td>
                     <td>{one.paperCount}</td>
-                    <td><Badge>{one.status}</Badge></td>
                     <td>
                       {/* The exam's page hangs off its own term's, whichever tab it was opened from. */}
                       <Button icon={ChevronRight}

@@ -86,10 +86,14 @@ function CurrentSubscription({ subscription, none, loading }) {
 
   const s = subscription
 
+  // ONE SECTION PER COLLECTION, PARENT FIRST: the school's own profile is the cards above, then
+  // the SUBSCRIPTION row (`school_subscriptions`), then the PLAN it points at
+  // (`plan_definitions`) — the same order School › Plans › Subscription uses, in miniature.
   return (
+    <>
     <Card
-      title="What this school is paying for"
-      description={s.planName}
+      title="The subscription"
+      description="What this school is paying for."
       action={
         <div className="btn-row">
           <Link className="btn" to={screenPath('school', 'plans', 'subscription')}>
@@ -153,6 +157,24 @@ function CurrentSubscription({ subscription, none, loading }) {
         </p>
       ) : null}
     </Card>
+
+    <Card
+      title="The plan"
+      description="What the subscription is on. Its features, and what this school may use of them, are on the full view."
+      action={<EndpointTag id="get-my-subscription" name="The plan" />}
+    >
+      <dl className="dl">
+        <div>
+          <span className="dl-term">Name</span>
+          <span className="dl-value">{s.planName}</span>
+        </div>
+        <div className="dl-wide">
+          <span className="dl-term">Description</span>
+          <span className="dl-value" data-empty={!s.planDescription}>{s.planDescription}</span>
+        </div>
+      </dl>
+    </Card>
+    </>
   )
 }
 

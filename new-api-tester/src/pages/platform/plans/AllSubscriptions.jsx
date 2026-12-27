@@ -283,6 +283,10 @@ export default function AllSubscriptions() {
         />
       ) : null}
 
+      {/* ONE ROW PER BILLING PERIOD, GROUPED BY COLLECTION, PARENT FIRST. The head is the
+          SCHOOL (`schools`) — the thing each row is about; the body is the SUBSCRIPTION row
+          itself (`school_subscriptions`), then the PLAN it points at (`plan_definitions`) last.
+          Same order as the detail on the Subscriptions screen. */}
       {rows.map((row) => (
         <div className="resp" key={row.subscriptionId}>
           <div className="resp-head">
@@ -293,28 +297,32 @@ export default function AllSubscriptions() {
               ? <Badge tone={SCHOOL_TONE[row.schoolStatus]}>school {row.schoolStatus}</Badge>
               : null}
             <span className="toolbar-spacer" />
-            <Badge tone={SUBSCRIPTION_TONE[row.status]}>{row.status}</Badge>
-            {row.current ? <Badge tone="good">current</Badge> : null}
-            {row.periodEnded ? <Badge tone="bad">period ended</Badge> : null}
+            <span className="muted mono" title="paste this into #28 to see this school on its own">
+              {row.schoolId}
+            </span>
           </div>
           <div className="stack" style={{ padding: '10px 12px', gap: 6 }}>
-            <span>
-              <strong>{row.planCode ?? '—'}</strong>
-              {row.planName ? ` · ${row.planName}` : ''}
-              {row.planCode === null
-                ? ' · the plan this points at has been deleted, so its name cannot be shown'
-                : ''}
-              {' · '}{row.billingCycle}
-              {row.autoRenew ? ' · auto-renews' : ' · does not auto-renew'}
+            <span className="toolbar" style={{ gap: 6 }}>
+              <strong className="mono">{row.subscriptionNo}</strong>
+              <Badge tone={SUBSCRIPTION_TONE[row.status]}>{row.status}</Badge>
+              {row.current ? <Badge tone="good">current</Badge> : null}
+              {row.periodEnded ? <Badge tone="bad">period ended</Badge> : null}
+              <span className="muted">
+                {row.billingCycle}
+                {row.autoRenew ? ' · auto-renews' : ' · does not auto-renew'}
+              </span>
             </span>
             <span className="muted">
               {readableDateTime(row.currentPeriodStart)} → {readableDateTime(row.currentPeriodEnd)}
               {' · '}{money(row.contractedPrice, row.currencyCode)}
             </span>
-            <span className="muted">
-              {row.subscriptionNo}
-              {' · school '}{row.schoolId}
-              {' — paste that into #28 to see this school on its own'}
+            <span>
+              <span className="muted">plan </span>
+              <strong>{row.planCode ?? '—'}</strong>
+              {row.planName ? ` · ${row.planName}` : ''}
+              {row.planCode === null
+                ? ' · the plan this points at has been deleted, so its name cannot be shown'
+                : ''}
             </span>
           </div>
         </div>

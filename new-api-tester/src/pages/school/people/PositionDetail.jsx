@@ -110,27 +110,84 @@ export default function PositionDetail() {
         <Button icon={RefreshCw} onClick={load} busy={loading}>Refresh</Button>
       </div>
 
+      {/* ONE SECTION PER COLLECTION, PARENT FIRST. #53 reads three: the SEAT (staff_positions),
+          the current EMPLOYMENT RECORDS naming it, and the STAFF those records point at. So the
+          seat's own fields are here; the count and the holders are the card below, where each
+          row carries the record's columns first and the person's last. */}
+      <Card
+        title="The seat"
+        description="What is stored on the position itself: its title, unit, line, approved headcount and status."
+        action={
+          <div className="btn-row">
+            <EndpointTag id="get-position" />
+            <Badge>{data?.approvedHeadcount ?? '—'} approved</Badge>
+            <Badge tone={data?.active ? 'good' : undefined}>
+              {data?.active ? 'active' : 'retired'}
+            </Badge>
+            {data?.teachingPosition ? <Badge tone="brand">teaching</Badge> : null}
+          </div>
+        }
+      >
+        <dl className="dl">
+          <div>
+            <span className="dl-term">Title</span>
+            <span className="dl-value" data-empty={!data?.title}>{data?.title}</span>
+          </div>
+          <div>
+            <span className="dl-term">Department</span>
+            <span className="dl-value" data-empty={!data?.departmentName && !data?.departmentDocsId}>
+              {data?.departmentName ?? null}
+              {data?.departmentDocsId ? <> <span className="muted mono">{data.departmentDocsId}</span></> : null}
+            </span>
+          </div>
+          <div>
+            <span className="dl-term">Reports to</span>
+            <span className="dl-value">
+              {/* RESOLVED BY #53, not by a second request — a detail view is the one place that
+                  turns an id into a name. A seat reporting to nobody carries neither field. */}
+              {data?.reportsToPositionTitle
+                ? <>{data.reportsToPositionTitle} <span className="muted mono">{data.reportsToPositionDocsId}</span></>
+                : <span className="muted">nobody</span>}
+            </span>
+          </div>
+          <div>
+            <span className="dl-term">Approved headcount</span>
+            <span className="dl-value" data-empty={data?.approvedHeadcount == null}>{data?.approvedHeadcount}</span>
+          </div>
+          <div>
+            <span className="dl-term">Teaching</span>
+            <span className="dl-value">{data?.teachingPosition ? 'Yes' : 'No'}</span>
+          </div>
+          <div>
+            <span className="dl-term">Status</span>
+            <span className="dl-value">{data?.active ? 'active' : 'retired'}</span>
+          </div>
+          <div>
+            <span className="dl-term">Position id</span>
+            <span className="dl-value mono" data-empty={!data?.positionDocsId}>{data?.positionDocsId}</span>
+          </div>
+        </dl>
+      </Card>
+
       {/* THE NUMBERS THIS PAGE EXISTS FOR. approvedHeadcount is stored on the seat; filledHeadcount
           is COUNTED from current employment records and never stored, because a counter on the
           position document drifts the first time a writer forgets it. vacancies is floored at
           zero — a negative would read as a seat owing people — and the overflow is overFilled. */}
       <Card
-        title="The headcount"
-        description="Approved is stored on the seat. Filled is counted from current employment records on every call, and never stored."
+        title="Who is in it now"
+        description="Current employment records naming this seat — the filled count is their number, counted on every call and never stored. Longest-serving first, which is the opposite of #19's order and deliberately so."
         action={
           <div className="btn-row">
             <EndpointTag id="get-position" />
-            <Badge>{data?.approvedHeadcount ?? '—'} approved</Badge>
             <Badge tone={data?.filledHeadcount ? 'brand' : undefined}>
               {data?.filledHeadcount ?? 0} filled
             </Badge>
             <Badge tone={data?.vacancies ? 'good' : undefined}>
               {data?.vacancies ?? 0} vacant
             </Badge>
-            <Badge tone={data?.active ? 'good' : undefined}>
-              {data?.active ? 'active' : 'retired'}
+            <Badge tone={holders.length ? 'brand' : undefined}>
+              {holders.length} {holders.length === 1 ? 'holder' : 'holders'}
             </Badge>
-            {data?.teachingPosition ? <Badge tone="brand">teaching</Badge> : null}
           </div>
         }
       >
@@ -164,20 +221,7 @@ export default function PositionDetail() {
             under the approved one, and the seat is in the state its holders imply.
           </p>
         ) : null}
-      </Card>
 
-      <Card
-        title="Who is in it now"
-        description="Current records only — a seat is not a history. Longest-serving first, which is the opposite of #19's order and deliberately so."
-        action={
-          <div className="btn-row">
-            <EndpointTag id="get-position" />
-            <Badge tone={holders.length ? 'brand' : undefined}>
-              {holders.length} {holders.length === 1 ? 'holder' : 'holders'}
-            </Badge>
-          </div>
-        }
-      >
         {holders.length === 0 ? (
           <Empty
             title="Nobody currently holds this position"
@@ -188,16 +232,23 @@ export default function PositionDetail() {
           />
         ) : (
           <div className="table-scroll">
+            {/* ONE ROW PER RECORD, COLUMNS GROUPED BY COLLECTION: the employment record's own
+                fields first (it is the row that belongs to the seat), then the person it points
+                at (staff) last. */}
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Employee no</th>
+                  <th colSpan={5}>Employment record</th>
+                  <th colSpan={2}>The person</th>
+                </tr>
+                <tr>
+                  <th>Since</th>
                   <th>Status</th>
                   <th>Type</th>
-                  <th>Since</th>
                   <th>Manager</th>
                   <th>Record id</th>
+                  <th>Name</th>
+                  <th>Employee no</th>
                 </tr>
               </thead>
               <tbody>
@@ -210,6 +261,19 @@ export default function PositionDetail() {
                     onClick={() => navigate(
                       detailPath('school', 'people', 'staff', one.staffDocsId))}
                   >
+                    <td>{one.effectiveFrom}</td>
+                    <td>
+                      <Badge tone={one.status === 'ACTIVE' ? 'good' : undefined}>
+                        {one.status}
+                      </Badge>
+                    </td>
+                    <td>{one.employmentType ?? <span className="muted">—</span>}</td>
+                    <td>{one.managerDocsId
+                      ? <span className="mono">{one.managerDocsId}</span>
+                      : <span className="muted">nobody</span>}</td>
+                    {/* THE POSTING'S OWN ID, which is what #18 is addressed by — a person has
+                        several records and the URL has to say which. */}
+                    <td><span className="muted mono">{one.employmentDocsId}</span></td>
                     <td>
                       {one.fullName
                         ? one.fullName
@@ -221,19 +285,6 @@ export default function PositionDetail() {
                     <td>{one.employeeNo
                       ? <span className="mono">{one.employeeNo}</span>
                       : <span className="muted">—</span>}</td>
-                    <td>
-                      <Badge tone={one.status === 'ACTIVE' ? 'good' : undefined}>
-                        {one.status}
-                      </Badge>
-                    </td>
-                    <td>{one.employmentType ?? <span className="muted">—</span>}</td>
-                    <td>{one.effectiveFrom}</td>
-                    <td>{one.managerDocsId
-                      ? <span className="mono">{one.managerDocsId}</span>
-                      : <span className="muted">nobody</span>}</td>
-                    {/* THE POSTING'S OWN ID, which is what #18 is addressed by — a person has
-                        several records and the URL has to say which. */}
-                    <td><span className="muted mono">{one.employmentDocsId}</span></td>
                   </tr>
                 ))}
               </tbody>

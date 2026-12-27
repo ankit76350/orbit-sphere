@@ -143,15 +143,23 @@ export default function Offers() {
           />
         ) : (
           <div className="table-scroll">
+            {/* ONE ROW PER OFFER, COLUMNS GROUPED BY COLLECTION, PARENT FIRST: the offer's own
+                fields (admission_offers), then the form it is on (admission_applications), then
+                the class it offers (school_classes) — the order #32 reads them in. */}
             <table className="data-table">
               <thead>
                 <tr>
+                  <th colSpan={4}>The offer</th>
+                  <th>The form</th>
+                  <th>The class</th>
+                </tr>
+                <tr>
                   <th>Offer no</th>
-                  <th>Applicant</th>
-                  <th>Class</th>
                   <th>Status</th>
                   <th>Lapses</th>
                   <th>Answered</th>
+                  <th>Applicant</th>
+                  <th>Offered class</th>
                 </tr>
               </thead>
               <tbody>
@@ -160,12 +168,6 @@ export default function Offers() {
                     onClick={() => navigate(detailPath('school', 'crm', 'applications',
                       one.admissionApplicationDocsId))}>
                     <td className="mono">{one.offerNo}</td>
-                    <td>
-                      {one.applicantName ?? <span className="muted">form is gone</span>}
-                      <br />
-                      <span className="mono muted">{one.applicationNo}</span>
-                    </td>
-                    <td>{one.offeredClassName ?? <span className="muted">class is gone</span>}</td>
                     <td>
                       <Badge tone={TONE[one.status]}>{one.status}</Badge>
                       {lapsed(one) ? <> <Badge tone="bad">lapsed</Badge></> : null}
@@ -179,6 +181,16 @@ export default function Offers() {
                       {one.respondedAt
                         ? `${one.response} · ${readable(one.respondedAt)}`
                         : <span className="muted">not yet</span>}
+                    </td>
+                    <td>
+                      {one.applicantName ?? <span className="muted">form is gone</span>}
+                      <br />
+                      <span className="mono muted">{one.applicationNo}</span>
+                    </td>
+                    <td>
+                      {one.offeredClassName ?? <span className="muted">class is gone</span>}
+                      <br />
+                      <span className="mono muted">{one.offeredClassDocsId}</span>
                     </td>
                   </tr>
                 ))}

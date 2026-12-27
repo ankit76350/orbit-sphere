@@ -332,31 +332,17 @@ export default function ApplicationDetail() {
                 </div>
               </div>
 
-              {orphaned ? (
-                <p className="muted">
-                  <Info size={12} /> <b>This form&rsquo;s round is gone.</b> #25 left the cycle
-                  name, the year and the class name off rather than refusing the read — classes
-                  are stored per academic year, and the year comes from the cycle. The form itself
-                  is intact; the link is not.
-                </p>
-              ) : null}
-
+              {/* THE FORM'S OWN FIELDS ARE IDS. The round and the class they name are other
+                  collections, so what they resolve to is in sections of their own further down
+                  — "The round" right after this card, "The class" after the offers. */}
               <div className="field-grid">
                 <div>
                   <p className="muted">Round</p>
-                  <p>{application.admissionCycleName ?? <span className="muted">not resolved</span>}</p>
-                  <p className="mono muted">{application.admissionCycleDocsId}</p>
-                </div>
-                <div>
-                  <p className="muted">Academic year</p>
-                  <p className="mono">
-                    {application.academicYear ?? <span className="muted">not resolved</span>}
-                  </p>
+                  <p className="mono">{application.admissionCycleDocsId}</p>
                 </div>
                 <div>
                   <p className="muted">Applied class</p>
-                  <p>{application.appliedClassName ?? <span className="muted">not resolved</span>}</p>
-                  <p className="mono muted">{application.appliedClassDocsId}</p>
+                  <p className="mono">{application.appliedClassDocsId}</p>
                 </div>
               </div>
 
@@ -473,6 +459,42 @@ export default function ApplicationDetail() {
             </div>
           </Card>
 
+          {/* THE ROUND — `admission_cycles`, the second collection #25 reads: the two fields it
+              takes off the cycle the form names. Its own section, parent first: the form above,
+              then what the form's admissionCycleDocsId points at. */}
+          <Card
+            title="The round"
+            description="What the form's round resolves to. Read tolerantly: a missing round leaves the name off rather than refusing the read."
+          >
+            <div className="stack">
+              <div className="field-grid">
+                <div>
+                  <p className="muted">Name</p>
+                  <p>{application.admissionCycleName ?? <span className="muted">not resolved</span>}</p>
+                </div>
+                <div>
+                  <p className="muted">Academic year</p>
+                  <p className="mono">
+                    {application.academicYear ?? <span className="muted">not resolved</span>}
+                  </p>
+                </div>
+                <div>
+                  <p className="muted">Round id</p>
+                  <p className="mono muted">{application.admissionCycleDocsId}</p>
+                </div>
+              </div>
+
+              {orphaned ? (
+                <p className="muted">
+                  <Info size={12} /> <b>This form&rsquo;s round is gone.</b> #25 left the cycle
+                  name, the year and the class name off rather than refusing the read — classes
+                  are stored per academic year, and the year comes from the cycle. The form itself
+                  is intact; the link is not.
+                </p>
+              ) : null}
+            </div>
+          </Card>
+
           <Card
             title="Where it can go from here"
             description="The graph in controllers/crm/README.md, which is the specification — the model README's diagram shows a subset. It only goes forwards, and ENROLLED and REJECTED are the ends of it."
@@ -563,16 +585,23 @@ export default function ApplicationDetail() {
               />
             ) : (
               <div className="table-scroll">
+                {/* ONE ROW PER REVIEW, COLUMNS GROUPED BY COLLECTION, PARENT FIRST: the review's
+                    own fields (admission_reviews), then the staff member it points at, last. */}
                 <table className="data-table">
                   <thead>
                     <tr>
+                      <th colSpan={7}>The review</th>
+                      <th>The reviewer</th>
+                    </tr>
+                    <tr>
                       <th className="num">Round</th>
-                      <th>Reviewer</th>
                       <th>Role</th>
                       <th>Status</th>
                       <th className="num">Score</th>
                       <th>Recommendation</th>
                       <th>Due</th>
+                      <th>Reviewer id</th>
+                      <th>Name</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -587,20 +616,19 @@ export default function ApplicationDetail() {
                           application.admissionApplicationId, 'reviews', one.admissionReviewId))}
                       >
                         <td className="num">{one.reviewRound}</td>
-                        {/* NAMED since #26 arrived — #25 resolves every reviewer on the form
-                            in one query. A reviewer who is not this school's staff any more
-                            reads back with no name rather than a made-up one. */}
-                        <td>
-                          {one.reviewerName ?? <span className="muted">not staff any more</span>}
-                          <br />
-                          <span className="mono muted">{one.reviewerDocsId}</span>
-                        </td>
                         <td>{one.reviewerRole}</td>
                         <td><Badge tone={REVIEW_TONE[one.status]}>{one.status}</Badge></td>
                         <td className="num">{one.score ?? <span className="muted">—</span>}</td>
                         <td>{one.recommendation ?? <span className="muted">—</span>}</td>
                         <td title={one.dueAt ?? 'not set'}>
                           {one.dueAt ? compact(one.dueAt) : <span className="muted">—</span>}
+                        </td>
+                        <td><span className="mono muted">{one.reviewerDocsId}</span></td>
+                        {/* NAMED since #26 arrived — #25 resolves every reviewer on the form
+                            in one query. A reviewer who is not this school's staff any more
+                            reads back with no name rather than a made-up one. */}
+                        <td>
+                          {one.reviewerName ?? <span className="muted">not staff any more</span>}
                         </td>
                       </tr>
                     ))}
@@ -631,16 +659,24 @@ export default function ApplicationDetail() {
               />
             ) : (
               <div className="table-scroll">
+                {/* ONE ROW PER OFFER, COLUMNS GROUPED BY COLLECTION, PARENT FIRST: the offer's
+                    own fields (admission_offers), then the class it offers (school_classes). */}
                 <table className="data-table">
                   <thead>
                     <tr>
+                      <th colSpan={7}>The offer</th>
+                      <th>The class</th>
+                      <th />
+                    </tr>
+                    <tr>
                       <th className="num">Rev</th>
                       <th>Offer no</th>
-                      <th>Offered class</th>
                       <th>Status</th>
                       <th>Offered</th>
                       <th>Expires</th>
                       <th>Answer</th>
+                      <th>Offered class id</th>
+                      <th>Name</th>
                       <th />
                     </tr>
                   </thead>
@@ -649,13 +685,6 @@ export default function ApplicationDetail() {
                       <tr key={one.admissionOfferId}>
                         <td className="num">{one.revisionNo}</td>
                         <td><span className="mono">{one.offerNo}</span></td>
-                        {/* The offered class is NOT always the applied one — a school assesses a
-                            child and offers a different grade — so it carries its own name. */}
-                        <td>
-                          {one.offeredClassName ?? <span className="muted">not resolved</span>}
-                          <br />
-                          <span className="mono muted">{one.offeredClassDocsId}</span>
-                        </td>
                         <td><Badge tone={OFFER_TONE[one.status]}>{one.status}</Badge></td>
                         <td title={one.offeredAt ?? 'not set'}>
                           {one.offeredAt ? compact(one.offeredAt) : <span className="muted">—</span>}
@@ -664,6 +693,12 @@ export default function ApplicationDetail() {
                           {one.expiresAt ? compact(one.expiresAt) : <span className="muted">—</span>}
                         </td>
                         <td>{one.response ?? <span className="muted">no answer yet</span>}</td>
+                        <td><span className="mono muted">{one.offeredClassDocsId}</span></td>
+                        {/* The offered class is NOT always the applied one — a school assesses a
+                            child and offers a different grade — so it carries its own name. */}
+                        <td>
+                          {one.offeredClassName ?? <span className="muted">not resolved</span>}
+                        </td>
                         {/* BOTH STAY ENABLED on every row. An answered offer refuses both with
                             OFFER_NOT_OPEN, and an ACCEPTED one refuses the withdrawal with a
                             message about #20 — which is the most interesting answer either of
@@ -687,6 +722,26 @@ export default function ApplicationDetail() {
                 </table>
               </div>
             )}
+          </Card>
+
+          {/* THE CLASS — `school_classes`, the last collection #25 reads, in one query for the
+              applied class and every offered one. The applied class is here; each offered class
+              is named on its offer row above. Absent when the round is gone, because classes
+              are stored per academic year and the year comes from the round. */}
+          <Card
+            title="The class"
+            description="What the form's appliedClassDocsId resolves to, in the round's year."
+          >
+            <div className="field-grid">
+              <div>
+                <p className="muted">Applied class</p>
+                <p>{application.appliedClassName ?? <span className="muted">not resolved</span>}</p>
+              </div>
+              <div>
+                <p className="muted">Class id</p>
+                <p className="mono muted">{application.appliedClassDocsId}</p>
+              </div>
+            </div>
           </Card>
 
           <Card

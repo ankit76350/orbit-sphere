@@ -319,10 +319,11 @@ export default function InquiryDetail() {
               <div>
                 <span className="dl-term">Interested in</span>
                 <span className="dl-value">
-                  {lead.interestedClassName
-                    ?? (lead.interestedClassDocsId
-                      ? <span className="muted">that class is gone</span>
-                      : <span className="muted">nothing in mind</span>)}
+                  {/* THE LEAD'S OWN FIELD IS THE ID. The class it names is another collection,
+                      so its name is its own section further down, not blended in here. */}
+                  {lead.interestedClassDocsId
+                    ? <span className="mono">{lead.interestedClassDocsId}</span>
+                    : <span className="muted">nothing in mind</span>}
                 </span>
               </div>
               <div>
@@ -556,15 +557,23 @@ export default function InquiryDetail() {
               />
             ) : (
               <div className="table-scroll">
+                {/* ONE ROW PER FOLLOW-UP, COLUMNS GROUPED BY COLLECTION, PARENT FIRST: what is
+                    stored on the lead (inquiries.followUps[]), then the staff member the row
+                    points at (staff), whose name #14 resolves. */}
                 <table className="data-table">
                   <thead>
                     <tr>
+                      <th colSpan={6}>On the lead</th>
+                      <th>Staff</th>
+                    </tr>
+                    <tr>
                       <th>When</th>
-                      <th>Who</th>
                       <th>Channel</th>
                       <th>Moved it to</th>
                       <th>Note</th>
                       <th>Next</th>
+                      <th>Logged by</th>
+                      <th>Who</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -574,12 +583,6 @@ export default function InquiryDetail() {
                           {one.recordedAt
                             ? readable(one.recordedAt)
                             : <span className="muted">no date on it</span>}
-                        </td>
-                        <td>
-                          {one.counselorName
-                            ?? (one.counselorDocsId
-                              ? <span className="muted">no longer staff</span>
-                              : <span className="muted">not recorded</span>)}
                         </td>
                         <td>{one.communicationChannel
                           ?? <span className="muted">not said</span>}</td>
@@ -591,6 +594,15 @@ export default function InquiryDetail() {
                           {one.nextFollowUpAt
                             ? readable(one.nextFollowUpAt)
                             : <span className="muted">none set</span>}
+                        </td>
+                        <td>{one.counselorDocsId
+                          ? <span className="mono muted">{one.counselorDocsId}</span>
+                          : <span className="muted">not recorded</span>}</td>
+                        <td>
+                          {one.counselorName
+                            ?? (one.counselorDocsId
+                              ? <span className="muted">no longer staff</span>
+                              : <span className="muted">—</span>)}
                         </td>
                       </tr>
                     ))}
@@ -604,6 +616,36 @@ export default function InquiryDetail() {
               lookup is school-scoped too, so another school&rsquo;s real staff id is not named
               either — and the whole timeline costs <b>one query</b>, not one per entry.
             </p>
+          </Card>
+
+          {/* THE CLASS THEY ASKED ABOUT — `school_classes`, the last collection #14 reads. Its
+              own section rather than a name slipped into the lead's card: the lead stores an id,
+              and the name is what that id resolves to in the lead's year. */}
+          <Card
+            title="The class they asked about"
+            description="What the lead's interestedClassDocsId resolves to, scoped by the lead's year."
+          >
+            <dl className="dl">
+              <div>
+                <span className="dl-term">Name</span>
+                <span className="dl-value">
+                  {lead.interestedClassName
+                    ?? (lead.interestedClassDocsId
+                      ? <span className="muted">that class is gone</span>
+                      : <span className="muted">nothing in mind</span>)}
+                </span>
+              </div>
+              <div>
+                <span className="dl-term">Class id</span>
+                <span className="dl-value mono" data-empty={!lead.interestedClassDocsId}>
+                  {lead.interestedClassDocsId}
+                </span>
+              </div>
+              <div>
+                <span className="dl-term">Year</span>
+                <span className="dl-value mono">{lead.academicYear}</span>
+              </div>
+            </dl>
           </Card>
 
           <Card title="What happens next" description="#14 says it in words.">
