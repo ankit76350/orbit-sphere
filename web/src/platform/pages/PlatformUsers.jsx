@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { RefreshCw, Send, UserMinus } from 'lucide-react'
+import { RefreshCw, Send, UserMinus, UserPlus } from 'lucide-react'
 import { Button, Card, Chip, Table } from '../components/ui.jsx'
+import AddUserDialog from '../components/AddUserDialog.jsx'
 import ReinviteUserDialog from '../components/ReinviteUserDialog.jsx'
 import RemoveUserDialog from '../components/RemoveUserDialog.jsx'
 import { num, shortDate } from '../lib/format.js'
@@ -14,7 +15,8 @@ import { loadUsers, selectUsers, selectUsersError, selectUsersStatus } from '../
  * one table: name, email, status, since when, and who added them, the last looked up by id in the
  * same list rather than asked for.
  *
- * Each row can have its invite sent again (identity #22) while it is still unverified, and can be
+ * A new platform user is added from the top of the page (identity #19) and joins the end of the
+ * list. Each row can have its invite sent again (identity #22) while it is still unverified, and can be
  * removed from the platform (identity #21) unless it is the last active one. A button that cannot
  * be used is greyed out and says why.
  */
@@ -33,7 +35,7 @@ export default function PlatformUsers() {
   const error = useSelector(selectUsersError)
   const me = useSelector(selectMe)
   const loading = status === 'loading'
-  const [box, setBox] = useState(null) // { kind: 'reinvite' | 'remove', user }
+  const [box, setBox] = useState(null) // { kind: 'add' | 'reinvite' | 'remove', user }
   const close = useCallback(() => setBox(null), [])
 
   useEffect(() => { dispatch(loadUsers()) }, [dispatch])
@@ -57,8 +59,12 @@ export default function PlatformUsers() {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-semibold tracking-tight">Platform users</h2>
-        <Button variant="secondary" icon={RefreshCw} disabled={loading} className="disabled:opacity-40"
-          onClick={() => dispatch(loadUsers({ force: true }))}>Refresh</Button>
+        <div className="flex gap-2">
+          <Button variant="secondary" icon={RefreshCw} disabled={loading} className="disabled:opacity-40"
+            onClick={() => dispatch(loadUsers({ force: true }))}>Refresh</Button>
+          <Button icon={UserPlus} disabled={!users} className="disabled:opacity-40" title={users ? 'A new account that can open these pages' : 'Wait for the list first'}
+            onClick={() => setBox({ kind: 'add' })}>Add a platform user</Button>
+        </div>
       </div>
 
       <div className={`transition-opacity ${loading ? 'opacity-60' : ''}`}>
@@ -110,6 +116,7 @@ export default function PlatformUsers() {
         )}
       </div>
 
+      {box?.kind === 'add' && <AddUserDialog onClose={close} />}
       {box?.kind === 'reinvite' && <ReinviteUserDialog user={box.user} onClose={close} />}
       {box?.kind === 'remove' && <RemoveUserDialog user={box.user} self={isMe(box.user)} onClose={close} onDone={removed} />}
     </div>

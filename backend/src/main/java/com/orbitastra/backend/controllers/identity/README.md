@@ -80,7 +80,7 @@ quote them.
 | Marker | Meaning |
 |---|---|
 | **built** | It exists and answers. 16 of them. |
-| **in web** | The web app (`web/`) calls it from a real screen. 16 of them: sign-up, verify, resend, sign-in, me, sign-out, refresh, school setup, forgot, reset and change password, platform me, platform sign-in, and on the Platform users page the list, sending an invite again and removing a platform user. |
+| **in web** | The web app (`web/`) calls it from a real screen. 17 of them: sign-up, verify, resend, sign-in, me, sign-out, refresh, school setup, forgot, reset and change password, platform me, platform sign-in, and on the Platform users page the list, adding a platform user, sending an invite again and removing one. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -135,7 +135,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
 | <a id="t18"></a>#18 — **built** · **in web** | [`GET /platform/auth/me`](#e18) | **Am I a platform user?** The same check guards every `/platform/**` endpoint. Platform users sign in with [#4](#e4). | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java) |
-| <a id="t19"></a>#19 — **built** | [`POST /platform/users`](#e19) | **Make a new platform user.** Only a platform user can. Their password and a code are emailed; they verify with [#2](#e2), then change the password. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
+| <a id="t19"></a>#19 — **built** · **in web** | [`POST /platform/users`](#e19) | **Make a new platform user.** Only a platform user can. Their password and a code are emailed; they verify with [#2](#e2), then change the password. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t20"></a>#20 — **built** · **in web** | [`GET /platform/users`](#e20) | **Every platform user**, the oldest first. | [`user_accounts`](../../models/identity/UserAccount.java) |
 | <a id="t21"></a>#21 — **built** · **in web** | [`DELETE /platform/users/{userAccountDocsId}`](#e21) | **Stop somebody being a platform user.** Their account stays. Never the last active one. | [`user_accounts`](../../models/identity/UserAccount.java) |
 | <a id="t22"></a>#22 — **built** · **in web** | [`POST /platform/users/{userAccountDocsId}/reinvite`](#e22) | **Send the invite again with a new password**, for a platform user who never verified. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
@@ -1487,7 +1487,7 @@ idtoken, the flag turned off (403 at once), after sign-out (401), the guard swit
 endpoint unchanged. There are no automated tests.
 
 <a id="e19"></a>
-**[#19](#t19) · `POST /platform/users`** — built (changed 2026-12-23: it makes a new account)
+**[#19](#t19) · `POST /platform/users`** — built · in web (changed 2026-12-23: it makes a new account)
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail`; *inserts*: the new account, PENDING_VERIFICATION, with `platformUser`, `platformUserSince`, `platformUserAddedByDocsId` and `mustChangePassword` = true
 - [`one_time_codes`](../../models/identity/OneTimeCode.java) — *inserts*: a VERIFY_EMAIL code

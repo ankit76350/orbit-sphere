@@ -9,10 +9,11 @@ import { api } from '../../lib/api.js'
  * Added-by is an account id on each row, so the name is looked up in the same list rather than
  * asked for: whoever added a platform user is a platform user too, or was.
  *
- * The actions, each on one row of the list:
+ * The actions:
+ *   add       (identity #19)  POST   /platform/users                 name, email and a first password; both password and code are emailed
  *   reinvite  (identity #22)  POST   /platform/users/{id}/reinvite  a new password; it and a new code are emailed
  *   remove    (identity #21)  DELETE /platform/users/{id}           the account stays, only the platform access goes
- * Both answer for one row, so the kept list is patched rather than asked again. They share one
+ * Each answers for one row, so the kept list is patched rather than asked again. They share one
  * `act` slot: only one box is open at a time.
  */
 
@@ -39,6 +40,14 @@ export const loadUsers = createAsyncThunk(
   },
 )
 
+export const addUser = createAsyncThunk('platformUsers/add', async ({ fullName, emailAddress, password }, { rejectWithValue }) => {
+  try {
+    return await api.post('/platform/users', { fullName, emailAddress, password })
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
 export const reinviteUser = createAsyncThunk('platformUsers/reinvite', async ({ id, password }, { rejectWithValue }) => {
   try {
     return await api.post(`${userUrl(id)}/reinvite`, { password })
@@ -57,7 +66,7 @@ export const removeUser = createAsyncThunk('platformUsers/remove', async ({ id }
 })
 
 // A refusal that is really about one box: shown under it rather than as a general error.
-const FIELD_OF_CODE = { PASSWORD_TOO_WEAK: 'password' }
+const FIELD_OF_CODE = { PASSWORD_TOO_WEAK: 'password', ACCOUNT_ALREADY_EXISTS: 'emailAddress' }
 
 function firstMessagePerField(fieldErrors) {
   const out = {}
@@ -87,6 +96,17 @@ const usersSlice = createSlice({
         state.error = action.payload?.message || action.error?.message || 'Could not load the platform users.'
       })
 
+      .addCase(addUser.fulfilled, (state, action) => {
+        const user = action.payload
+        // The answer is the new row; the list is the oldest first, so it goes on the end.
+        if (state.kept) {
+          state.kept.data = [...state.kept.data, {
+            userAccountDocsId: user.userAccountDocsId, fullName: user.fullName, emailAddress: user.emailAddress,
+            platformUserSince: user.platformUserSince, platformUserAddedByDocsId: user.platformUserAddedByDocsId, status: user.status,
+          }]
+        }
+        state.act = { ...idleAct, done: true, answer: { emailSent: user.emailSent, nextStep: user.nextStep } }
+      })
       .addCase(reinviteUser.fulfilled, (state, action) => {
         const user = action.payload
         // The answer is the row as it is now, so the kept list is patched in place.
@@ -102,10 +122,10 @@ const usersSlice = createSlice({
         state.act = { ...idleAct, done: true }
       })
 
-      .addMatcher(isAnyOf(reinviteUser.pending, removeUser.pending), (state) => {
+      .addMatcher(isAnyOf(addUser.pending, reinviteUser.pending, removeUser.pending), (state) => {
         state.act = { ...idleAct, busy: true }
       })
-      .addMatcher(isAnyOf(reinviteUser.rejected, removeUser.rejected), (state, action) => {
+      .addMatcher(isAnyOf(addUser.rejected, reinviteUser.rejected, removeUser.rejected), (state, action) => {
         const refusal = action.payload
         state.act.busy = false
         state.act.fieldErrors = firstMessagePerField(refusal?.fieldErrors)
