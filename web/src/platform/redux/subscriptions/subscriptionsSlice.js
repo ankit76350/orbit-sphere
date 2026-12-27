@@ -6,6 +6,10 @@ import { api } from '../../lib/api.js'
  * school id. Opening the same school again within FRESH_FOR shows the kept answer and asks
  * nothing; only Refresh or Try again forces a call.
  *
+ * Editing its terms (plans #14): PATCH /platform/schools/{schoolId}/subscriptions/current with
+ * only the fields that changed plus a reason. The answer is the whole subscription again, so it
+ * replaces the kept copy and nothing is read back.
+ *
  * A school with no subscription is a 404 SUBSCRIPTION_NOT_FOUND, kept as `errorCode` so the page
  * can say "no subscription yet" rather than show an error.
  */
@@ -14,12 +18,13 @@ const FRESH_FOR = 5 * 60 * 1000
 const KEEP_AT_MOST = 20
 
 const isFresh = (kept) => Boolean(kept) && Date.now() - kept.at < FRESH_FOR
+const subscriptionUrl = (schoolId) => `/platform/schools/${encodeURIComponent(schoolId)}/subscription`
 
 export const loadSubscription = createAsyncThunk(
   'platformSubscriptions/loadOne',
   async ({ schoolId }, { rejectWithValue }) => {
     try {
-      return { schoolId, data: await api.get(`/platform/schools/${encodeURIComponent(schoolId)}/subscription`) }
+      return { schoolId, data: await api.get(subscriptionUrl(schoolId)) }
     } catch (err) {
       return rejectWithValue({ code: err.code, message: err.message })
     }
@@ -34,13 +39,41 @@ export const loadSubscription = createAsyncThunk(
   },
 )
 
+export const updateSubscription = createAsyncThunk('platformSubscriptions/update', async ({ schoolId, body }, { rejectWithValue }) => {
+  try {
+    return { schoolId, data: await api.patch(`${subscriptionUrl(schoolId)}s/current`, body) }
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
+// Which box a refusal belongs under, when the backend answers with a code rather than fieldErrors.
+const FIELD_OF_CODE = {
+  PERIOD_START_REQUIRED: 'currentPeriodStart', PERIOD_START_IN_PAST: 'currentPeriodStart',
+  BILLING_PERIOD_END_REQUIRED: 'currentPeriodEnd', BILLING_PERIOD_END_NOT_ALLOWED: 'currentPeriodEnd',
+  INVALID_BILLING_PERIOD: 'currentPeriodEnd', LIMIT_TOO_LOW: 'maxStudentsOverride', INVALID_VALUE: 'status',
+}
+
+function firstMessagePerField(fieldErrors) {
+  return Object.fromEntries(
+    Object.entries(fieldErrors || {}).map(([field, messages]) => [field.split('.').pop(), [].concat(messages)[0]]),
+  )
+}
+
+const idleAct = { busy: false, error: null, fieldErrors: {}, done: false }
+
 const subscriptionsSlice = createSlice({
   name: 'platformSubscriptions',
   initialState: {
     one: { schoolId: null, status: 'idle', error: null, errorCode: null },
     keptOne: {},
+    act: idleAct,
   },
-  reducers: {},
+  reducers: {
+    resetAct(state) {
+      state.act = idleAct
+    },
+  },
   extraReducers: (builder) => {
     builder
       .addCase(loadSubscription.pending, (state, action) => {
@@ -59,10 +92,34 @@ const subscriptionsSlice = createSlice({
         state.one.errorCode = action.payload?.code ?? null
         state.one.error = action.payload?.message || action.error?.message || 'Could not load the subscription.'
       })
+
+      .addCase(updateSubscription.pending, (state) => {
+        state.act = { ...idleAct, busy: true }
+      })
+      .addCase(updateSubscription.fulfilled, (state, action) => {
+        const { schoolId, data } = action.payload
+        // The answer is the whole subscription, so it is the kept copy now.
+        state.keptOne[schoolId] = { data, at: Date.now() }
+        state.act = { ...idleAct, done: true }
+      })
+      .addCase(updateSubscription.rejected, (state, action) => {
+        const refusal = action.payload
+        state.act.busy = false
+        state.act.fieldErrors = firstMessagePerField(refusal?.fieldErrors)
+        const field = FIELD_OF_CODE[refusal?.code]
+        if (field) {
+          state.act.fieldErrors[field] = refusal.message
+        } else {
+          state.act.error = refusal?.fieldErrors ? null : (refusal?.message || action.error?.message || 'Could not save.')
+        }
+      })
   },
 })
 
+export const { resetAct } = subscriptionsSlice.actions
+
 export const selectSubscriptionOne = (state) => state.subscriptions.one
 export const selectSubscription = (schoolId) => (state) => state.subscriptions.keptOne[schoolId]?.data ?? null
+export const selectSubscriptionAct = (state) => state.subscriptions.act
 
 export default subscriptionsSlice.reducer

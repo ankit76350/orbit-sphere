@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, CreditCard, Package, RefreshCw, School as SchoolIcon } from 'lucide-react'
+import { ArrowLeft, CreditCard, Package, Pencil, RefreshCw, School as SchoolIcon } from 'lucide-react'
 import { Button, Card, Chip, Table } from '../components/ui.jsx'
+import EditSubscriptionDialog from '../components/EditSubscriptionDialog.jsx'
 import { num, price, shortDate } from '../lib/format.js'
 import { metricWord, overageLabel } from '../lib/planFeatures.js'
 import { countryName, statusLabel as schoolStatusLabel, statusTone as schoolStatusTone } from '../lib/schoolStatus.js'
@@ -20,7 +21,8 @@ const planStatusTone = { DRAFT: 'neutral', ACTIVE: 'good', RETIRED: 'warn' }
 /**
  * What one school is on right now (plans #27), laid out by where each fact lives: the school
  * (schools) on top, then its subscription (school_subscriptions), then the plan it points at
- * (plan_definitions). Opened from the Schools tab of the Plans page.
+ * (plan_definitions). Opened from the Schools tab of the Plans page. The subscription's terms can
+ * be edited here (plans #14) while it is on trial or active.
  */
 export default function SchoolSubscription() {
   const { schoolId } = useParams()
@@ -31,6 +33,7 @@ export default function SchoolSubscription() {
   const row = useSelector(selectSchoolRow(schoolId))
   const record = useSelector(selectSchool(schoolId))
   const school = record ?? row
+  const [editing, setEditing] = useState(false)
 
   useEffect(() => { dispatch(loadSubscription({ schoolId })) }, [dispatch, schoolId])
   useEffect(() => { if (!row && !record) dispatch(loadSchool({ id: schoolId })) }, [dispatch, schoolId, row, record])
@@ -86,6 +89,9 @@ export default function SchoolSubscription() {
   }
 
   const features = sub.features ?? []
+  // Only a trial or active subscription can be edited; every other status has its own way out.
+  const editable = sub.status === 'TRIAL' || sub.status === 'ACTIVE'
+  const lockedWhy = { PAST_DUE: 'renew it once the bill is settled, or change its plan', SUSPENDED: 'resume it first', CANCELLED: 'change its plan, which opens a new period', EXPIRED: 'change its plan' }[sub.status]
   const timeLeft = sub.periodEnded ? 'Ended' : sub.daysRemaining == null ? '' : `${num(sub.daysRemaining)} ${sub.daysRemaining === 1 ? 'day' : 'days'} left`
 
   return (
@@ -93,7 +99,14 @@ export default function SchoolSubscription() {
       {top}
 
       {/* school_subscriptions — the row this school is on */}
-      <Card title="Subscription" action={<Chip tone={statusTone[sub.status] ?? 'neutral'}>{statusLabel[sub.status] ?? sub.status}</Chip>}>
+      <Card title="Subscription" action={(
+        <div className="flex items-center gap-3">
+          <Chip tone={statusTone[sub.status] ?? 'neutral'}>{statusLabel[sub.status] ?? sub.status}</Chip>
+          <Button variant="secondary" icon={Pencil} disabled={!editable} className="disabled:cursor-not-allowed disabled:opacity-40"
+            title={editable ? 'Change its status, dates, cycle, limits or auto renewal' : `A ${(statusLabel[sub.status] ?? sub.status).toLowerCase()} subscription cannot be edited: ${lockedWhy ?? 'use its own endpoint'}.`}
+            onClick={() => setEditing(true)}>Edit the terms</Button>
+        </div>
+      )}>
         <Rows>
           <Row label="Subscription number" value={sub.subscriptionNo} />
           <Row label="Billed" value={cycleLabel[sub.billingCycle] ?? sub.billingCycle} />
@@ -156,6 +169,8 @@ export default function SchoolSubscription() {
           </div>
         )}
       </Card>
+
+      {editing && <EditSubscriptionDialog schoolId={schoolId} subscription={sub} onClose={() => setEditing(false)} />}
     </div>
   )
 }
