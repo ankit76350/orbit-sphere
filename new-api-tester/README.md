@@ -140,9 +140,10 @@ kind — a route that resolves to the wrong screen still renders a page that loo
 starting a second copy fails rather than quietly moving to 1401, because two tabs both loading
 reads in a request log as the app asking twice for everything.
 
-`/platform/**` and `/schools/**` are proxied to the backend on **3456**, anchored to whole path
+`/platform/**`, `/schools/**` and `/auth/**` are proxied to the backend on **3456**, anchored to whole path
 segments so a route in this app whose name merely starts with one of those words is not sent to
-the backend by mistake. Going through the proxy means no CORS, and the browser can read every
+the backend by mistake. Going through the proxy is also what lets the sign-in cookies arrive: a
+direct cross-origin call would get a 200 and no cookie. Going through the proxy means no CORS, and the browser can read every
 response header — which matters, because `Location` is where a newly created id comes back.
 
 ## The API layer
@@ -268,16 +269,18 @@ message when one fails.
 
 ### The school surface needs to know which school
 
-The school surface never names a school in the URL — the tenant comes from the
-`X-School-Subdomain` header, which stands in for a session until there is sign-in. So
-`GET /schools/current/profile` is meaningless until somebody says which school "current" is.
+The school surface never names a school in the URL. **Since 2026-12-27 the tenant comes from the
+sign-in cookie alone**: run `Global › Identity › Sign in` (identity #4) as a person who belongs to
+the school, and every `/schools/current/**` call acts on the school that sign-in opened. Until
+then there was a development door, `POST /local-user`, that minted that cookie for any school the
+top bar named with no password; it is deleted, together with the Sign in button that pressed it.
+The `X-School-Subdomain` header `call()` still attaches is ignored by the backend.
 
-**The School picker in the top bar is that answer**, and it is there because it is a mode
-rather than a page's setting: everything under `School` asks "what does THIS school see", and re-picking it per
-screen is how somebody ends up testing the wrong tenant without noticing. It is remembered
-between reloads, and `call()` attaches it to every school-surface request — filled in centrally,
-because a screen that forgot would get a `400 TENANT_NOT_RESOLVED` that reads as its own bug, and
-one that passed the wrong school would be worse: it would answer, about the wrong tenant.
+**The School picker in the top bar is still there**, for what it loads rather than what it
+sends: the academic-year and staff pickers beside it read their lists for the school it names, and
+several screens default their year and staff fields from those two. Pick the school you signed in
+to, or the lists will be another tenant's. It is a mode rather than a page's setting, so it is in
+the top bar and remembered between reloads.
 
 **It only appears on the school surface.** No platform endpoint reads that header — they all name
 their school in the URL — so on a platform screen it was a control that changed nothing, and

@@ -66,13 +66,8 @@ export default function ApiProvider({ children }) {
   const [actingAcademicYear, setActingAcademicYear] =
     useState(() => store.loadActingAcademicYear());
 
-  // The chosen school's DOCUMENT id, beside its subdomain. The header takes a subdomain; the
-  // local-user cookie stores an id, and the picker hands the whole school object over at the one
-  // moment the id is known for free.
-  const [actingSchoolId, setActingSchoolId] = useState(() => store.loadActingSchoolId());
-
-  // Which staff member the app is acting as. Nothing sends it yet — it exists to go in the
-  // cookie, which is what `POST /local-user` is for.
+  // Which staff member the forms default to. The server takes the acting staff member from the
+  // sign-in cookie (identity #4), not from this; it only pre-fills the fields that ask for one.
   const [actingStaffDocsId, setActingStaffDocsId] =
     useState(() => store.loadActingStaffDocsId());
 
@@ -102,17 +97,10 @@ export default function ApiProvider({ children }) {
   // oxlint-disable-next-line react/refs
   actingRef.current = actingSubdomain;
 
-  // The second argument is the whole school, which SchoolPicker already passes. It is null when
-  // the picker was told to use a typed subdomain that matches no loaded school — a real path,
-  // and one where there simply is no document id to keep.
-  const chooseSchool = useCallback((subdomain, school) => {
+  const chooseSchool = useCallback((subdomain) => {
     const next = subdomain ? subdomain.trim() : null;
     setActingSubdomain(next);
     store.saveActingSubdomain(next);
-
-    const nextId = next && school?.schoolId ? school.schoolId : null;
-    setActingSchoolId(nextId);
-    store.saveActingSchoolId(nextId);
 
     // THE YEAR GOES WITH IT. Academic years are identified by name, and a name is unique only
     // within a school: "2026-2027" is a different document for every tenant. Keeping the old
@@ -123,8 +111,8 @@ export default function ApiProvider({ children }) {
 
     // AND SO DOES THE STAFF MEMBER, for a stronger reason than the year. A year is a NAME that
     // the new school may not have, and the miss shows up as a 404. A staff id is a DOCUMENT id
-    // belonging to the old tenant: carried across, it would put another school's person in the
-    // cookie and nothing would complain.
+    // belonging to the old tenant: carried across, it would pre-fill forms with another school's
+    // person and nothing would complain.
     setActingStaffDocsId(null);
     store.saveActingStaffDocsId(null);
   }, []);
@@ -192,37 +180,17 @@ export default function ApiProvider({ children }) {
 
   const clearLog = useCallback(() => setLog([]), []);
 
-  // THE COOKIE IS WRITTEN ON A BUTTON PRESS, NOT ON EVERY PICK — changed 2026-09-18.
-  //
-  // It used to follow the three pickers through an effect, which meant choosing a school, then a
-  // year, then a person put THREE calls in the log for one decision, two of them describing a
-  // context nobody meant to store. Signing in is a thing somebody does once they have finished
-  // choosing, so it is a thing they press.
-  //
-  // The call itself lives in `SignIn`, beside the pickers it reads. Nothing here fires it.
-  const signIn = useCallback(
-    () => call('store-local-user', {
-      label: 'Sign in — remember who this browser is acting as',
-      body: {
-        schoolId: actingSchoolId ?? '',
-        academicYear: actingAcademicYear ?? '',
-        staffDocsId: actingStaffDocsId ?? '',
-      },
-    }),
-    [call, actingSchoolId, actingAcademicYear, actingStaffDocsId],
-  );
-
   const actions = useMemo(
     () => ({ call, inspect: setInspecting, clearLog, chooseEnvironment, chooseSchool,
-      chooseAcademicYear, chooseStaff, signIn }),
-    [call, clearLog, chooseEnvironment, chooseSchool, chooseAcademicYear, chooseStaff, signIn],
+      chooseAcademicYear, chooseStaff }),
+    [call, clearLog, chooseEnvironment, chooseSchool, chooseAcademicYear, chooseStaff],
   );
 
   const state = useMemo(
     () => ({ log, inspecting, environment, environments, actingSubdomain, actingAcademicYear,
-      actingSchoolId, actingStaffDocsId }),
+      actingStaffDocsId }),
     [log, inspecting, environment, environments, actingSubdomain, actingAcademicYear,
-      actingSchoolId, actingStaffDocsId],
+      actingStaffDocsId],
   );
 
   return (

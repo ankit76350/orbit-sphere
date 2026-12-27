@@ -97,31 +97,27 @@ Fixed values are right where the case is *meant* to fail every time — `api`, `
 cd backend && ./mvnw spring-boot:run     # ~15s, port 3456
 ```
 
-Then **run `Session / Sign in` first**, and only then Send or **Run collection**.
+Then **run `Identity / Sign in / Sign In` first**, as a person who belongs to a school, and only then Send or **Run collection**.
 
-### Sign in is not optional any more — 2026-09-21
+### Sign in is not optional — and since 2026-12-27 it is the real one
 
-The backend used to work out which school a request was for from the `X-School-Subdomain` header.
-**It no longer reads that header at all.** The school now comes from the `idtoken` cookie, which
-`POST /local-user` sets.
+The backend works out which school a request is for from the `idtoken` cookie, and from nothing
+else: the `X-School-Subdomain` header is not read. Until 2026-12-27 the `Session` folder held one
+development request, `POST /local-user`, that minted that cookie for any school you named, with no
+password. **That endpoint and the folder are deleted.** `Identity / Sign in / Sign In` (identity #4)
+is the only way in now, here as in the web app and the API tester.
 
-So every request under `/schools/current` answers `400 TENANT_NOT_RESOLVED` until
-`Session / Sign in` has been run once. Postman keeps the cookie in its jar for the host, so one run
-covers the whole collection.
+So every request under `/schools/current` answers `400 TENANT_NOT_RESOLVED` until `Sign In` has
+been run as a person who belongs to a school. Postman keeps the cookie in its jar for the host, so
+one run covers the whole collection. The cookie lasts 15 minutes; `Refresh` renews it, and
+`Sign Out` clears it, which is how the refusal is tested.
 
-The `X-School-Subdomain` header is still on most requests. It is simply ignored now — harmless, and
-left in place so it is obvious it no longer does anything. `Session / Sign in` case 03 clears the
-cookie, which is how the refusal is tested.
+The `X-School-Subdomain` header is still on most requests. It is simply ignored — harmless, and
+left in place so it is obvious it no longer does anything.
 
-**The body carries three claims, and all three are optional** — `schoolId`, `academicYear` and
-`staffDocsId`. The default body sends all three since 2026-09-30; `staffDocsId` used to be a
-commented case, which meant a normal sign-in left `createdByDocsId` empty on everything created
-afterwards. Case 02 is now the school-only sign-in, for seeing what an audit field looks like when
-nobody claimed the write.
-
-**None of it is authentication.** Anybody can ask for a token naming any school and get one, and
-the endpoint does not check that the ids exist — it stores what it is given. Case 04 names a school
-that does not exist and still answers `200`; the `404` arrives on the next `/schools/current` call.
+**Who is acting comes from the sign-in too.** The cookie names the staff member the signed-in
+person is in that school, and that is what stamps `createdByDocsId` on every later write. A person
+who is not staff there writes with it empty.
 
 ## `version` is required on every write — 2026-09-30
 
@@ -167,9 +163,9 @@ findable from each other.
 
 **`Identity / Sign in` arrived 2026-12-17** with `Sign Up`; `Verify Email`, `Sign In`, `Who Am I`, `Sign Out` and `School Setup` joined it on 2026-12-22, and `Refresh`, `Resend Code`, `Forgot Password`, `Reset Password` and `Change Password` on 2026-12-23. **`Identity / Platform users`** holds `Platform Me`, `Add Platform User`, `List Platform Users`, `Reinvite Platform User` and `Remove Platform User` (identity #18 to #22), split out of `Sign in` on 2026-12-23 to match the API tester. **Since then every `/platform/**` request needs a platform user signed in first** (run `Sign In`; Postman keeps the cookie). Without it they answer `401 NOT_SIGNED_IN` or `403 NOT_PLATFORM_USER`.
 **Run Sign Up, then Verify Email, then Sign In, Who Am I or Sign Out** (2026-12-22): Sign Up remembers its email in `{{signUpEmail}}`, and you paste the
-6-digit code from the backend log. Verify Email sets the `idtoken` cookie, which **replaces** the one
-`Session / Sign in` made, so run that again before any `/schools/current` request. It needs no school and no
-`Session / Sign in`. The default body uses a new email on every run; the cases use fixed ones, because
+6-digit code from the backend log. Verify Email sets the `idtoken` cookie for a person with no school yet,
+so `/schools/current` requests answer `400 TENANT_NOT_RESOLVED` until School Setup, or a Sign In to a school
+they belong to. It needs no school. The default body uses a new email on every run; the cases use fixed ones, because
 several are about signing up with the same email twice. In development no email is sent: the 6-digit
 code is in the server log.
 
@@ -411,7 +407,7 @@ Cycle` case 02 is there to show it: the same year that a `Create Class` refuses 
 `ACADEMIC_YEAR_NOT_RUNNING` is accepted here. A school sets up next year's admissions in the middle
 of this one, so refusing that would refuse the module's whole purpose.
 
-**`Session` arrived the same day** and has to be run first. See above.
+**`Session` arrived the same day** and was deleted on 2026-12-27 with `POST /local-user`; `Identity / Sign in / Sign In` has to be run first instead. See above.
 
 **`Academics` arrived 2026-09-11** with the first eleven endpoints of
 `controllers/academics/structure`. A class is addressed by its **MongoDB document id** — twelve

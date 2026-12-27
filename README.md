@@ -54,9 +54,9 @@ Orbit Sphere is a modern, comprehensive school management platform designed to b
 ### 🖥️ Backend
 - **Language**: [Java 17+](https://www.java.com/)
 - **Framework**: [Spring Boot 4](https://spring.io/projects/spring-boot)
-- **Security**: Spring Security, JWT, OAuth2
+- **Security**: HttpOnly cookies: an HS256 id token (15 minutes) and a refresh token (30 days), issued only by sign-in. See `backend/.../controllers/identity/README.md`
 - **Build Tool**: [Maven](https://maven.apache.org/)
-- **Documentation**: Swagger UI & OpenAPI
+- **Documentation**: one API plan README per module under `backend/src/main/java/com/orbitastra/backend/controllers/`
 
 ### 🗄️ Database
 - **Engine**: [MongoDB](https://www.mongodb.com/)
@@ -84,8 +84,8 @@ Orbit-Sphere/
 │   │   └── resources/          # Application config & static assets
 │   └── pom.xml                 # Maven build configuration
 │
-├── frontend/                   # React + Vite web application
-│   └── src/                    # Components, pages, and app entry
+├── web/                        # The web app: React 19 + Vite + Tailwind 4, port 1500
+│   └── src/                    # public/, platform/, school/, parent/ — one folder per area
 │
 ├── flutter_app/                # Flutter mobile application (planned)
 │   ├── lib/
@@ -95,8 +95,10 @@ Orbit-Sphere/
 │   │   └── presentation/         # UI Screens & Widgets
 │   └── pubspec.yaml            # Dependencies
 │
-├── api-tester/                 # React app for exercising the API
-├── docs/                       # Project documentation
+├── new-api-tester/             # React app for exercising every endpoint by hand, port 1400
+├── postman/                    # The same endpoints as a Postman collection
+├── frontend/                   # An earlier prototype, kept for reference; not the app
+├── dev.ps1 · dev.cmd           # Start the backend, the API tester and the web app together
 ├── .gitignore
 └── README.md                   # Project overview
 ```
@@ -128,14 +130,14 @@ Orbit-Sphere/
    ```bash
    ./mvnw spring-boot:run
    ```
-   The API will be available at `http://localhost:3456`
-   Swagger UI: `http://localhost:3456/swagger-ui.html`
+   The API will be available at `http://localhost:3456`. Settings that must not be committed
+   (the database URI, the trial plan code, mail) go in `src/main/resources/application-dev.properties`.
 
 ### Web Frontend Setup
 
-1. Navigate to the frontend directory:
+1. Navigate to the web directory:
    ```bash
-   cd ../frontend
+   cd ../web
    ```
 
 2. Install dependencies and start the dev server:
@@ -143,7 +145,10 @@ Orbit-Sphere/
    npm install
    npm run dev
    ```
-   The app runs at `http://localhost:1234`.
+   The app runs at `http://localhost:1500` and proxies `/api/*` to the backend. Put the platform
+   access key in `web/.env` as `VITE_PLATFORM_ACCESS_KEY` before opening `/platform`.
+
+   Or start everything at once from the repository root with `.\dev.ps1` (or `dev.cmd`).
 
 ### Flutter App Setup (Planned)
 
@@ -163,6 +168,26 @@ Orbit-Sphere/
    ```
 
 ---
+
+## 📌 Where things stand — 2026-12-27
+
+**Backend.** Every module under `controllers/` has its API plan README and most of its endpoints built:
+core (schools and academic years), plans and subscriptions, people, academics (structure, timetable,
+grading, attendance, examination), CRM, students, rooms and identity. The index with the counts is
+[`controllers/README.md`](backend/src/main/java/com/orbitastra/backend/controllers/README.md).
+
+**Identity.** Sign up with an emailed code, sign in, stay signed in, sign out, forgot, reset and change
+password, school setup with a trial, and platform users behind an access key are all built. The
+development door that let a caller act as any school without a password (`POST /local-user`) was
+deleted on 2026-12-27; sign-in is the only way in.
+
+**Web app.** The public pages, the school area (setup, profile, password, sign out) and the platform
+area (sign-in, schools, plans) call the real API; the rest of the menu shows what is coming. Each
+backend README marks the endpoints the web app calls with **in web**. The web app never asks the same
+question twice: answers are kept for five minutes and revisits cost no call.
+
+**Testing by hand.** `new-api-tester/` has a screen for every endpoint, and `postman/` the same as a
+collection. Both sign in with the real sign-in first.
 
 ## 🧩 Key Module Details
 

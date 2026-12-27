@@ -152,7 +152,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | **2** | The owner sets up their school, starts a trial and has full access | #8 built | done |
 | **3** | Forgot and change password | #9, #10, #11 built | done |
 | **4** | Staff join by invite, and the admin manages access | #12–#17 | |
-| **5** | Every school endpoint needs a sign-in | no new endpoint: the guard is switched on, `/local-user` becomes development-only, and the API tester's Sign in uses #4 | |
+| **5** | Every school endpoint needs a sign-in | no new endpoint: the school endpoints start checking the session the way [#5](#e5) does. The development door `/local-user` was deleted on 2026-12-27, so the sign-in cookie is already the only way to a school | |
 | **6** | Platform users, and `/platform/**` guarded | #18 to #22 built (done early, 2026-12-23) | done |
 
 **Why this order.** The guard comes after phases 1 to 4 on purpose. Switching it on first would lock
@@ -246,10 +246,27 @@ With `app.mail.enabled=false` the email is written to the server log instead of 
 | Too many wrong passwords | Five, then 15 minutes |
 | What sign-up needs | An email. The phone is optional |
 
+### Settled on 2026-12-27: the development sign-in is gone
+
+`POST /local-user` and its `controllers/localuser` package are deleted. It minted an `idtoken` for any
+school a caller named, with no password, so the API tester and Postman could act as a school before
+sign-in existed. [#4](#e4) is the only door now, in the web app, the API tester and Postman alike. The
+signing secret it introduced is renamed `app.auth.jwt-secret`. Where a request used to say "sign in
+with the school picker", it now means: sign in as a person who belongs to that school.
+
+### Settled on 2026-12-26: the web app
+
+Every endpoint marked **in web** above is called from a real screen in `web/`. The web app keeps the
+sign-in alive with [#7](#e7) about every 14 minutes, retries a call once after a stale cookie, and
+sends a person with no school to the school setup screen from [#5](#e5)'s `needsSchoolSetup`.
+
 ### There is still no protection on the rest of the API
 
-Until phase 5, `POST /local-user` gives anybody a token for any school. Signing up works, but nothing
-asks for it yet. **Do not put the API on the internet before phases 5 and 6.**
+Since 2026-12-27 the only thing that issues an `idtoken` is a sign-in: `POST /local-user`, the
+development door that gave anybody a token for any school, is deleted. A school endpoint can only be
+reached with a cookie that a password or a code earned. What is still missing is phase 5: the school
+endpoints do not yet check that the session is open, so a copy of the cookie keeps working for the
+rest of its 15 minutes after a sign-out. **Do not put the API on the internet before phase 5.**
 
 ### Nothing limits sign-ups from one computer
 
@@ -289,7 +306,7 @@ new database needs `app.mongo.sync-indexes=true` once.**
 | `app.mail.from` | not needed | such as `no-reply@<your-domain>` |
 | `spring.mail.host` `port` `username` `password` | not needed | from the free sending service (Brevo: `smtp-relay.brevo.com`, 587) |
 | `app.auth.code-secret` | a built-in one, with a warning | **a long random value**, different from the one below |
-| `app.local-user.jwt-secret` | a built-in one, with a warning | **a long random value.** The built-in one would let anybody forge a sign-in. Phase 5 will refuse to start without it |
+| `app.auth.jwt-secret` | a built-in one, with a warning | **a long random value.** The built-in one would let anybody forge a sign-in. Phase 5 will refuse to start without it. Was `app.local-user.jwt-secret` until 2026-12-27 |
 | `app.signup.trial-plan-code` | `STARTER_PLAN` (in `application-dev.properties`) | the plan new schools try. Its newest published version is used |
 | `app.signup.trial-days` | `30` | `30` |
 
@@ -768,8 +785,6 @@ With a school, "current" is the open one, and
 **The cookie is not trusted on its own.** The session it names is read, and must belong to the same
 account, be `active`, not be past `expiresAt`, and have started after the last password change.
 Otherwise `401 NOT_SIGNED_IN`, at once rather than when the cookie runs out.
-
-**The school picker's `/local-user` cookie is refused**: it names a school but no account.
 
 **An edited or expired cookie answers `400`, not `401`.** That comes from
 [`IdTokenCookie`](../../common/current/IdTokenCookie.java), which every school endpoint shares. Changing

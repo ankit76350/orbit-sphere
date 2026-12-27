@@ -2784,7 +2784,6 @@ const topbar = readFileSync('src/components/Topbar.jsx', 'utf8')
 const provider = readFileSync('src/api/ApiProvider.jsx', 'utf8')
 const storeSource = readFileSync('src/lib/store.js', 'utf8')
 const staffPicker = readFileSync('src/components/StaffPicker.jsx', 'utf8')
-const signInButton = readFileSync('src/components/SignIn.jsx', 'utf8')
 const pickerChecks = [
   ['it is in the top bar, next to the school',
     topbar.includes('<AcademicYearPicker />')
@@ -2835,7 +2834,7 @@ const pickerChecks = [
     yearPicker.includes('year.startDate') && yearPicker.includes('year.endDate')],
   ['it can be cleared', /onClick=\{\(\) => pick\(null\)\}/.test(yearPicker)],
 ]
-// The staff picker, and the cookie the three pickers feed.
+// The staff picker beside the other two.
 pickerChecks.push(
   ['the top bar offers a staff picker beside the school and the year',
     topbar.includes('<StaffPicker />') && topbar.includes('onSchoolSurface ? <StaffPicker />')],
@@ -2853,34 +2852,8 @@ pickerChecks.push(
   // another tenant's person — worse than the year, which at least 404s.
   ['choosing a school clears the staff member, as it clears the year',
     /chooseSchool[\s\S]{0,1400}setActingStaffDocsId\(null\)/.test(provider)],
-  ['the school\'s document id is captured when it is picked',
-    /chooseSchool = useCallback\(\(subdomain, school\)/.test(provider)
-      && provider.includes('school?.schoolId')],
-  // THE COOKIE IS WRITTEN ON A PRESS, NOT ON A PICK — changed 2026-09-18, because following the
-  // pickers put three calls in the log for one decision.
-  ['the top bar has a Sign in button, after the three pickers',
-    topbar.includes('<SignIn />') && topbar.indexOf('<SignIn />') > topbar.indexOf('<StaffPicker />')],
-  ['it is labelled Sign in', signInButton.includes(">{sending ? 'Signing in…' : 'Sign in'}<")],
-  ['the provider exposes signIn and sends all three values',
-    provider.includes("call('store-local-user'")
-      && /signIn = useCallback/.test(provider)
-      && ['schoolId:', 'academicYear:', 'staffDocsId:'].every((f) => provider.includes(f))],
-  ['nothing fires it but the button',
-    !/useEffect\([^)]*store-local-user/.test(provider.replace(/\s+/g, ' '))
-      && signInButton.includes('await signIn()')],
-  ['it goes through call(), so it appears in the log like every other request',
-    provider.includes("call('store-local-user'") && !signInButton.includes('fetch(')],
-  // A TICK THAT MEANS "the cookie matches these pickers", not "you pressed this once".
-  ['the signed-in tick is derived from the pickers, never timed',
-    signInButton.includes('signedInFor === current')
-      && !/setTimeout/.test(signInButton)],
-  ['and it is cleared when the call fails, so the button offers to try again',
-    signInButton.includes('answer?.ok ? current : null')],
-  ['the signed-in state is visible without colour alone',
-    signInButton.includes('<Check size={13}') && signInButton.includes('<LogIn size={13}')],
   ['and that state has a style of its own', css.includes('.picker-trigger.is-on')],
   ['nothing in the staff picker is disabled', !/disabled/.test(staffPicker)],
-  ['nothing on the Sign in button is disabled', !/disabled/.test(signInButton)],
   ['the http client accepts cookies on same-origin requests',
     readFileSync('src/lib/httpClient.js', 'utf8').includes("credentials: 'same-origin'")],
   ['and does not omit them, which would discard the id token silently',
@@ -3021,7 +2994,7 @@ const classCatalogue = catalogue.slice(catalogue.indexOf('GROUP_ACADEMICS_CLASSE
 // BOUNDED AT THE NEXT GROUP, not at the end of the file. Two of the checks below are negative —
 // "no classCode", "no academicYear in the body" — and a `!test` over everything that happens to
 // follow fails the day an unrelated group mentions either word. That is not hypothetical: it
-// happened on 2026-09-18 when the local-user group was added with an academicYear example.
+// happened on 2026-09-18 when a group added that day carried an academicYear example.
 const classEntry = classCatalogue.slice(0, classCatalogue.indexOf('const GROUP_ACADEMICS_GRADING'))
 const classChecks = [
   // A class is addressed by its document id. Twelve other documents store classDocsId and not

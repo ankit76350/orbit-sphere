@@ -19800,8 +19800,6 @@ the \`idtoken\` cookie that Verify Email sets.
 
 **The cookie is checked against the saved session**, so signing out, a session that ran out, or a
 password change ends it at once.
-
-**The tester's school picker cookie is refused** with \`NOT_SIGNED_IN\`: it names a school but no account.
 `,
       pathParams: [],
       queryParams: [],
@@ -19826,19 +19824,16 @@ password change ends it at once.
         { id: "02", name: "NO COOKIE", expect: "401 NOT_SIGNED_IN",
           notes: `Clear the idtoken cookie, or never sign in.`,
           body: null },
-        { id: "03", name: "THE SCHOOL PICKER'S COOKIE", expect: "401 NOT_SIGNED_IN",
-          notes: `Run Session / Sign in (local-user). It names a school, not an account.`,
-          body: null },
-        { id: "04", name: "AN EDITED COOKIE", expect: "400 ID_TOKEN_INVALID",
+        { id: "03", name: "AN EDITED COOKIE", expect: "400 ID_TOKEN_INVALID",
           notes: `Change one letter of the idtoken cookie.`,
           body: null },
-        { id: "05", name: "AN EXPIRED COOKIE", expect: "400 ID_TOKEN_EXPIRED",
+        { id: "04", name: "AN EXPIRED COOKIE", expect: "400 ID_TOKEN_EXPIRED",
           notes: `Wait 15 minutes after Verify Email.`,
           body: null },
-        { id: "06", name: "SIGNED OUT, RAN OUT, OR PASSWORD CHANGED", expect: "401 NOT_SIGNED_IN",
+        { id: "05", name: "SIGNED OUT, RAN OUT, OR PASSWORD CHANGED", expect: "401 NOT_SIGNED_IN",
           notes: `The session is checked, not only the cookie.`,
           body: null },
-        { id: "07", name: "LOGIN TURNED OFF", expect: "403 ACCOUNT_NOT_ACTIVE",
+        { id: "06", name: "LOGIN TURNED OFF", expect: "403 ACCOUNT_NOT_ACTIVE",
           notes: `The account is SUSPENDED or DISABLED by the platform.`,
           body: null },
       ],
@@ -20158,135 +20153,6 @@ There must always be another ACTIVE platform user left: removing the last one an
         { id: "04", name: "NOT SIGNED IN", expect: "401 NOT_SIGNED_IN",
           notes: `Sign out first.`,
           body: null },
-      ],
-    },
-  ],
-};
-
-const GROUP_LOCAL_USER = {
-  id: "local-user",
-  module: "Local user",
-  endpoints: [
-    {
-      id: "store-local-user",
-      name: "Store Local User",
-      method: "POST",
-      path: "/local-user",
-      status: 'live',
-      summary: "Issue a signed id token and store it in the idtoken cookie.",
-      schoolSurface: false,
-      docs: `**POST** \`/local-user\`
-
-### What it is for
-
-The three pickers in the top bar — school, year, staff — are remembered in \`localStorage\` so the
-tester keeps them across reloads. This puts the same three in a **cookie**, so that anything which
-reads cookies sees them too.
-
-**The tester calls it for you.** \`ApiProvider\` re-sends it whenever the school, the year or the
-staff member changes, which is why it appears in the log without anybody pressing anything.
-
-### The signature does not make it a credential
-
-Since 2026-09-19 the cookie holds a **signed** token rather than plain JSON. That changes exactly
-one thing: it can no longer be **edited** in developer tools without the signature failing.
-
-**It changes nothing about who may ask for one.** Nothing authenticates the caller, so anybody can
-POST any \`schoolId\` and receive a validly signed token asserting it. The signature proves *this
-server issued the token*, not that its claims are true — **tamper-evident, not trustworthy**. Every
-response repeats that in a \`warning\` field.
-
-The signing secret is \`app.local-user.jwt-secret\`. Unset, it uses a built-in development default,
-the application warns at startup, and the response says \`signedWithDefaultSecret: true\` rather than
-implying a guarantee it is not making.
-
-The specific line that must not be crossed is \`CurrentSchoolResolver\` reading it — the moment it
-does, every \`schoolId\` check in the repositories is satisfied by a text field the caller controls.
-The tenant still comes from \`X-School-Subdomain\`.
-
-### The cookie holds a signed JWT
-
-\`idtoken\`, holding an **HS256 JWT**. Its claims are \`schoolId\`, \`staffDocsId\` and
-\`academicYear\` — plus any extras you send — and the server adds \`iss\`, \`iat\` and \`exp\`. The
-token's expiry and the cookie's \`Max-Age\` are **the same number**, because two lifetimes for one
-thing is how a browser ends up holding a cookie whose token expired an hour ago.
-
-\`Path=/\`, \`HttpOnly\` (so the page cannot read it back — the response hands the token over in the
-body instead), \`SameSite=Lax\`, and **\`Secure\` only when the request itself was HTTPS**: a Secure
-cookie is discarded by the browser on an \`http://\` page, so setting it unconditionally would mean
-it silently never arrived in local development.
-
-**\`maxAgeSeconds: 0\` mints no token at all** — one already expired as it is signed helps nobody —
-and expires the cookie instead. That is how a context is cleared.
-
-### There is no JWT library
-
-The build has no JOSE dependency and this needs one thing: HMAC-SHA256 over
-\`base64url(header).base64url(claims)\`, which the JDK's \`Mac\` already does. Adding a dependency for
-a dev-convenience endpoint would change the build for everybody.
-
-**That stops being true the moment anything VERIFIES one of these.** Parsing an attacker-controlled
-JWT is where the well-known vulnerabilities live — \`alg: none\`, algorithm confusion, claim type
-coercion — and is exactly where a library earns its place. The signing lives in
-\`LocalUserController\` and deliberately only signs.
-
-### Two things that had to be true for this to work at all
-
-**It must go through the dev proxy.** \`DevCorsConfig\` sets \`allowCredentials(false)\`, and without
-credentials a browser **ignores \`Set-Cookie\` on a cross-origin XHR** — silently, with a 200 in the
-network tab. Calling \`http://localhost:3456\` straight from a page would appear to work and store
-nothing.
-
-**\`/local-user\` had to be added to the Vite proxy**, which previously forwarded only \`/platform\`
-and \`/schools\`. Without that rule the dev server answers with its own 404 and the request never
-reaches Spring.
-
-### Everything is optional
-
-An empty body stores an empty context — a real thing to want. \`maxAgeSeconds: 0\` expires the
-cookie, which is how a context is cleared without a second endpoint. A blank value is left out
-rather than stored as \`""\`, because a staff member whose id is the empty string is not the same
-fact as no staff member.
-
-**No gates.** It touches no school and no subscription.`,
-      requiredFields: [],
-      pathParams: [],
-      queryParams: [],
-      headers: [
-        { key: "Content-Type", value: "application/json", enabled: true },
-      ],
-      bodyAllowed: true,
-      body: null,
-      successStatus: 200,
-      successNote: "The cookie is set, and the body repeats exactly what went into it.",
-      responseFields: ["cookieName", "idToken", "claims", "tokenLength", "maxAgeSeconds", "expiresAt", "secure", "signedWithDefaultSecret", "warning"],
-      captures: [],
-      errors: [
-        { status: 400, code: "EXTRA_KEY_RESERVED", when: "An 'extra' key collides with staffDocsId, schoolId or academicYear." },
-        { status: 400, code: "BLANK_EXTRA_KEY", when: "An entry in 'extra' has a blank name." },
-        { status: 400, code: "INVALID_MAX_AGE", when: "maxAgeSeconds is negative. Send 0 to expire it now." },
-        { status: 400, code: "CONTEXT_TOO_LARGE", when: "The encoded cookie would exceed 3500 characters — a browser drops an oversized cookie without reporting it." },
-        { status: 400, code: "VALIDATION_FAILED", when: "More than 20 extras, or a field over its length cap." },
-      ],
-      examples: [
-        { id: "01", name: "THE THREE PICKERS", expect: "200 OK",
-          notes: `{ "staffDocsId": "...", "schoolId": "...", "academicYear": "2026-2027" }\n    OUT: Set-Cookie: idtoken=<jwt>, and the same token in the body.\n    Paste it into a decoder: the three are claims, beside iss/iat/exp.\n    THIS IS WHAT THE SIGN IN BUTTON SENDS.`, body: null },
-        { id: "02", name: "THE SIGNATURE HOLDS", expect: "200 OK",
-          notes: `Verify the token with the signing secret — it passes. Edit one\n    character of the payload and it does not. That is the ONLY thing\n    signing buys: it cannot be edited after issue. Anybody can still\n    ASK for one saying anything.`, body: null },
-        { id: "02", name: "AN EMPTY BODY", expect: "200 OK",
-          notes: `{ }\n    Stores an empty context and still sets a cookie. Sending no body at\n    all does the same.`, body: null },
-        { id: "03", name: "BLANK IS ABSENT", expect: "200 OK",
-          notes: `{ "staffDocsId": "  ", "schoolId": "S1" }\n    OUT: stored holds only schoolId. A stored "" would read back as an\n    id that is the empty string.`, body: null },
-        { id: "04", name: "EXTRAS", expect: "200 OK",
-          notes: `+ "extra": { "role": "COUNSELLOR" }\n    Stored beside the named fields.`, body: null },
-        { id: "05", name: "AN EXTRA THAT COLLIDES", expect: "400 Bad Request",
-          notes: `"extra": { "schoolId": "other" } alongside a named schoolId.\n    OUT: { "code": "EXTRA_KEY_RESERVED" } — one request setting one\n    value twice would depend on map order.`, body: null },
-        { id: "06", name: "CLEARING IT", expect: "200 OK",
-          notes: `"maxAgeSeconds": 0 — expires the cookie and mints NO token. One\n    already expired as it is signed helps nobody.`, body: null },
-        { id: "07", name: "TOO BIG", expect: "400 Bad Request",
-          notes: `OUT: { "code": "CONTEXT_TOO_LARGE" }. Refused rather than stored\n    and lost — a browser drops an oversized cookie silently. A JWT is\n    bigger than its claims, so this bites sooner than raw JSON did.`, body: null },
-        { id: "08", name: "NO TENANT HEADER", expect: "200 OK",
-          notes: `It needs none. There is no school to resolve and no gate to run.`, body: null },
       ],
     },
   ],
@@ -27317,7 +27183,6 @@ export const API_CATALOG = [
   GROUP_STUDENT_STUDENTS,
   GROUP_IDENTITY_SIGN_IN,
   GROUP_IDENTITY_PLATFORM_USERS,
-  GROUP_LOCAL_USER,
 ];
 
 /** Flat list, handy for searching and for finding an endpoint by id from the history. */

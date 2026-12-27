@@ -6,7 +6,7 @@ for the two modules being worked on now.
 
 ---
 
-## What exists today — 2026-09-21
+## What exists today — 2026-12-27
 
 | Module | Plan | Built |
 |---|---|---|
@@ -17,14 +17,22 @@ for the two modules being worked on now.
 | [`academics/structure`](academics/structure/README.md) | ✅ | 2 controllers · 15 endpoints |
 | [`academics/timetable`](academics/timetable/README.md) | ✅ | 1 controller · 11 of 12 endpoints (#11 removed) |
 | [`academics/grading`](academics/grading/README.md) | ✅ | 1 controller · 7 endpoints |
-| `localuser` | — | 1 controller · 1 endpoint |
 | **[`crm`](crm/README.md)** | ✅ | **5 controllers · 30 of 33 endpoints, plus #27b, #27c, #27d and #29b** |
 | **[`student`](student/README.md)** | ✅ | **3 controllers · 16 of 22 endpoints, plus #11b** |
 | [`academics/attendance`](academics/attendance/README.md) | ✅ | 2 controllers · 10 of 11 endpoints |
 | [`academics/examination`](academics/examination/README.md) | ✅ | 6 controllers · 23 of 49 endpoints (#23 and #48 removed, #29b and #50 added) |
 | [`room`](room/README.md) | ✅ | 1 controller · 3 endpoints |
-| [`identity`](identity/README.md) | ✅ | 2 controllers · 16 of 22 endpoints |
+| [`identity`](identity/README.md) | ✅ | 3 controllers · 17 of 23 endpoints |
 | `people/leave` · `people/reviews` · `people/development` | — | nothing |
+
+**`localuser` was deleted on 2026-12-27.** It was one development endpoint, `POST /local-user`, that
+minted an `idtoken` for any school a caller named, with no password, so the API tester and Postman
+could act as a school before sign-in existed. Sign-in ([identity #4](identity/README.md#e4)) is the
+only thing that issues that cookie now, and the web app, the API tester and Postman all use it.
+
+**The web app (`web/`) started calling the API on 2026-12-26.** Endpoints it calls from a real
+screen are marked **in web** in each module's table: identity #1 to #11, #18 and #23; core G1, G2 and
+G4; plans #8 and #9.
 
 ---
 

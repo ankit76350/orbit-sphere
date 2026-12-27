@@ -31,7 +31,7 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <p>It was {@code IdTokenFactory}, deleted on 2026-09-19 because it had exactly one caller and
  * this project's rule is that single-use logic stays inline. <b>It now has two</b> —
- * {@code LocalUserController} signs, {@link CurrentSchoolResolver} and
+ * {@code AuthService} signs, {@link CurrentSchoolResolver} and
  * {@link CurrentUserResolver} read — and two callers needing one secret is precisely the threshold
  * that rule sets for extracting. Two copies of a signing secret is two places for it to drift, and
  * the failure when it does is every token being rejected by the thing that issued it.
@@ -50,7 +50,7 @@ import tools.jackson.databind.ObjectMapper;
  * tokens, none of the features that are where those vulnerabilities actually live — and because
  * every one of the classic mistakes is named and defended against below. <b>Add the library the
  * moment that stops being true</b>: another algorithm, asymmetric keys, or tokens issued anywhere
- * but {@code POST /local-user}.
+ * but {@code AuthService}.
  *
  * <h2>Verifying is not the mirror of signing, and this is where JWTs go wrong</h2>
  *
@@ -70,16 +70,17 @@ import tools.jackson.databind.ObjectMapper;
  *       any bytes in a cookie, and a stack trace is not an answer.</li>
  * </ul>
  *
- * <h2>What a valid token still does not prove</h2>
+ * <h2>What a valid token proves — since 2026-12-27</h2>
  *
- * <p><b>That its claims are true.</b> {@code POST /local-user} issues a token to anybody who asks,
- * for any {@code schoolId}, because nothing authenticates the caller. Verification here proves the
- * token was issued by this server and has not been edited since. It does not — and cannot — prove
- * the person holding it is entitled to that school.
+ * <p>That this server signed it, that it has not been edited since, and that it has not run out.
+ * Only {@code AuthService} signs, and only after a password or a one-time code has been checked,
+ * so the claims were true when the token was issued. The development door that minted a token for
+ * anybody who asked ({@code POST /local-user}) was deleted on 2026-12-27.
  *
- * <p>That is not a regression: the header this replaces was plain text anybody could set. It
- * becomes a real boundary only when {@code POST /local-user} stops issuing tokens to unauthenticated
- * callers, and that is the piece still missing.
+ * <p>What it does not prove is that the sign-in is still open. Signing out ends the session
+ * document, not the cookie's signature, so a copy of the cookie verifies for the rest of its 15
+ * minutes. {@code GET /auth/me} checks the session; the school endpoints do not yet (identity
+ * phase 5).
  */
 @Component
 public class IdTokenCookie {
@@ -111,8 +112,8 @@ public class IdTokenCookie {
 
     public IdTokenCookie(
             ObjectMapper json,
-            @Value("${app.local-user.jwt-secret:" + UNSAFE_DEFAULT_SECRET + "}") String secret,
-            @Value("${app.local-user.jwt-issuer:orbit-sphere}") String issuer) {
+            @Value("${app.auth.jwt-secret:" + UNSAFE_DEFAULT_SECRET + "}") String secret,
+            @Value("${app.auth.jwt-issuer:orbit-sphere}") String issuer) {
         this.json = json;
         this.secret = secret;
         this.issuer = issuer;
@@ -123,7 +124,7 @@ public class IdTokenCookie {
     void warnAboutTheDefaultSecret() {
         if (usingDefaultSecret()) {
             log.warn("id tokens are being signed with the built-in development secret, and the "
-                    + "tenant is now resolved from them. Set app.local-user.jwt-secret.");
+                    + "tenant is resolved from them. Set app.auth.jwt-secret.");
         }
     }
 

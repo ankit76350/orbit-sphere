@@ -12,7 +12,6 @@ const KEYS = {
   activeEnvironment: `${PREFIX}activeEnvironment`,
   actingSubdomain: `${PREFIX}actingSubdomain`,
   actingAcademicYear: `${PREFIX}actingAcademicYear`,
-  actingSchoolId: `${PREFIX}actingSchoolId`,
   actingStaffDocsId: `${PREFIX}actingStaffDocsId`,
   timeout: `${PREFIX}timeout`,
 };
@@ -93,26 +92,6 @@ export const store = {
   },
   saveActingAcademicYear(name) {
     write(KEYS.actingAcademicYear, name || null);
-  },
-
-  /**
-   * The chosen school's DOCUMENT id, kept beside its subdomain.
-   *
-   * <p>The school surface works in subdomains — that is what the tenant header takes — but the
-   * local-user cookie stores `schoolId`, which is the document id. Rather than look it up again,
-   * it is captured when the school is picked: `SchoolPicker` hands the whole school object to
-   * `onChange`, so the id is already in hand at the only moment it is known for free.
-   *
-   * <p>It can legitimately be null while a subdomain is set. The picker allows typing a subdomain
-   * that is not in the loaded list — "use this anyway" — and that path has a subdomain and no
-   * document. The cookie simply carries no schoolId then, which is the truth.
-   */
-  loadActingSchoolId() {
-    const saved = read(KEYS.actingSchoolId, null);
-    return typeof saved === 'string' && saved.trim() ? saved.trim() : null;
-  },
-  saveActingSchoolId(id) {
-    write(KEYS.actingSchoolId, id || null);
   },
 
   /**

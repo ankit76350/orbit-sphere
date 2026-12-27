@@ -4,7 +4,6 @@ import { useTheme } from '../theme/themeContext.js'
 import { surfaceOf } from '../paths.js'
 import AcademicYearPicker from './AcademicYearPicker.jsx'
 import ActingAs from './ActingAs.jsx'
-import SignIn from './SignIn.jsx'
 import StaffPicker from './StaffPicker.jsx'
 
 /**
@@ -20,8 +19,9 @@ import StaffPicker from './StaffPicker.jsx'
  * two screens that do have a search have their own, next to the list it filters, which is where
  * a search belongs — filtering something you can see.
  *
- * `ActingAs` AND `AcademicYearPicker` ONLY SHOW ON THE SCHOOL SURFACE. It names the tenant for the `X-School-Subdomain`
- * header, and no platform endpoint reads that header: they all name their school in the URL. On
+ * `ActingAs` AND `AcademicYearPicker` ONLY SHOW ON THE SCHOOL SURFACE. The school picker names the
+ * school the year and staff lists are loaded for (the tenant itself comes from the sign-in cookie
+ * since 2026-12-27), and no platform endpoint has a school mode: they all name their school in the URL. On
  * a platform screen it was a control that changed nothing, and worse, one that implied the
  * screen in front of you was scoped to it. The platform's subscription screen has its own school
  * picker, because there the school is an argument to the call rather than a mode.
@@ -43,15 +43,12 @@ export default function Topbar({ onMenuClick }) {
             hidden on the platform surface for the same reason: no platform endpoint reads the
             tenant header, and none of them name a year. */}
         {onSchoolSurface ? <AcademicYearPicker /> : null}
-        {/* THE THIRD PART OF THE SAME MODE: school, year, person. The server resolves the actor from it — it
-            feeds the local-user cookie, which the provider re-sends whenever any of the three
-            changes. Hidden on the platform surface with the other two, because a staff member
-            belongs to a tenant and the platform surface has none. */}
+        {/* THE THIRD PART OF THE SAME MODE: school, year, person. Since 2026-12-27 the server
+            takes the acting staff member from the sign-in cookie (identity #4), not from here;
+            this only pre-fills the forms that ask for a staff member. Hidden on the platform
+            surface with the other two, because a staff member belongs to a tenant and the
+            platform surface has none. */}
         {onSchoolSurface ? <StaffPicker /> : null}
-        {/* LAST, because it acts on the three to its left. It writes them into the local-user
-            cookie — and only when pressed: following the pickers automatically put three calls
-            in the log for one decision, two of them storing a context nobody meant. */}
-        {onSchoolSurface ? <SignIn /> : null}
         <button
           type="button"
           className="theme-toggle"

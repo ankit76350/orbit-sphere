@@ -1176,8 +1176,7 @@ public class AuthService {
      */
     public MeResponse me(String accountDocsId, String sessionDocsId) {
 
-        //! Step 1 - there has to be a sign-in. The tester's /local-user cookie names a school but
-        //! no account, so it is refused here.
+        //! Step 1 - there has to be a sign-in: a cookie naming an account and a session.
         log.info("[me] Step 1: Checking the sign-in for account {}", accountDocsId);
         if (accountDocsId == null || sessionDocsId == null) {
             throw ApiException.unauthorized("NOT_SIGNED_IN",

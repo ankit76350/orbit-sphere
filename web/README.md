@@ -1,6 +1,3 @@
-| Folder | URL | Who | Backend |
-|---|---|---|---|
-| `src/public/` | `/`, `/sign-in`, `/sign-up` | anybody: marketing, sign in, sign up | `/auth/**` |
 # Orbit Sphere web
 
 The real web app for the school ERP. React 19, Vite, Tailwind 4. Runs on port 1500 and
@@ -16,8 +13,9 @@ npm run build
 
 | Folder | URL | Who | Backend |
 |---|---|---|---|
+| `src/public/` | `/`, `/sign-in`, `/sign-up`, `/verify-email`, `/forgot-password` | anybody: marketing, sign in, sign up | `/auth/**` |
 | `src/platform/` | `/platform/**` | our team, running every school | `/platform/**` |
-| `src/school/` | `/school/**` | a school's principal, office and teachers | `/schools/current/**` |
+| `src/school/` | `/school`, `/school/setup`, `/{schoolId}/school/**` | a school's principal, office and teachers | `/auth/me`, `/schools/current/**` |
 | `src/parent/` | `/parent/**` | a parent, seeing only their own children | to be built |
 
 Each area has the same shape, so you always know where to look:
@@ -41,6 +39,34 @@ the full list of what the area will have.
 Redux Toolkit. Each area keeps everything Redux in its own `redux/` folder: the store (`src/<area>/redux/store.js`) and one subfolder per slice, for
 example `platform/redux/auth/authSlice.js` for who is signed in to the platform. Screens read with
 `useSelector` and act with `dispatch`; the slices own every call to the API.
+
+## What talks to the backend — 2026-12-27
+
+Every screen started on `data/mock.js`. These are wired to the real API now; the backend READMEs mark
+each endpoint **in web** in their tables.
+
+| Screen | Endpoints |
+|---|---|
+| Public: sign up, enter the code, send a new code, sign in, forgot and reset password | identity #1, #2, #3, #4, #9, #10 |
+| Public: the top bar shows "Go to your school" and sign out when already signed in; sign-in and sign-up send a signed-in person to their school | identity #5, #6 |
+| Every area: the sign-in is renewed quietly about every 14 minutes, and a call is retried once after a stale cookie | identity #7 |
+| School: set up your school, the school profile, change password and sign out at the bottom of the profile | identity #8, core G4, identity #11, #6 |
+| Platform: the access key, then platform sign-in | identity #23, #18 |
+| Platform: schools, and one school's record with the history the school never sees | core G1, G2 |
+| Platform: plans, and one plan's versions with how the price moved | plans #8, #9 |
+
+**No call is made twice for the same question.** The list and detail slices keep every answer for
+five minutes, keyed by the exact query. Opening a page again, turning back a page, putting a filter
+back, or opening a school or plan already opened shows the kept answer and sends nothing, and a
+request already in flight is never sent a second time (React StrictMode mounts every page twice in
+development). Only a new question, the Refresh button, or Try again after an error costs a call.
+Keep it that way: the backend will run on metered hosting.
+
+**Signing in.** `/sign-in` lands on `/school`, which asks who am I and sends the person to
+`/{schoolId}/school`, or to `/school/setup` when they have no school yet. `/platform` asks for the
+access key (`VITE_PLATFORM_ACCESS_KEY` in `web/.env`, read at runtime) and then for a platform
+sign-in. Sign-in is the only way in: the backend's development door `POST /local-user`, which minted a
+cookie for any school without a password, was deleted on 2026-12-27.
 
 ## Nothing is shared between areas
 

@@ -4,10 +4,10 @@ import SchoolPicker from './SchoolPicker.jsx'
 /**
  * Which school the app is acting as, on the school surface.
  *
- * WHY THIS HAS TO EXIST. The school surface never names a school in the URL — the tenant comes
- * from the `X-School-Subdomain` header, which is the stand-in for a session until there is
- * sign-in. So `GET /schools/current/profile` is meaningless without somebody having said which
- * school "current" is, and every screen under `School` needs the answer.
+ * WHY THIS STILL EXISTS. Since 2026-12-27 the tenant comes from the sign-in cookie, so this no
+ * longer chooses which school the backend acts on — the `X-School-Subdomain` header it feeds is
+ * ignored. It chooses which school the year and staff pickers load their lists for, and which
+ * school the screens say they are about. Pick the one you signed in to.
  *
  * IT IS IN THE TOP BAR BECAUSE IT IS A MODE, NOT A PAGE'S SETTING. Everything under `School`
  * asks "what does THIS school see", and the answer should not change as you move between its

@@ -35,19 +35,20 @@ import lombok.RequiredArgsConstructor;
  * not from {@link CurrentSchoolResolver} — the pair was signed together, and re-resolving the
  * school would both cost a second read and open the gap where the two disagree.
  *
- * <h2>What a token says is still not what is true</h2>
+ * <h2>The claim is written by the sign-in, from the membership — 2026-12-27</h2>
  *
- * <p>As with the school: {@code POST /local-user} issues a token naming any staff member to
- * anybody who asks. {@link #require()} proves the person named exists in the named school. It does
- * not prove the holder is that person. <b>Do not use this for permissions</b> until signing in
- * means something — the moment this decides what somebody may do, "who are you" becomes a question
- * the caller answers about themselves.
+ * <p>{@code AuthService} puts {@code staffDocsId} in the token from the membership's
+ * {@code personDocsId} when the sign-in opens a school where the person is staff. Somebody who is
+ * not staff there gets no claim, and {@link #staffDocsIdOrNull()} answers null. The development
+ * door that let a caller name any staff member ({@code POST /local-user}) was deleted on
+ * 2026-12-27. {@link #require()} still proves the person named exists in the named school.
+ * <b>Permissions are still not decided here</b>: roles arrive with identity phase 4.
  */
 @Component
 @RequiredArgsConstructor
 public class CurrentUserResolver {
 
-    /** The claim the cookie carries. Written by {@code LocalUserController}. */
+    /** The claim the cookie carries. Written by {@code AuthService} when the sign-in opens a school where the person is staff. */
     public static final String STAFF_CLAIM = "staffDocsId";
 
     private final StaffRepository staff;
@@ -57,9 +58,9 @@ public class CurrentUserResolver {
     /**
      * The staff document id the caller is acting as, or null when nobody was chosen.
      *
-     * <p>Null covers all three of no cookie, no {@code staffDocsId} claim, and the "— nobody —"
-     * choice in the tester, which sends a blank. They are one answer to every caller: there is no
-     * actor. A cookie that is present but invalid still throws.
+     * <p>Null covers both no cookie and no {@code staffDocsId} claim — a sign-in to a school where
+     * the person is not staff. They are one answer to every caller: there is no actor. A cookie
+     * that is present but invalid still throws.
      */
     public String staffDocsIdOrNull() {
         return idToken.claim(request, STAFF_CLAIM);
@@ -70,9 +71,8 @@ public class CurrentUserResolver {
         String staffDocsId = staffDocsIdOrNull();
         if (staffDocsId == null) {
             throw ApiException.badRequest("ACTOR_NOT_RESOLVED",
-                    "This request needs to know which staff member is acting. Choose one and sign "
-                            + "in, so the " + IdTokenCookie.COOKIE_NAME + " cookie carries a "
-                            + STAFF_CLAIM + ".");
+                    "This request needs to know which staff member is acting, and this sign-in "
+                            + "is not a staff member of the school. Sign in as one.");
         }
         return staffDocsId;
     }

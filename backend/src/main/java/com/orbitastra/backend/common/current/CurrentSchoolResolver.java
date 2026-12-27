@@ -26,26 +26,27 @@ import lombok.RequiredArgsConstructor;
  * caller that sends it gets the same {@code TENANT_NOT_RESOLVED} refusal as a caller that sends
  * nothing, because as far as this class is concerned they did send nothing.
  *
- * <p><b>The practical consequence, stated plainly:</b> a client must call {@code POST /local-user}
- * before it can reach any school-scoped endpoint. In the API tester that is the Sign in button.
- * There is no way to name a school on a single request any more, which is the point.
+ * <p><b>The practical consequence, stated plainly:</b> a client must sign in ({@code POST
+ * /auth/sign-in}, or any other identity endpoint that ends in a sign-in) before it can reach any
+ * school-scoped endpoint, and the claim is the school that sign-in opened. There is no way to name
+ * a school on a single request, which is the point.
  *
  * <p><b>The cookie carries a document id, not a subdomain</b>, so the lookup is {@code findById}.
  * {@code School.id} is what every response calls {@code schoolId} and what {@code SchoolBase
  * .schoolId} is copied from, so the claim is already the right key — no translation, and one fewer
  * place to get a tenant wrong.
  *
- * <h2>What this is not</h2>
+ * <h2>Where the claim comes from — 2026-12-27</h2>
  *
- * <p><b>Authentication.</b> {@code POST /local-user} mints a token for anybody who asks, asserting
- * any {@code schoolId}. The signature proves this server issued the token; it says nothing about
- * whether the holder is entitled to that school. So the tenant is still, in the end, whatever the
- * caller asked for — tamper-evident rather than trustworthy.
+ * <p><b>Only a real sign-in writes it.</b> {@code AuthService} puts {@code schoolId} in the token
+ * after checking the password or the one-time code, and only from a membership that names that
+ * school — so a token that says school A was issued to somebody who belongs to school A. The
+ * development door that minted a token for any school a caller named ({@code POST /local-user})
+ * was deleted on 2026-12-27; nothing else signs.
  *
- * <p>That is no weaker than the header it replaces, which was plain text anybody could type. But it
- * <i>looks</i> like identity now, and that is the trap: a signed JWT in a cookie called
- * {@code idtoken} reads like a credential to everybody who meets it later. It becomes a real
- * boundary when {@code POST /local-user} starts refusing unauthenticated callers, and only then.
+ * <p>What this still does not check is whether the <i>session</i> is open: a token verifies for
+ * the rest of its 15 minutes after a sign-out. {@code GET /auth/me} reads the session; the school
+ * endpoints do not yet, and that is phase 5 of the identity plan.
  *
  * <p><b>Why the tenant is still not a path parameter.</b> {@code /schools/{id}} invites the bug
  * where an admin passes somebody else's id and edits their school. Resolving the tenant outside the
@@ -56,7 +57,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class CurrentSchoolResolver {
 
-    /** The claim the cookie carries. Written by {@code LocalUserController}. */
+    /** The claim the cookie carries. Written by {@code AuthService} when a sign-in opens a school. */
     public static final String SCHOOL_CLAIM = "schoolId";
 
     private final SchoolRepository schools;
@@ -76,9 +77,8 @@ public class CurrentSchoolResolver {
 
         if (schoolId == null) {
             throw ApiException.badRequest("TENANT_NOT_RESOLVED",
-                    "No school could be resolved for this request. Sign in first — POST "
-                            + "/local-user with a schoolId — so the " + IdTokenCookie.COOKIE_NAME
-                            + " cookie carries one. Headers are no longer read.");
+                    "No school could be resolved for this request. Sign in to a school first, "
+                            + "so the " + IdTokenCookie.COOKIE_NAME + " cookie names one.");
         }
 
         return schools.findById(schoolId)

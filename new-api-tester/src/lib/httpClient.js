@@ -131,7 +131,8 @@ export async function sendRequest(prepared, options = {}) {
       // COOKIES ON SAME-ORIGIN REQUESTS ONLY, which is the browser's own default.
       //
       // This was 'omit' until 2026-09-19, with the note "nothing in this API uses them". That
-      // stopped being true when POST /local-user arrived, whose whole job is to set one — and
+      // stopped being true when the first endpoint that sets one arrived (today that is the
+      // sign-in, identity #4) — and
       // 'omit' discards Set-Cookie even same-origin, so the token was dropped silently with a
       // 200 in the network tab and nothing in Application › Cookies.
       //
