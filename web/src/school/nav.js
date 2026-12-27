@@ -6,12 +6,12 @@ import {
 // The school's own staff: principal, admin office, teachers. One entry per screen.
 // `hint` is the one line a new user reads to understand what the screen is for.
 //
-// Every school URL carries the school's MongoDB id: /{schoolId}/school/students. `path` here is
+// Every school URL carries the school's MongoDB id: /school/{schoolId}/students. `path` here is
 // the part after that, and schoolPath() puts the two together once the id is known.
 export const base = '/school'
 
 export function schoolBase(schoolId) {
-  return `/${schoolId}${base}`
+  return `${base}/${schoolId}`
 }
 
 export function schoolPath(schoolId, path = '') {

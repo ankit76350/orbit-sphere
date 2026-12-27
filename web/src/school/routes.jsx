@@ -14,7 +14,7 @@ import { useKeepSignedIn } from './lib/keepSignedIn.js'
 import { nav, bottomNav, base, schoolBase, schoolPath } from './nav.js'
 import { school as mockSchool } from './data/mock.js'
 
-/** Screens that exist, by the part of the URL after /{schoolId}/school. Anything else shows a "coming next" card. */
+/** Screens that exist, by the part of the URL after /school/{schoolId}. Anything else shows a "coming next" card. */
 const built = {
   '': <Dashboard />,
   students: <Students />,
@@ -25,7 +25,8 @@ const built = {
  * URLs:
  *   /school                 no id: sends you to your school, or to setup when you have none
  *   /school/setup           the owner's first screen, before a school exists
- *   /{schoolId}/school/...  the school's pages; the id is the school's MongoDB id
+ *   /school/{schoolId}/...  the school's pages; the id is the school's MongoDB id. 'setup' is
+ *                           never an id, and the router prefers the fixed word anyway
  *
  * Every one needs a sign-in (the cookie), or it sends you to the public /sign-in.
  */
@@ -119,7 +120,7 @@ export function schoolRoutes() {
     <Route element={<SchoolArea />}>
       <Route path={base} element={<SignedIn><MySchool /></SignedIn>} />
       <Route path={`${base}/setup`} element={<SignedIn needsSetup><SchoolSetup /></SignedIn>} />
-      <Route path={`/:schoolId${base}`} element={<SignedIn><SchoolShell /></SignedIn>}>
+      <Route path={`${base}/:schoolId`} element={<SignedIn><SchoolShell /></SignedIn>}>
         {[...nav, ...bottomNav].map((item) => (
           <Route
             key={item.path}

@@ -15,7 +15,7 @@ npm run build
 |---|---|---|---|
 | `src/public/` | `/`, `/sign-in`, `/sign-up`, `/verify-email`, `/forgot-password` | anybody: marketing, sign in, sign up | `/auth/**` |
 | `src/platform/` | `/platform/**` | our team, running every school | `/platform/**` |
-| `src/school/` | `/school`, `/school/setup`, `/{schoolId}/school/**` | a school's principal, office and teachers | `/auth/me`, `/schools/current/**` |
+| `src/school/` | `/school`, `/school/setup`, `/school/{schoolId}/**` | a school's principal, office and teachers | `/auth/me`, `/schools/current/**` |
 | `src/parent/` | `/parent/**` | a parent, seeing only their own children | to be built |
 
 Each area has the same shape, so you always know where to look:
@@ -72,7 +72,7 @@ development). Only a new question, the Refresh button, or Try again after an err
 Keep it that way: the backend will run on metered hosting.
 
 **Signing in.** `/sign-in` lands on `/school`, which asks who am I and sends the person to
-`/{schoolId}/school`, or to `/school/setup` when they have no school yet. `/platform` asks for the
+`/school/{schoolId}`, or to `/school/setup` when they have no school yet. `/platform` asks for the
 access key (`VITE_PLATFORM_ACCESS_KEY` in `web/.env`, read at runtime) and then for a platform
 sign-in. Sign-in is the only way in: the backend's development door `POST /local-user`, which minted a
 cookie for any school without a password, was deleted on 2026-12-27.
