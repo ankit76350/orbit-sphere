@@ -29,8 +29,11 @@ const fieldClass =
  * Every school on the platform (core G1): search, filter by status, sort, and page through.
  * Shown on the Schools page and on the Schools tab of the Plans page; both read the same kept
  * answers, so opening one after the other costs no call.
+ *
+ * `rowLink` says where a row goes: the school's record by default, or wherever the page that
+ * shows the list wants (the Plans page sends rows to the school's subscription).
  */
-export default function SchoolsList() {
+export default function SchoolsList({ rowLink = (r) => `${base}/schools/${r.schoolId}` }) {
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const filters = useSelector(selectSchoolFilters)
@@ -112,11 +115,11 @@ export default function SchoolsList() {
           <Table
             keyField="schoolId"
             rows={rows}
-            onRowClick={(r) => navigate(`${base}/schools/${r.schoolId}`)}
+            onRowClick={(r) => navigate(rowLink(r))}
             columns={[
               { key: 'school', label: 'School', render: (r) => (
                 <div>
-                  <Link to={`${base}/schools/${r.schoolId}`} className="font-medium hover:underline">{r.schoolName}</Link>
+                  <Link to={rowLink(r)} className="font-medium hover:underline">{r.schoolName}</Link>
                   <div className="text-xs text-gray-400">{r.subdomain}.orbitsphere.in</div>
                 </div>
               ) },

@@ -156,7 +156,7 @@ Numbered straight through, 1 to 71. Grouped only so the list is readable.
 | **deferred** | Planned, not started, and not next. |
 | **optional** | A convenience nobody is waiting on. |
 | **not being built** | Decided against, struck through, and the reason is in its own section. |
-| **in web** | The web app (`web/`) calls it from a real screen. 8 of them: the platform plans page reads #8, opens a plan with #10, makes a draft with #1, edits, sets the features of and publishes a draft with #2, #3 and #4, and retires a plan or puts it on or off the public list with #6 and #7. |
+| **in web** | The web app (`web/`) calls it from a real screen. 9 of them: the platform plans page reads #8, opens a plan with #10, makes a draft with #1, edits, sets the features of and publishes a draft with #2, #3 and #4, retires a plan or puts it on or off the public list with #6 and #7, and its Schools tab opens a school's subscription with #27. |
 
 Anything unmarked does not exist yet, and a request to it returns a 404. #15 is marked
 **removed** (built, then withdrawn), #5 and #9 **removed** too (they went with the plan version on
@@ -226,7 +226,7 @@ own; `TERMS_CHANGED` fits both when they are built. See the note at the end of t
 
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
-| <a id="t27"></a>#27 — **built** | [`GET /platform/schools/{id}/subscription`](#e27) | What this school is on right now: plan, price, status, when the period ends. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`plan_definitions`](../../models/plans/PlanDefinition.java) |
+| <a id="t27"></a>#27 — **built** · **in web** | [`GET /platform/schools/{id}/subscription`](#e27) | What this school is on right now: plan, price, status, when the period ends. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t28"></a>#28 — **built** | [`GET /platform/schools/{id}/subscriptions`](#e28) | Every subscription this school has ever had, including old cancelled ones. **Paged, filtered and sorted in the database.** A school with none gets an **empty page**, not a 404. Filters: `status`, `billingCycle`, `planCode`, `autoRenew`, `current`, and the two period windows. **There is no `trial` filter** — a trial is a status, so `?status=TRIAL` is the whole answer. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t29"></a>#29 — **built** | [`GET /platform/schools/{id}/subscriptions/{no}/history`](#e29) | The full trail of what changed, when, who did it and why. The answer to "why did this school get suspended". **Paged, filtered and sorted in the database.** Use `current`, or the `subscriptionId` from #28 — a subscription number has slashes and cannot go in a URL. Filters: `eventType`, `status`, `previousStatus`, `source`, `performedByDocsId`, `sourceEventId`, `reason`, and the two date windows. **`effectiveAt` and `createdAt` are different dates** and both are filterable. Another school's subscription is a **404**, not a 403. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`subscription_history`](../../models/plans/SubscriptionHistory.java), [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t30"></a>#30 — **built** | [`GET /platform/subscriptions`](#e30) | Every school's subscription in one list, filtered by status. The operator's main screen. **Paged, filtered and sorted in the database.** No school in the URL — every row names its own, including the school's status, because a CLOSED school with an ACTIVE subscription is what this screen is for. Rows are **periods, not schools**: `?current=true` is the one-row-per-school view, and it is not the default. **`sort` refuses `subscriptionNo`** — it is unique only within a school. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`schools`](../../models/core/School.java), [`plan_definitions`](../../models/plans/PlanDefinition.java) |
@@ -3438,7 +3438,7 @@ the dates.
 ## The subscription — platform reads  ·  27–32
 
 <a id="e27"></a>
-**[#27](#t27) · `GET /platform/schools/{id}/subscription`** — built
+**[#27](#t27) · `GET /platform/schools/{id}/subscription`** — built · in web
 
 - [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: every field, found by `schoolId` and `current` = true
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `planCode`, `name`, `status`, `listPrice`, `maxStudents`, `maxUsers`, `features`

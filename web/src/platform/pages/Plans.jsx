@@ -5,13 +5,14 @@ import { base } from '../nav.js'
 
 const tabs = [
   ['catalogue', 'Plan catalogue', 'What we sell and what each plan includes'],
-  ['schools', 'Schools', 'Every school on the platform'],
+  ['schools', 'Schools', 'Every school on the platform, and what each is on'],
 ]
 
 /**
- * The Plans page, in two tabs: the plan catalogue (plans #8, #1) and every school (core G1). The
- * tab lives in the address (?tab=schools) so a refresh or a shared link lands on the same one.
- * Both tabs read the kept answers in their slices, so switching back and forth asks nothing.
+ * The Plans page, in two tabs: the plan catalogue (plans #8, #1) and every school (core G1),
+ * where a row opens the school's subscription (plans #27). The tab lives in the address
+ * (?tab=schools) so a refresh or a shared link lands on the same one. Both tabs read the kept
+ * answers in their slices, so switching back and forth asks nothing.
  */
 export default function Plans() {
   const [params] = useSearchParams()
@@ -38,7 +39,7 @@ export default function Plans() {
         </nav>
       </div>
 
-      {tab === 'schools' ? <SchoolsList /> : <PlanCatalogue />}
+      {tab === 'schools' ? <SchoolsList rowLink={(r) => `${base}/plans/schools/${r.schoolId}`} /> : <PlanCatalogue />}
     </div>
   )
 }
