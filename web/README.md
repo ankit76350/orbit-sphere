@@ -54,7 +54,7 @@ each endpoint **in web** in their tables.
 | Platform: the access key, then platform sign-in | identity #23, #18 |
 | Platform: schools (also the Schools tab of the Plans page), and one school's record with the history the school never sees | core G1, G2 |
 | Platform: plans, one plan in full, a new draft, editing, setting the features of and publishing a draft, retiring a plan, and putting it on or off the public list | plans #8, #10, #1, #2, #3, #4, #6, #7 |
-| Platform: the Schools tab of the Plans page opens what a school is on: its subscription in full; its terms can be edited there, the school moved onto another plan, and an ended period renewed | plans #27, #14, #16, #17 |
+| Platform: the Schools tab of the Plans page opens what a school is on: its subscription in full; its terms can be edited there, the school moved onto another plan, an ended period renewed, and the subscription suspended | plans #27, #14, #16, #17, #19 |
 
 **One section per collection.** When a GET answers with data from two or more collections, the
 screen shows one section per collection, never one blended card: the thing that was clicked on
