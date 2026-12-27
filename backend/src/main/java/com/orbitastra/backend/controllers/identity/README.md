@@ -80,7 +80,7 @@ quote them.
 | Marker | Meaning |
 |---|---|
 | **built** | It exists and answers. 16 of them. |
-| **in web** | The web app (`web/`) calls it from a real screen. 14 of them: sign-up, verify, resend, sign-in, me, sign-out, refresh, school setup, forgot, reset and change password, platform me, platform sign-in, and the platform users list on the Platform users page. |
+| **in web** | The web app (`web/`) calls it from a real screen. 16 of them: sign-up, verify, resend, sign-in, me, sign-out, refresh, school setup, forgot, reset and change password, platform me, platform sign-in, and on the Platform users page the list, sending an invite again and removing a platform user. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -137,8 +137,8 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | <a id="t18"></a>#18 — **built** · **in web** | [`GET /platform/auth/me`](#e18) | **Am I a platform user?** The same check guards every `/platform/**` endpoint. Platform users sign in with [#4](#e4). | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java) |
 | <a id="t19"></a>#19 — **built** | [`POST /platform/users`](#e19) | **Make a new platform user.** Only a platform user can. Their password and a code are emailed; they verify with [#2](#e2), then change the password. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t20"></a>#20 — **built** · **in web** | [`GET /platform/users`](#e20) | **Every platform user**, the oldest first. | [`user_accounts`](../../models/identity/UserAccount.java) |
-| <a id="t21"></a>#21 — **built** | [`DELETE /platform/users/{userAccountDocsId}`](#e21) | **Stop somebody being a platform user.** Their account stays. Never the last active one. | [`user_accounts`](../../models/identity/UserAccount.java) |
-| <a id="t22"></a>#22 — **built** | [`POST /platform/users/{userAccountDocsId}/reinvite`](#e22) | **Send the invite again with a new password**, for a platform user who never verified. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
+| <a id="t21"></a>#21 — **built** · **in web** | [`DELETE /platform/users/{userAccountDocsId}`](#e21) | **Stop somebody being a platform user.** Their account stays. Never the last active one. | [`user_accounts`](../../models/identity/UserAccount.java) |
+| <a id="t22"></a>#22 — **built** · **in web** | [`POST /platform/users/{userAccountDocsId}/reinvite`](#e22) | **Send the invite again with a new password**, for a platform user who never verified. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t23"></a>#23 — **built** · **in web** | [`POST /platform/auth/sign-in`](#e23) | **Sign in to the platform.** The platform access key first, then the same login and password as [#4](#e4), then the account must be a platform user. Added 2026-12-25 as an extra door in front of the platform web app. | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java) |
 
 ---
@@ -1572,7 +1572,7 @@ password (200, signed in, `mustChangePassword` true, `platformUser` true), `/pla
 change password (204, `mustChangePassword` false). There are no automated tests.
 
 <a id="e22"></a>
-**[#22](#t22) · `POST /platform/users/{userAccountDocsId}/reinvite`** — built
+**[#22](#t22) · `POST /platform/users/{userAccountDocsId}/reinvite`** — built · in web
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads* the account; *updates*: `passwordHash`, `passwordChangedAt`, `mustChangePassword` = true
 - [`one_time_codes`](../../models/identity/OneTimeCode.java) — *reads* and *updates* its VERIFY_EMAIL code, or *inserts* one if the database already deleted it
@@ -1749,7 +1749,7 @@ only the platform users, however many accounts there are. Built with `app.mongo.
 like every other index.
 
 <a id="e21"></a>
-**[#21](#t21) · `DELETE /platform/users/{userAccountDocsId}`** — built
+**[#21](#t21) · `DELETE /platform/users/{userAccountDocsId}`** — built · in web
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: the account and every platform user; *updates*: `platformUser` = false, `platformUserSince` and `platformUserAddedByDocsId` cleared
 

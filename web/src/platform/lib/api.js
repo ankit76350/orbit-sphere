@@ -82,4 +82,5 @@ export const api = {
   post: (path, body) => call('POST', path, body),
   patch: (path, body) => call('PATCH', path, body),
   put: (path, body) => call('PUT', path, body),
+  delete: (path) => call('DELETE', path),
 }

@@ -1,9 +1,11 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw, Send, UserMinus } from 'lucide-react'
 import { Button, Card, Chip, Table } from '../components/ui.jsx'
+import ReinviteUserDialog from '../components/ReinviteUserDialog.jsx'
+import RemoveUserDialog from '../components/RemoveUserDialog.jsx'
 import { num, shortDate } from '../lib/format.js'
-import { selectMe } from '../redux/auth/authSlice.js'
+import { selectMe, signOut } from '../redux/auth/authSlice.js'
 import { loadUsers, selectUsers, selectUsersError, selectUsersStatus } from '../redux/users/usersSlice.js'
 
 /**
@@ -11,6 +13,10 @@ import { loadUsers, selectUsers, selectUsersError, selectUsersStatus } from '../
  * first, as the API answers, so the first row is whoever set the platform up. One collection, so
  * one table: name, email, status, since when, and who added them, the last looked up by id in the
  * same list rather than asked for.
+ *
+ * Each row can have its invite sent again (identity #22) while it is still unverified, and can be
+ * removed from the platform (identity #21) unless it is the last active one. A button that cannot
+ * be used is greyed out and says why.
  */
 const statuses = {
   ACTIVE: ['Active', 'good'],
@@ -27,11 +33,25 @@ export default function PlatformUsers() {
   const error = useSelector(selectUsersError)
   const me = useSelector(selectMe)
   const loading = status === 'loading'
+  const [box, setBox] = useState(null) // { kind: 'reinvite' | 'remove', user }
+  const close = useCallback(() => setBox(null), [])
 
   useEffect(() => { dispatch(loadUsers()) }, [dispatch])
 
   const rows = users ?? []
   const nameOf = Object.fromEntries(rows.map((u) => [u.userAccountDocsId, u.fullName]))
+  const activeCount = rows.filter((u) => u.status === 'ACTIVE').length
+  const isMe = (u) => me?.userAccountDocsId === u.userAccountDocsId
+
+  const reinviteWhy = (u) => (u.status === 'PENDING_VERIFICATION' ? null : 'Only for someone who has not verified yet. A verified person uses forgot password instead.')
+  const removeWhy = (u) => (u.status === 'ACTIVE' && activeCount < 2 ? 'The last active platform user cannot be removed.' : null)
+
+  // Removing yourself closes these pages from the next request, so the page signs you out itself.
+  const removed = useCallback(() => {
+    const self = box?.user && isMe(box.user)
+    setBox(null)
+    if (self) dispatch(signOut())
+  }, [box, dispatch]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="flex flex-col gap-6">
@@ -60,7 +80,7 @@ export default function PlatformUsers() {
                 { key: 'fullName', label: 'Name', render: (r) => (
                   <div>
                     <div className="font-medium">{r.fullName}</div>
-                    {me?.userAccountDocsId === r.userAccountDocsId && <div className="text-xs text-orange-700">You</div>}
+                    {isMe(r) && <div className="text-xs text-orange-700">You</div>}
                   </div>
                 ) },
                 { key: 'emailAddress', label: 'Email', render: (r) => r.emailAddress },
@@ -74,11 +94,24 @@ export default function PlatformUsers() {
                     ? (nameOf[r.platformUserAddedByDocsId] ?? <span className="text-gray-400">Someone no longer on the team</span>)
                     : <span className="text-gray-400">Set up by hand</span>
                 ) },
+                { key: 'actions', label: '', align: 'right', render: (r) => (
+                  <div className="flex justify-end gap-2">
+                    <Button variant="secondary" icon={Send} disabled={Boolean(reinviteWhy(r))} className="disabled:opacity-40"
+                      title={reinviteWhy(r) ?? 'Send a new password and code by email'}
+                      onClick={() => setBox({ kind: 'reinvite', user: r })}>Send the invite again</Button>
+                    <Button variant="secondary" icon={UserMinus} disabled={Boolean(removeWhy(r))} className="disabled:opacity-40"
+                      title={removeWhy(r) ?? 'Take away platform access; the account stays'}
+                      onClick={() => setBox({ kind: 'remove', user: r })}>Remove</Button>
+                  </div>
+                ) },
               ]}
             />
           </Card>
         )}
       </div>
+
+      {box?.kind === 'reinvite' && <ReinviteUserDialog user={box.user} onClose={close} />}
+      {box?.kind === 'remove' && <RemoveUserDialog user={box.user} self={isMe(box.user)} onClose={close} onDone={removed} />}
     </div>
   )
 }

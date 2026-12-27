@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
+import { createAsyncThunk, createSlice, isAnyOf } from '@reduxjs/toolkit'
 import { api } from '../../lib/api.js'
 
 /**
@@ -8,10 +8,17 @@ import { api } from '../../lib/api.js'
  *
  * Added-by is an account id on each row, so the name is looked up in the same list rather than
  * asked for: whoever added a platform user is a platform user too, or was.
+ *
+ * The actions, each on one row of the list:
+ *   reinvite  (identity #22)  POST   /platform/users/{id}/reinvite  a new password; it and a new code are emailed
+ *   remove    (identity #21)  DELETE /platform/users/{id}           the account stays, only the platform access goes
+ * Both answer for one row, so the kept list is patched rather than asked again. They share one
+ * `act` slot: only one box is open at a time.
  */
 
 const FRESH_FOR = 5 * 60 * 1000
 const isFresh = (kept) => Boolean(kept) && Date.now() - kept.at < FRESH_FOR
+const userUrl = (id) => `/platform/users/${encodeURIComponent(id)}`
 
 export const loadUsers = createAsyncThunk(
   'platformUsers/load',
@@ -32,10 +39,42 @@ export const loadUsers = createAsyncThunk(
   },
 )
 
+export const reinviteUser = createAsyncThunk('platformUsers/reinvite', async ({ id, password }, { rejectWithValue }) => {
+  try {
+    return await api.post(`${userUrl(id)}/reinvite`, { password })
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
+export const removeUser = createAsyncThunk('platformUsers/remove', async ({ id }, { rejectWithValue }) => {
+  try {
+    await api.delete(userUrl(id))
+    return { id }
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message })
+  }
+})
+
+// A refusal that is really about one box: shown under it rather than as a general error.
+const FIELD_OF_CODE = { PASSWORD_TOO_WEAK: 'password' }
+
+function firstMessagePerField(fieldErrors) {
+  const out = {}
+  for (const [field, messages] of Object.entries(fieldErrors ?? {})) out[field] = Array.isArray(messages) ? messages[0] : messages
+  return out
+}
+
+const idleAct = { busy: false, error: null, fieldErrors: {}, done: false, answer: null }
+
 const usersSlice = createSlice({
   name: 'platformUsers',
-  initialState: { kept: null, status: 'idle', error: null },
-  reducers: {},
+  initialState: { kept: null, status: 'idle', error: null, act: idleAct },
+  reducers: {
+    resetAct(state) {
+      state.act = idleAct
+    },
+  },
   extraReducers: (builder) => {
     builder
       .addCase(loadUsers.pending, (state) => { state.status = 'loading'; state.error = null })
@@ -47,12 +86,45 @@ const usersSlice = createSlice({
         state.status = 'failed'
         state.error = action.payload?.message || action.error?.message || 'Could not load the platform users.'
       })
+
+      .addCase(reinviteUser.fulfilled, (state, action) => {
+        const user = action.payload
+        // The answer is the row as it is now, so the kept list is patched in place.
+        if (state.kept) {
+          state.kept.data = state.kept.data.map((u) => (u.userAccountDocsId === user.userAccountDocsId
+            ? { ...u, fullName: user.fullName, emailAddress: user.emailAddress, status: user.status, platformUserSince: user.platformUserSince, platformUserAddedByDocsId: user.platformUserAddedByDocsId }
+            : u))
+        }
+        state.act = { ...idleAct, done: true, answer: { emailSent: user.emailSent, nextStep: user.nextStep } }
+      })
+      .addCase(removeUser.fulfilled, (state, action) => {
+        if (state.kept) state.kept.data = state.kept.data.filter((u) => u.userAccountDocsId !== action.payload.id)
+        state.act = { ...idleAct, done: true }
+      })
+
+      .addMatcher(isAnyOf(reinviteUser.pending, removeUser.pending), (state) => {
+        state.act = { ...idleAct, busy: true }
+      })
+      .addMatcher(isAnyOf(reinviteUser.rejected, removeUser.rejected), (state, action) => {
+        const refusal = action.payload
+        state.act.busy = false
+        state.act.fieldErrors = firstMessagePerField(refusal?.fieldErrors)
+        const field = FIELD_OF_CODE[refusal?.code]
+        if (field) {
+          state.act.fieldErrors[field] = refusal.message
+        } else {
+          state.act.error = refusal?.fieldErrors ? null : (refusal?.message || action.error?.message || 'Could not save.')
+        }
+      })
   },
 })
+
+export const { resetAct } = usersSlice.actions
 
 export const selectUsersStatus = (state) => state.users.status
 export const selectUsersError = (state) => state.users.error
 /** The kept list, fresh or not: the last answer stays on screen while a new one loads. */
 export const selectUsers = (state) => state.users.kept?.data ?? null
+export const selectUsersAct = (state) => state.users.act
 
 export default usersSlice.reducer

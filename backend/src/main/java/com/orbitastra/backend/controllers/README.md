@@ -31,7 +31,7 @@ could act as a school before sign-in existed. Sign-in ([identity #4](identity/RE
 only thing that issues that cookie now, and the web app, the API tester and Postman all use it.
 
 **The web app (`web/`) started calling the API on 2026-12-26.** Endpoints it calls from a real
-screen are marked **in web** in each module's table: identity #1 to #11, #18, #20 and #23; core G1, G2 and
+screen are marked **in web** in each module's table: identity #1 to #11, #18, #20, #21, #22 and #23; core G1, G2 and
 G4; plans #1 to #4, #6, #7, #8, #10, #14, #16, #17, #19, #20, #21, #27, #28, #29 and #30.
 
 ---
