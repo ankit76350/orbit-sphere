@@ -156,7 +156,7 @@ Numbered straight through, 1 to 71. Grouped only so the list is readable.
 | **deferred** | Planned, not started, and not next. |
 | **optional** | A convenience nobody is waiting on. |
 | **not being built** | Decided against, struck through, and the reason is in its own section. |
-| **in web** | The web app (`web/`) calls it from a real screen. 17 of them: the platform plans page reads #8, opens a plan with #10, makes a draft with #1, edits, sets the features of and publishes a draft with #2, #3 and #4, retires a plan or puts it on or off the public list with #6 and #7, and its Schools tab opens a school's subscription with #27, edits its terms with #14, moves the school onto another plan with #16, renews an ended period with #17 and suspends and resumes it with #19 and #20, and cancels it with #21; its All subscriptions tab lists every one the school has had with #28 and its History tab reads one subscription's trail with #29. |
+| **in web** | The web app (`web/`) calls it from a real screen. 17 of them: the platform plans page reads #8, opens a plan with #10, makes a draft with #1, edits, sets the features of and publishes a draft with #2, #3 and #4, retires a plan or puts it on or off the public list with #6 and #7, and its Schools tab opens a school's subscription with #27, edits its terms with #14, moves the school onto another plan with #16, renews an ended period with #17 and suspends and resumes it with #19 and #20, and cancels it with #21; its All subscriptions tab lists every one the school has had with #28 and its History tab reads the school's whole trail, or one subscription's, with #29. |
 
 Anything unmarked does not exist yet, and a request to it returns a 404. #15 is marked
 **removed** (built, then withdrawn), #5 and #9 **removed** too (they went with the plan version on
@@ -228,7 +228,7 @@ own; `TERMS_CHANGED` fits both when they are built. See the note at the end of t
 |---|---|---|---|
 | <a id="t27"></a>#27 — **built** · **in web** | [`GET /platform/schools/{id}/subscription`](#e27) | What this school is on right now: plan, price, status, when the period ends. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t28"></a>#28 — **built** · **in web** | [`GET /platform/schools/{id}/subscriptions`](#e28) | Every subscription this school has ever had, including old cancelled ones. **Paged, filtered and sorted in the database.** A school with none gets an **empty page**, not a 404. Filters: `status`, `billingCycle`, `planCode`, `autoRenew`, `current`, and the two period windows. **There is no `trial` filter** — a trial is a status, so `?status=TRIAL` is the whole answer. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`plan_definitions`](../../models/plans/PlanDefinition.java) |
-| <a id="t29"></a>#29 — **built** · **in web** | [`GET /platform/schools/{id}/subscriptions/{no}/history`](#e29) | The full trail of what changed, when, who did it and why. The answer to "why did this school get suspended". **Paged, filtered and sorted in the database.** Use `current`, or the `subscriptionId` from #28 — a subscription number has slashes and cannot go in a URL. Filters: `eventType`, `status`, `previousStatus`, `source`, `performedByDocsId`, `sourceEventId`, `reason`, and the two date windows. **`effectiveAt` and `createdAt` are different dates** and both are filterable. Another school's subscription is a **404**, not a 403. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`subscription_history`](../../models/plans/SubscriptionHistory.java), [`plan_definitions`](../../models/plans/PlanDefinition.java) |
+| <a id="t29"></a>#29 — **built** · **in web** | [`GET /platform/schools/{id}/subscriptions/{no}/history`](#e29) | The full trail of what changed, when, who did it and why. The answer to "why did this school get suspended". **Paged, filtered and sorted in the database.** Use `current`, `all` for every subscription the school has had in one trail, or the `subscriptionId` from #28 — a subscription number has slashes and cannot go in a URL. Filters: `eventType`, `status`, `previousStatus`, `source`, `performedByDocsId`, `sourceEventId`, `reason`, and the two date windows. **`effectiveAt` and `createdAt` are different dates** and both are filterable. Another school's subscription is a **404**, not a 403. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`subscription_history`](../../models/plans/SubscriptionHistory.java), [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t30"></a>#30 — **built** | [`GET /platform/subscriptions`](#e30) | Every school's subscription in one list, filtered by status. The operator's main screen. **Paged, filtered and sorted in the database.** No school in the URL — every row names its own, including the school's status, because a CLOSED school with an ACTIVE subscription is what this screen is for. Rows are **periods, not schools**: `?current=true` is the one-row-per-school view, and it is not the default. **`sort` refuses `subscriptionNo`** — it is unique only within a school. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`schools`](../../models/core/School.java), [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t31"></a>#31 | [`GET /platform/subscriptions/renewals-due`](#e31) | Which subscriptions renew in the next N days. Lets somebody see a renewal coming before it fails. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java) |
 | <a id="t32"></a>#32 | [`GET /platform/subscriptions/at-risk`](#e32) | Everything past due, suspended, or ending soon with auto-renew off. The list somebody works through on a Monday morning. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`subscription_invoices`](../../models/plans/billing/SubscriptionInvoice.java) |
@@ -3813,7 +3813,7 @@ school's rows.
 <a id="e29"></a>
 **[#29](#t29) · `GET /platform/schools/{id}/subscriptions/{no}/history`** — built · in web
 
-- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: `subscriptionNo` — and it is how the subscription in the path is resolved and checked against the school
+- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: `subscriptionNo` — and it is how the subscription in the path is resolved and checked against the school; with `all`, the subscriptions a page's rows belong to are read in one query for their numbers
 - [`subscription_history`](../../models/plans/SubscriptionHistory.java) — *reads*: every field — `eventType`, `previousStatus`, `newStatus`, `previousPlanDefinitionDocsId`, `newPlanDefinitionDocsId`, `source`, `sourceEventId`, `reason`, `performedByDocsId`, `effectiveAt`, `createdAt`
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `planCode`, `name`, for both plans a row names
 
@@ -3827,8 +3827,8 @@ No body — GET. Every query parameter is
 optional.
 
 Path:  {id}  the school's id
-       {no}  current, the subscriptionId, or a
-             subscription number with no slashes
+       {no}  current, all, the subscriptionId, or
+             a subscription number with no slashes
 
 ?eventType=SUSPENDED&eventType=RESUMED
 &status=CANCELLED
@@ -3882,7 +3882,7 @@ SubscriptionHistoryEntryResponse
 | Field | Required | What it accepts, and what its absence means |
 |---|---|---|
 | `{id}` | **yes**, in the path | The school's id. |
-| `{no}` | **yes**, in the path | `current`, the `subscriptionId` that #28 returns, or a subscription number with no slashes. Looked up inside this school only, so another school's subscription is `404 SUBSCRIPTION_NOT_FOUND`. |
+| `{no}` | **yes**, in the path | `current`, `all`, the `subscriptionId` that #28 returns, or a subscription number with no slashes. `all` is every subscription the school has had, in one trail; each row's `subscriptionNo` says which. Looked up inside this school only, so another school's subscription is `404 SUBSCRIPTION_NOT_FOUND`. |
 | `eventType` | no | Repeat for several; ORs within itself. A value that is not an event type is `400 INVALID_PARAMETER`. |
 | `status` | no | The status a change moved the subscription **to** (`newStatus`). Repeat for several; ORs within itself. |
 | `previousStatus` | no | The status it moved **from**. Repeat for several; ORs within itself. |

@@ -10,13 +10,14 @@ import {
 } from '../redux/subscriptions/subscriptionsSlice.js'
 
 /**
- * The trail of one subscription (plans #29): what changed, when, who did it and why. Laid out by
- * where each fact lives: the subscription it belongs to on top (school_subscriptions), then one
- * row per change (subscription_history), with the plan each change moved from and to last, since
- * those names come from plan_definitions.
+ * The trail of the school's subscriptions (plans #29): what changed, when, who did it and why.
+ * Laid out by where each fact lives: the subscription a change belongs to first
+ * (school_subscriptions), then the change itself (subscription_history), with the plan each
+ * change moved from and to last, since those names come from plan_definitions.
  *
- * The current subscription is shown first. Older ones can be picked from the menu, which lists
- * the subscriptions already seen on the All subscriptions tab: it costs no call of its own.
+ * Opens on every subscription the school has had, in one trail, where each row names its
+ * subscription. The menu narrows it to the current one or to an older one; it lists the
+ * subscriptions already seen on the All subscriptions tab, so it costs no call of its own.
  * Filtered, sorted and paged in the database; every answer is kept.
  */
 const events = [
@@ -55,8 +56,10 @@ export default function SubscriptionHistory({ schoolId }) {
   const first = total === 0 ? 0 : page.page * page.size + 1
   const last = total === 0 ? 0 : Math.min(total, (page.page + 1) * page.size)
   const filtered = filters.eventType || filters.reason.trim()
+  const whole = filters.no === 'all'
   const chosen = seen.find((s) => s.subscriptionId === filters.no)
-  const subscriptionNo = rows[0]?.subscriptionNo ?? chosen?.subscriptionNo ?? null
+  const subscriptionNo = whole ? null : (rows[0]?.subscriptionNo ?? chosen?.subscriptionNo ?? null)
+  const title = whole ? 'History of every subscription' : subscriptionNo ? `History of ${subscriptionNo}` : 'History'
   const none = mine && history.status === 'failed' && history.errorCode === 'SUBSCRIPTION_NOT_FOUND'
 
   return (
@@ -64,6 +67,7 @@ export default function SubscriptionHistory({ schoolId }) {
       <div className="flex flex-wrap items-center gap-3">
         <select className={`${inputClass} w-auto`} value={filters.no} onChange={set('no')} aria-label="Which subscription"
           title={seen.length ? 'Pick a subscription' : 'Open All subscriptions once to pick an older one here'}>
+          <option value="all">All subscriptions</option>
           <option value="current">Current subscription</option>
           {seen.filter((s) => !s.current).map((s) => <option key={s.subscriptionId} value={s.subscriptionId}>{s.subscriptionNo} · {s.planName}</option>)}
         </select>
@@ -98,16 +102,19 @@ export default function SubscriptionHistory({ schoolId }) {
       ) : !page ? (
         <p className="py-16 text-center text-sm text-gray-400">Loading the history…</p>
       ) : (
-        <Card title={subscriptionNo ? `History of ${subscriptionNo}` : 'History'} action={<span className="text-sm text-gray-600">{num(total)} {total === 1 ? 'change' : 'changes'}</span>}>
+        <Card title={title} action={<span className="text-sm text-gray-600">{num(total)} {total === 1 ? 'change' : 'changes'}</span>}>
           {rows.length === 0 ? (
-            <p className="px-8 py-12 text-center text-sm text-gray-600">{filtered ? 'No change matches these filters.' : 'Nothing has changed yet.'}</p>
+            <p className="px-8 py-12 text-center text-sm text-gray-600">{filtered ? 'No change matches these filters.' : whole ? 'This school has no subscription yet, so there is no trail.' : 'Nothing has changed yet.'}</p>
           ) : (
             <>
               <Table
                 keyField="historyId"
                 rows={rows}
-                groups={[{ label: 'Change', span: 6 }, { label: 'Plan', span: 2 }]}
+                groups={whole
+                  ? [{ label: 'Subscription', span: 1 }, { label: 'Change', span: 6 }, { label: 'Plan', span: 2 }]
+                  : [{ label: 'Change', span: 6 }, { label: 'Plan', span: 2 }]}
                 columns={[
+                  ...(whole ? [{ key: 'subscriptionNo', label: 'Number', render: (r) => r.subscriptionNo ?? <span className="text-gray-400">—</span> }] : []),
                   { key: 'effectiveAt', label: 'When', render: (r) => (
                     <div>
                       <div>{shortDate(r.effectiveAt)}</div>

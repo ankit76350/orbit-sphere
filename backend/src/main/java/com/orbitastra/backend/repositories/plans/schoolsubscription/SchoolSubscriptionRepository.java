@@ -1,5 +1,7 @@
 package com.orbitastra.backend.repositories.plans.schoolsubscription;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.mongodb.repository.MongoRepository;
@@ -40,6 +42,16 @@ public interface SchoolSubscriptionRepository extends MongoRepository<SchoolSubs
      * subscription number has slashes in it and cannot be written in a URL.
      */
     Optional<SchoolSubscription> findBySchoolIdAndId(String schoolId, String id);
+
+    /**
+     * Several of one school's subscriptions, by their document ids, in one query.
+     *
+     * <p>Needed by #29 with {@code all} in the path: a history row stores the subscription's id
+     * and not its number, and a page of the whole school's trail names several subscriptions, so
+     * the numbers are read once for the page rather than once per row. The school id is in the
+     * query for the same reason it is in every other lookup here.
+     */
+    List<SchoolSubscription> findBySchoolIdAndIdIn(String schoolId, Collection<String> ids);
 
     /**
      * How many schools are on one plan.

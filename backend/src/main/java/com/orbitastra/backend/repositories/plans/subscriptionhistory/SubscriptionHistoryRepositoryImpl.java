@@ -2,6 +2,7 @@ package com.orbitastra.backend.repositories.plans.subscriptionhistory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 import org.springframework.data.domain.Page;
@@ -59,8 +60,26 @@ public class SubscriptionHistoryRepositoryImpl implements SubscriptionHistoryRep
     public Page<SubscriptionHistory> search(String schoolId, String schoolSubscriptionDocsId,
             SubscriptionHistorySearchRequest request, Pageable pageable) {
 
-        //! step 1 - build the filter: the boundary, then whichever parameters were sent
-        Criteria criteria = buildCriteria(schoolId, schoolSubscriptionDocsId, request);
+        //! step 1 - build the filter: the boundary, then whichever parameters were sent. The
+        //! subscription id is REQUIRED here: null would widen this to the whole school, which is
+        //! searchSchool's job and has to be asked for by name.
+        Criteria criteria = buildCriteria(schoolId,
+                Objects.requireNonNull(schoolSubscriptionDocsId, "schoolSubscriptionDocsId"),
+                request);
+
+        return run(criteria, pageable);
+    }
+
+    @Override
+    public Page<SubscriptionHistory> searchSchool(String schoolId,
+            SubscriptionHistorySearchRequest request, Pageable pageable) {
+
+        //! step 1 - the tenant alone as the boundary: every subscription the school has had
+        return run(buildCriteria(schoolId, null, request), pageable);
+    }
+
+    /** One page and its total, for either boundary. */
+    private Page<SubscriptionHistory> run(Criteria criteria, Pageable pageable) {
 
         //! step 2 - the count query, carrying the filter and nothing else
         Query countQuery = new Query(criteria);
@@ -84,17 +103,22 @@ public class SubscriptionHistoryRepositoryImpl implements SubscriptionHistoryRep
      * The filters, combined with AND. An absent one adds nothing, so no filters means the whole
      * trail of this one subscription.
      *
-     * <p><b>The school and the subscription are not optional and are not filters.</b> They go on
-     * first and always: a bug that dropped either would answer one subscription's request with
-     * another's audit rows, which is the one failure mode an audit endpoint must not have.
+     * <p><b>The school is not optional and is not a filter.</b> It goes on first and always: a
+     * bug that dropped it would answer one school's request with another's audit rows, which is
+     * the one failure mode an audit endpoint must not have. The subscription is the same when it
+     * is given; {@code null} means the whole school's trail, and only {@link #searchSchool}
+     * passes that.
      */
     private Criteria buildCriteria(String schoolId, String schoolSubscriptionDocsId,
             SubscriptionHistorySearchRequest request) {
 
         //! step 1 - the boundary, first and unconditionally: the tenant, then the subscription
+        //! when there is one
         List<Criteria> filters = new ArrayList<>();
         filters.add(Criteria.where("schoolId").is(schoolId));
-        filters.add(Criteria.where("schoolSubscriptionDocsId").is(schoolSubscriptionDocsId));
+        if (schoolSubscriptionDocsId != null) {
+            filters.add(Criteria.where("schoolSubscriptionDocsId").is(schoolSubscriptionDocsId));
+        }
 
         //! step 2 - what happened, which ORs within itself
         if (request.eventTypes() != null && !request.eventTypes().isEmpty()) {

@@ -7790,7 +7790,7 @@ and the plan's features (#27 returns those in full).
       method: "GET",
       path: "/platform/schools/{id}/subscriptions/{subscriptionNo}/history",
       status: 'live',
-      summary: "The audit trail of one subscription: what changed, when, who changed it and why.",
+      summary: "The audit trail of one subscription, or of every subscription the school has had: what changed, when, who changed it and why.",
       schoolSurface: false,
       docs: `**GET** \`/platform/schools/{id}/subscriptions/{subscriptionNo}/history\` — one subscription's audit trail.
 
@@ -7888,6 +7888,12 @@ page still says what it belongs to.
     .../subscriptions/{subscriptionId}/history
     The subscriptionId from #28. Same trail.
 
+02b THE WHOLE SCHOOL                                   -> 200 OK
+    .../subscriptions/all/history
+    Every subscription the school has had, in one trail. Each row's
+    subscriptionNo says which one it belongs to. A school with no
+    subscription yet gets an empty page, not a 404.
+
 03  A SUBSCRIPTION WITH ONE CHANGE                     -> 200 OK
     A freshly created subscription has exactly one row: CREATED.
     No subscription can have an EMPTY trail — #13 writes CREATED in the
@@ -7984,7 +7990,7 @@ page still says what it belongs to.
 \`\`\``,
       pathParams: [
         { name: "id", value: "{{createdSchoolId}}", note: "The school's id." },
-        { name: "subscriptionNo", value: "current", note: "`current`, or the subscriptionId from #28. A subscription number has slashes and cannot go in a URL." },
+        { name: "subscriptionNo", value: "current", note: "`current`, `all` for every subscription the school has had, or the subscriptionId from #28. A subscription number has slashes and cannot go in a URL." },
       ],
       queryParams: [
         { key: "page", value: "0", enabled: true },

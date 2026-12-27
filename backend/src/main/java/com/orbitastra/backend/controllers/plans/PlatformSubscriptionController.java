@@ -319,7 +319,8 @@ public class PlatformSubscriptionController {
     }
 
     /**
-     * Endpoint #29 — the full audit trail of one subscription.
+     * Endpoint #29 — the full audit trail of one subscription, or of every subscription the
+     * school has had.
      *
      * <p><b>What changed, when it changed, who changed it and why.</b> The answer to "why did
      * this school get suspended", months after whoever did it has forgotten. Every endpoint that
@@ -328,14 +329,20 @@ public class PlatformSubscriptionController {
      *
      * <h2>Naming the subscription in the path</h2>
      *
-     * <p>Three forms are accepted, because a subscription number looks like
+     * <p>Four forms are accepted, because a subscription number looks like
      * {@code SUB/2026/09/000002} and <b>cannot be written in a URL</b>:
      *
      * <pre>
      * current                    the subscription the school is on now
+     * all                        every subscription the school has had, in one trail
      * 6aa100755e32971b99de6109   its id — what #28 returns as `subscriptionId`
      * SUB-with-no-slashes        the number itself, if it can be sent
      * </pre>
+     *
+     * <p>{@code all} is what a reader opening a school's history wants first: the trial it
+     * started on, the plan changes that closed one subscription and opened the next, and the
+     * cancellation, in one list. Each row's {@code subscriptionNo} says which subscription it
+     * belongs to, so nothing is lost by reading them together.
      *
      * <p>A subscription belonging to a different school is {@code 404 SUBSCRIPTION_NOT_FOUND},
      * not {@code 403}: confirming that somebody else's subscription exists is itself a

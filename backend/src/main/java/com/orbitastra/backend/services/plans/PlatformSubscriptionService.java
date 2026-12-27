@@ -3,6 +3,7 @@ package com.orbitastra.backend.services.plans;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -81,6 +82,14 @@ public class PlatformSubscriptionService {
 
     /** Written on every history row this service creates. */
     private static final String SOURCE_ADMIN_PORTAL = "ADMIN_PORTAL";
+
+    /**
+     * URL value that asks #29 for the whole school's trail rather than one subscription's.
+     *
+     * <p>Beside {@code current} because it is the other thing a subscription number cannot be:
+     * neither word is 24 hex characters and neither has slashes, so nothing is ambiguous.
+     */
+    private static final String ALL_SUBSCRIPTIONS = "all";
 
     /** Allowed fields for sorting subscription history. */
     private static final Map<String, String> SORTABLE_SUBSCRIPTION_FIELDS = new LinkedHashMap<>();
@@ -1630,7 +1639,10 @@ public class PlatformSubscriptionService {
 
     //! Endpoint 29 — the audit trail of one subscription ------------------------------
     
-    /** #29 — Returns one subscription's history with filters, sorting, and pagination. */
+    /**
+     * #29 — Returns one subscription's history, or with {@code all} the whole school's, with
+     * filters, sorting, and pagination.
+     */
     public PageResponse<SubscriptionHistoryEntryResponse> getSubscriptionHistory(String schoolId,
             String subscriptionNo, SubscriptionHistorySearchRequest request) {
 
@@ -1666,14 +1678,19 @@ public class PlatformSubscriptionService {
                         "No school found with id '" + schoolId + "'."));
 
 
-        //! step 4 - find the subscription for this school
-        SchoolSubscription subscription = utils.findSchoolSubscription(school, schoolId,
-                subscriptionNo);
+        //! step 4 - which trail: one subscription's, or the whole school's. `all` has no one
+        //! subscription to find, so the lookup is skipped, and the rows are read through a
+        //! separate repository method rather than a null subscription id — see the note on the
+        //! repository for why that is not allowed to be the same query.
+        boolean wholeSchool = ALL_SUBSCRIPTIONS.equalsIgnoreCase(subscriptionNo);
+        SchoolSubscription subscription = wholeSchool ? null
+                : utils.findSchoolSubscription(school, schoolId, subscriptionNo);
 
         //! step 5 - search the subscription history
         // TODO: search subscription history
-        Page<SubscriptionHistory> page = history.search(schoolId, subscription.getId(), request,
-                pageable);
+        Page<SubscriptionHistory> page = wholeSchool
+                ? history.searchSchool(schoolId, request, pageable)
+                : history.search(schoolId, subscription.getId(), request, pageable);
 
         //! step 6 - the plans named on THIS page, in one query. Both sides of every row go into
         //! one set of distinct ids, so a trail of twenty plan changes costs one plan read rather
@@ -1690,13 +1707,37 @@ public class PlatformSubscriptionService {
                 : planDefinition.findAllById(planIdsOnPage).stream()
                         .collect(Collectors.toMap(PlanDefinition::getId, Function.identity()));
 
-        //! step 7 - map, reading each row's plans out of the map rather than fetching them. A
+        //! step 7 - the number each row belongs to, because a history row stores the
+        //! subscription's id and not its number. One subscription's trail has one number and it
+        //! was resolved in step 4. The whole school's trail names several, so the subscriptions
+        //! THIS page touches are read in one query and each row's number is looked up from that.
+        //! A HashMap rather than Map.of(), because a row with no subscription id — which should
+        //! not exist, but an audit endpoint should not crash on one — would make Map.of() throw
+        //! on the null key.
+        Function<SubscriptionHistory, String> numberOf;
+        if (wholeSchool) {
+            Set<String> subscriptionIdsOnPage = page.getContent().stream()
+                    .map(SubscriptionHistory::getSchoolSubscriptionDocsId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+
+            Map<String, String> numberById = new HashMap<>();
+            if (!subscriptionIdsOnPage.isEmpty()) {
+                // TODO: read school subscriptions (the ones this page names)
+                schoolSubscription.findBySchoolIdAndIdIn(schoolId, subscriptionIdsOnPage)
+                        .forEach(row -> numberById.put(row.getId(), row.getSubscriptionNo()));
+            }
+            numberOf = entry -> numberById.get(entry.getSchoolSubscriptionDocsId());
+        } else {
+            String number = subscription.getSubscriptionNo();
+            numberOf = entry -> number;
+        }
+
+        //! step 8 - map, reading each row's plans out of the map rather than fetching them. A
         //! plan that has since been deleted leaves that side's plan fields null; see the DTO.
-        //! The subscription number is passed in once for the whole page, because a history row
-        //! stores the subscription's id and not its number.
         return PageResponse.from(page, entry -> SubscriptionHistoryEntryResponse.fromHistory(
                 entry,
-                subscription.getSubscriptionNo(),
+                numberOf.apply(entry),
                 utils.planFrom(plansById, entry.getPreviousPlanDefinitionDocsId()),
                 utils.planFrom(plansById, entry.getNewPlanDefinitionDocsId())));
     }

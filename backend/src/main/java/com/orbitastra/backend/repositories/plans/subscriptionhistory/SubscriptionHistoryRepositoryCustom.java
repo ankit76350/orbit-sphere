@@ -37,4 +37,22 @@ public interface SubscriptionHistoryRepositoryCustom {
      */
     Page<SubscriptionHistory> search(String schoolId, String schoolSubscriptionDocsId,
             SubscriptionHistorySearchRequest request, Pageable pageable);
+
+    /**
+     * The whole school's trail — every subscription it has ever had, in one list — filtered,
+     * sorted and paged in the database. What {@code all} in #29's path asks for.
+     *
+     * <p><b>A separate method rather than a null subscription id on {@link #search}.</b> The
+     * subscription id there is the boundary, and a boundary that widens when a caller passes null
+     * is one bug away from answering one subscription's request with the school's every row. So
+     * reading across subscriptions has to be asked for by name.
+     *
+     * <p>Only the tenant is applied. The index behind {@code search} is used for its
+     * {@code schoolId} prefix alone, so the order is applied in memory — a school's whole trail is
+     * tens of rows, not thousands, which is why no index was added for this.
+     *
+     * @param schoolId the tenant, applied always
+     */
+    Page<SubscriptionHistory> searchSchool(String schoolId, SubscriptionHistorySearchRequest request,
+            Pageable pageable);
 }

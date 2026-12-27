@@ -8,8 +8,8 @@ import { api } from '../../lib/api.js'
  *
  * Every subscription the school has ever had (plans #28): GET /platform/schools/{schoolId}/subscriptions,
  * filtered, sorted and paged in the database, kept by school and the exact query. The trail of
- * one subscription (plans #29): GET .../subscriptions/{no}/history, `no` being `current` or a
- * subscription id from #28, kept the same way.
+ * the school's subscriptions (plans #29): GET .../subscriptions/{no}/history, `no` being `all` for
+ * every subscription in one trail, `current`, or a subscription id from #28, kept the same way.
  *
  * The actions, all answering the whole subscription as #27 does, so the kept copy is replaced and
  * nothing is read back; each also forgets every kept list and trail, since both just grew a row:
@@ -95,7 +95,7 @@ export const loadSubscriptions = createAsyncThunk(
 
 // ---- the trail of one subscription (#29) ----
 
-export const defaultHistoryFilters = { no: 'current', eventType: '', reason: '', sort: 'effectiveAt,desc', page: 0, size: 20 }
+export const defaultHistoryFilters = { no: 'all', eventType: '', reason: '', sort: 'effectiveAt,desc', page: 0, size: 20 }
 
 function historyQuery(filters) {
   const q = new URLSearchParams()
