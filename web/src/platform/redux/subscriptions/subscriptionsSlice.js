@@ -12,7 +12,9 @@ import { api } from '../../lib/api.js'
  *
  * Changing its plan (plans #16): POST .../subscriptions/current/change-plan. The row is closed
  * and a new one opens on the new plan; the answer is the new subscription, so it replaces the
- * kept copy. Both actions share one `act` slot: only one box is open at a time.
+ * kept copy. Renewing it (plans #17): POST .../subscriptions/current/renew, nothing sent on a
+ * fixed cycle, the next period's end on a custom one; the answer is again the new subscription.
+ * All three actions share one `act` slot: only one box is open at a time.
  *
  * A school with no subscription is a 404 SUBSCRIPTION_NOT_FOUND, kept as `errorCode` so the page
  * can say "no subscription yet" rather than show an error.
@@ -59,7 +61,15 @@ export const changePlan = createAsyncThunk('platformSubscriptions/changePlan', a
   }
 })
 
-const acts = [updateSubscription, changePlan]
+export const renewSubscription = createAsyncThunk('platformSubscriptions/renew', async ({ schoolId, body }, { rejectWithValue }) => {
+  try {
+    return { schoolId, data: await api.post(`${subscriptionUrl(schoolId)}s/current/renew`, body) }
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
+const acts = [updateSubscription, changePlan, renewSubscription]
 const isType = (phase) => (action) => acts.some((t) => t[phase].type === action.type)
 
 // Which box a refusal belongs under, when the backend answers with a code rather than fieldErrors.

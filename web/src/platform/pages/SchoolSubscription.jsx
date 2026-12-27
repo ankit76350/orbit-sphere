@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowLeftRight, CreditCard, Package, Pencil, RefreshCw, School as SchoolIcon } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, CreditCard, Package, Pencil, RefreshCw, RotateCw, School as SchoolIcon } from 'lucide-react'
 import { Button, Card, Chip, Table } from '../components/ui.jsx'
 import EditSubscriptionDialog from '../components/EditSubscriptionDialog.jsx'
 import ChangePlanDialog from '../components/ChangePlanDialog.jsx'
+import RenewSubscriptionDialog from '../components/RenewSubscriptionDialog.jsx'
 import { num, price, shortDate } from '../lib/format.js'
 import { metricWord, overageLabel } from '../lib/planFeatures.js'
 import { countryName, statusLabel as schoolStatusLabel, statusTone as schoolStatusTone } from '../lib/schoolStatus.js'
@@ -24,7 +25,8 @@ const planStatusTone = { DRAFT: 'neutral', ACTIVE: 'good', RETIRED: 'warn' }
  * (schools) on top, then its subscription (school_subscriptions), then the plan it points at
  * (plan_definitions). Opened from the Schools tab of the Plans page. The subscription's terms can
  * be edited here (plans #14) while it is on trial or active, and the school can be moved onto
- * another plan (plans #16), which closes this row and opens a new one.
+ * another plan (plans #16), which closes this row and opens a new one, or renewed once its period
+ * has ended (plans #17), which opens the next period on the same terms.
  */
 export default function SchoolSubscription() {
   const { schoolId } = useParams()
@@ -37,6 +39,7 @@ export default function SchoolSubscription() {
   const school = record ?? row
   const [editing, setEditing] = useState(false)
   const [changing, setChanging] = useState(false)
+  const [renewing, setRenewing] = useState(false)
   const closeChange = useCallback(() => setChanging(false), [])
   // A plan change can take the school active, so its kept copy is forgotten and read again.
   const planChanged = useCallback(() => {
@@ -103,6 +106,13 @@ export default function SchoolSubscription() {
   const lockedWhy = { PAST_DUE: 'renew it once the bill is settled, or change its plan', SUSPENDED: 'resume it first', CANCELLED: 'change its plan, which opens a new period', EXPIRED: 'change its plan' }[sub.status]
   // Any subscription status may change plan; it is the school that must still be with us.
   const schoolCanChange = !school?.status || ['PROVISIONING', 'ACTIVE', 'SUSPENDED'].includes(school.status)
+  // Renewal needs a period that has ended, a subscription that is active, overdue or expired, a
+  // plan still on sale, and a school still with us. The first reason that fails is the tooltip.
+  const renewWhy = !schoolCanChange ? `A school that is ${(schoolStatusLabel[school?.status] ?? school?.status ?? '').toLowerCase()} cannot renew.`
+    : !['ACTIVE', 'PAST_DUE', 'EXPIRED'].includes(sub.status) ? `A ${(statusLabel[sub.status] ?? sub.status).toLowerCase()} subscription cannot be renewed: ${sub.status === 'TRIAL' ? 'convert it with Change the plan' : sub.status === 'SUSPENDED' ? 'resume it first' : 'change its plan instead'}.`
+    : sub.planRetired ? 'Its plan is retired, so it cannot be renewed: change the plan instead.'
+    : !sub.periodEnded ? 'The current period has not ended yet.'
+    : ''
   const timeLeft = sub.periodEnded ? 'Ended' : sub.daysRemaining == null ? '' : `${num(sub.daysRemaining)} ${sub.daysRemaining === 1 ? 'day' : 'days'} left`
 
   return (
@@ -119,6 +129,9 @@ export default function SchoolSubscription() {
           <Button variant="secondary" icon={ArrowLeftRight} disabled={!schoolCanChange} className="disabled:cursor-not-allowed disabled:opacity-40"
             title={schoolCanChange ? 'Close this subscription and open one on another plan' : `A school that is ${(schoolStatusLabel[school.status] ?? school.status).toLowerCase()} cannot change plan.`}
             onClick={() => setChanging(true)}>Change the plan</Button>
+          <Button variant="secondary" icon={RotateCw} disabled={Boolean(renewWhy)} className="disabled:cursor-not-allowed disabled:opacity-40"
+            title={renewWhy || 'Open the next period on the same terms'}
+            onClick={() => setRenewing(true)}>Renew</Button>
         </div>
       )}>
         <Rows>
@@ -186,6 +199,7 @@ export default function SchoolSubscription() {
 
       {editing && <EditSubscriptionDialog schoolId={schoolId} subscription={sub} onClose={() => setEditing(false)} />}
       {changing && <ChangePlanDialog schoolId={schoolId} subscription={sub} onClose={closeChange} onDone={planChanged} />}
+      {renewing && <RenewSubscriptionDialog schoolId={schoolId} subscription={sub} onClose={() => setRenewing(false)} />}
     </div>
   )
 }
