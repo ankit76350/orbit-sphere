@@ -6,19 +6,20 @@ import { api } from '../../lib/api.js'
  * school id. Opening the same school again within FRESH_FOR shows the kept answer and asks
  * nothing; only Refresh or Try again forces a call.
  *
- * Editing its terms (plans #14): PATCH /platform/schools/{schoolId}/subscriptions/current with
- * only the fields that changed plus a reason. The answer is the whole subscription again, so it
- * replaces the kept copy and nothing is read back.
+ * Every subscription the school has ever had (plans #28): GET /platform/schools/{schoolId}/subscriptions,
+ * filtered, sorted and paged in the database, kept by school and the exact query. The trail of
+ * one subscription (plans #29): GET .../subscriptions/{no}/history, `no` being `current` or a
+ * subscription id from #28, kept the same way.
  *
- * Changing its plan (plans #16): POST .../subscriptions/current/change-plan. The row is closed
- * and a new one opens on the new plan; the answer is the new subscription, so it replaces the
- * kept copy. Renewing it (plans #17): POST .../subscriptions/current/renew, nothing sent on a
- * fixed cycle, the next period's end on a custom one; the answer is again the new subscription.
- * Suspending it (plans #19): POST .../subscriptions/current/suspend with a reason; the school is
- * locked with it. Resuming it (plans #20): POST .../subscriptions/current/resume with a reason;
- * the school is unlocked with it. Cancelling it (plans #21): POST .../subscriptions/current/cancel
- * with a reason and, to stop access now, immediate. The answer is always the same subscription.
- * All the actions share one `act` slot: only one box is open at a time.
+ * The actions, all answering the whole subscription as #27 does, so the kept copy is replaced and
+ * nothing is read back; each also forgets every kept list and trail, since both just grew a row:
+ *   edit the terms   (plans #14)  PATCH .../subscriptions/current             only what changed, plus a reason
+ *   change the plan  (plans #16)  POST  .../subscriptions/current/change-plan closes the row, opens one on the new plan
+ *   renew            (plans #17)  POST  .../subscriptions/current/renew       next period, same terms; custom cycle sends the end
+ *   suspend          (plans #19)  POST  .../subscriptions/current/suspend     a reason; the school is locked with it
+ *   resume           (plans #20)  POST  .../subscriptions/current/resume      a reason; the school is unlocked with it
+ *   cancel           (plans #21)  POST  .../subscriptions/current/cancel      a reason, and immediate to stop access now
+ * All of them share one `act` slot: only one box is open at a time.
  *
  * A school with no subscription is a 404 SUBSCRIPTION_NOT_FOUND, kept as `errorCode` so the page
  * can say "no subscription yet" rather than show an error.
@@ -29,6 +30,12 @@ const KEEP_AT_MOST = 20
 
 const isFresh = (kept) => Boolean(kept) && Date.now() - kept.at < FRESH_FOR
 const subscriptionUrl = (schoolId) => `/platform/schools/${encodeURIComponent(schoolId)}/subscription`
+
+// Trim the kept map to the newest KEEP_AT_MOST answers.
+function trim(map) {
+  const keys = Object.keys(map)
+  if (keys.length > KEEP_AT_MOST) delete map[keys[0]]
+}
 
 export const loadSubscription = createAsyncThunk(
   'platformSubscriptions/loadOne',
@@ -49,56 +56,99 @@ export const loadSubscription = createAsyncThunk(
   },
 )
 
-export const updateSubscription = createAsyncThunk('platformSubscriptions/update', async ({ schoolId, body }, { rejectWithValue }) => {
+// ---- every subscription the school has had (#28) ----
+
+export const defaultListFilters = { status: '', billingCycle: '', current: '', sort: 'currentPeriodStart,desc', page: 0, size: 20 }
+
+function listQuery(filters) {
+  const q = new URLSearchParams()
+  if (filters.status) q.set('status', filters.status)
+  if (filters.billingCycle) q.set('billingCycle', filters.billingCycle)
+  if (filters.current) q.set('current', filters.current)
+  if (filters.sort) q.set('sort', filters.sort)
+  q.set('page', filters.page)
+  q.set('size', filters.size)
+  return q.toString()
+}
+const listKey = (schoolId, filters) => `${schoolId}?${listQuery(filters)}`
+
+export const loadSubscriptions = createAsyncThunk(
+  'platformSubscriptions/loadList',
+  async ({ schoolId }, { getState, rejectWithValue }) => {
+    const filters = getState().subscriptions.list.filters
+    try {
+      return { key: listKey(schoolId, filters), data: await api.get(`${subscriptionUrl(schoolId)}s?${listQuery(filters)}`) }
+    } catch (err) {
+      return rejectWithValue({ code: err.code, message: err.message })
+    }
+  },
+  {
+    condition: ({ schoolId, force }, { getState }) => {
+      const s = getState().subscriptions.list
+      const key = listKey(schoolId, s.filters)
+      if (s.status === 'loading' && s.loadingKey === key) return false
+      if (!force && isFresh(getState().subscriptions.keptList[key])) return false
+      return true
+    },
+  },
+)
+
+// ---- the trail of one subscription (#29) ----
+
+export const defaultHistoryFilters = { no: 'current', eventType: '', reason: '', sort: 'effectiveAt,desc', page: 0, size: 20 }
+
+function historyQuery(filters) {
+  const q = new URLSearchParams()
+  if (filters.eventType) q.set('eventType', filters.eventType)
+  if (filters.reason.trim()) q.set('reason', filters.reason.trim())
+  if (filters.sort) q.set('sort', filters.sort)
+  q.set('page', filters.page)
+  q.set('size', filters.size)
+  return q.toString()
+}
+const historyKey = (schoolId, filters) => `${schoolId}/${filters.no}?${historyQuery(filters)}`
+
+export const loadHistory = createAsyncThunk(
+  'platformSubscriptions/loadHistory',
+  async ({ schoolId }, { getState, rejectWithValue }) => {
+    const filters = getState().subscriptions.history.filters
+    try {
+      const url = `${subscriptionUrl(schoolId)}s/${encodeURIComponent(filters.no)}/history?${historyQuery(filters)}`
+      return { key: historyKey(schoolId, filters), data: await api.get(url) }
+    } catch (err) {
+      return rejectWithValue({ code: err.code, message: err.message })
+    }
+  },
+  {
+    condition: ({ schoolId, force }, { getState }) => {
+      const s = getState().subscriptions.history
+      const key = historyKey(schoolId, s.filters)
+      if (s.status === 'loading' && s.loadingKey === key) return false
+      if (!force && isFresh(getState().subscriptions.keptHistory[key])) return false
+      return true
+    },
+  },
+)
+
+// ---- the actions ----
+
+const action = (name, call) => createAsyncThunk(`platformSubscriptions/${name}`, async ({ schoolId, body }, { rejectWithValue }) => {
   try {
-    return { schoolId, data: await api.patch(`${subscriptionUrl(schoolId)}s/current`, body) }
+    return { schoolId, data: await call(subscriptionUrl(schoolId), body) }
   } catch (err) {
     return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
   }
 })
 
-export const changePlan = createAsyncThunk('platformSubscriptions/changePlan', async ({ schoolId, body }, { rejectWithValue }) => {
-  try {
-    return { schoolId, data: await api.post(`${subscriptionUrl(schoolId)}s/current/change-plan`, body) }
-  } catch (err) {
-    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
-  }
-})
-
-export const renewSubscription = createAsyncThunk('platformSubscriptions/renew', async ({ schoolId, body }, { rejectWithValue }) => {
-  try {
-    return { schoolId, data: await api.post(`${subscriptionUrl(schoolId)}s/current/renew`, body) }
-  } catch (err) {
-    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
-  }
-})
-
-export const suspendSubscription = createAsyncThunk('platformSubscriptions/suspend', async ({ schoolId, body }, { rejectWithValue }) => {
-  try {
-    return { schoolId, data: await api.post(`${subscriptionUrl(schoolId)}s/current/suspend`, body) }
-  } catch (err) {
-    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
-  }
-})
-
-export const resumeSubscription = createAsyncThunk('platformSubscriptions/resume', async ({ schoolId, body }, { rejectWithValue }) => {
-  try {
-    return { schoolId, data: await api.post(`${subscriptionUrl(schoolId)}s/current/resume`, body) }
-  } catch (err) {
-    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
-  }
-})
-
-export const cancelSubscription = createAsyncThunk('platformSubscriptions/cancel', async ({ schoolId, body }, { rejectWithValue }) => {
-  try {
-    return { schoolId, data: await api.post(`${subscriptionUrl(schoolId)}s/current/cancel`, body) }
-  } catch (err) {
-    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
-  }
-})
+export const updateSubscription = action('update', (url, body) => api.patch(`${url}s/current`, body))
+export const changePlan = action('changePlan', (url, body) => api.post(`${url}s/current/change-plan`, body))
+export const renewSubscription = action('renew', (url, body) => api.post(`${url}s/current/renew`, body))
+export const suspendSubscription = action('suspend', (url, body) => api.post(`${url}s/current/suspend`, body))
+export const resumeSubscription = action('resume', (url, body) => api.post(`${url}s/current/resume`, body))
+export const cancelSubscription = action('cancel', (url, body) => api.post(`${url}s/current/cancel`, body))
 
 const acts = [updateSubscription, changePlan, renewSubscription, suspendSubscription, resumeSubscription, cancelSubscription]
-const isType = (phase) => (action) => acts.some((t) => t[phase].type === action.type)
+const isType = (phase) => (a) => acts.some((t) => t[phase].type === a.type)
 
 // Which box a refusal belongs under, when the backend answers with a code rather than fieldErrors.
 const FIELD_OF_CODE = {
@@ -116,17 +166,39 @@ function firstMessagePerField(fieldErrors) {
 }
 
 const idleAct = { busy: false, error: null, fieldErrors: {}, done: false }
+const idleList = { schoolId: null, filters: defaultListFilters, status: 'idle', error: null, loadingKey: null, latest: null }
+const idleHistory = { schoolId: null, filters: defaultHistoryFilters, status: 'idle', error: null, errorCode: null, loadingKey: null, latest: null }
 
 const subscriptionsSlice = createSlice({
   name: 'platformSubscriptions',
   initialState: {
     one: { schoolId: null, status: 'idle', error: null, errorCode: null },
     keptOne: {},
+    list: idleList, keptList: {},
+    history: idleHistory, keptHistory: {},
     act: idleAct,
   },
   reducers: {
     resetAct(state) {
       state.act = idleAct
+    },
+    /** Opening the list for a school: another school's filters and page do not carry over. */
+    beginList(state, action) {
+      if (state.list.schoolId !== action.payload) state.list = { ...idleList, schoolId: action.payload }
+    },
+    /** Any change other than turning the page starts again from the first page. */
+    setListFilters(state, action) {
+      const next = { ...state.list.filters, ...action.payload }
+      if (!('page' in action.payload)) next.page = 0
+      state.list.filters = next
+    },
+    beginHistory(state, action) {
+      if (state.history.schoolId !== action.payload) state.history = { ...idleHistory, schoolId: action.payload }
+    },
+    setHistoryFilters(state, action) {
+      const next = { ...state.history.filters, ...action.payload }
+      if (!('page' in action.payload)) next.page = 0
+      state.history.filters = next
     },
   },
   extraReducers: (builder) => {
@@ -137,8 +209,7 @@ const subscriptionsSlice = createSlice({
       .addCase(loadSubscription.fulfilled, (state, action) => {
         const { schoolId, data } = action.payload
         state.keptOne[schoolId] = { data, at: Date.now() }
-        const ids = Object.keys(state.keptOne)
-        if (ids.length > KEEP_AT_MOST) delete state.keptOne[ids[0]]
+        trim(state.keptOne)
         if (state.one.schoolId === schoolId) state.one.status = 'ready'
       })
       .addCase(loadSubscription.rejected, (state, action) => {
@@ -148,13 +219,63 @@ const subscriptionsSlice = createSlice({
         state.one.error = action.payload?.message || action.error?.message || 'Could not load the subscription.'
       })
 
+      .addCase(loadSubscriptions.pending, (state, action) => {
+        state.list.schoolId = action.meta.arg.schoolId
+        state.list.status = 'loading'
+        state.list.error = null
+        state.list.loadingKey = listKey(action.meta.arg.schoolId, state.list.filters)
+        state.list.latest = action.meta.requestId
+      })
+      .addCase(loadSubscriptions.fulfilled, (state, action) => {
+        const { key, data } = action.payload
+        state.keptList[key] = { data, at: Date.now() }
+        trim(state.keptList)
+        // Only the newest request may settle the status: a slow old one must not overwrite it.
+        if (action.meta.requestId !== state.list.latest) return
+        state.list.status = 'ready'
+        state.list.loadingKey = null
+      })
+      .addCase(loadSubscriptions.rejected, (state, action) => {
+        if (action.meta.requestId !== state.list.latest) return
+        state.list.status = 'failed'
+        state.list.loadingKey = null
+        state.list.error = action.payload?.message || action.error?.message || 'Could not load the subscriptions.'
+      })
+
+      .addCase(loadHistory.pending, (state, action) => {
+        state.history.schoolId = action.meta.arg.schoolId
+        state.history.status = 'loading'
+        state.history.error = null
+        state.history.errorCode = null
+        state.history.loadingKey = historyKey(action.meta.arg.schoolId, state.history.filters)
+        state.history.latest = action.meta.requestId
+      })
+      .addCase(loadHistory.fulfilled, (state, action) => {
+        const { key, data } = action.payload
+        state.keptHistory[key] = { data, at: Date.now() }
+        trim(state.keptHistory)
+        if (action.meta.requestId !== state.history.latest) return
+        state.history.status = 'ready'
+        state.history.loadingKey = null
+      })
+      .addCase(loadHistory.rejected, (state, action) => {
+        if (action.meta.requestId !== state.history.latest) return
+        state.history.status = 'failed'
+        state.history.loadingKey = null
+        state.history.errorCode = action.payload?.code ?? null
+        state.history.error = action.payload?.message || action.error?.message || 'Could not load the history.'
+      })
+
       .addMatcher(isType('pending'), (state) => {
         state.act = { ...idleAct, busy: true }
       })
       .addMatcher(isType('fulfilled'), (state, action) => {
         const { schoolId, data } = action.payload
-        // The answer is the whole subscription (the new one, after a plan change), so it is the kept copy now.
+        // The answer is the whole subscription (the new one, after a plan change or a renewal), so
+        // it is the kept copy now. The list and the trail both just grew a row, so they are forgotten.
         state.keptOne[schoolId] = { data, at: Date.now() }
+        state.keptList = {}
+        state.keptHistory = {}
         state.act = { ...idleAct, done: true }
       })
       .addMatcher(isType('rejected'), (state, action) => {
@@ -171,10 +292,28 @@ const subscriptionsSlice = createSlice({
   },
 })
 
-export const { resetAct } = subscriptionsSlice.actions
+export const { resetAct, beginList, setListFilters, beginHistory, setHistoryFilters } = subscriptionsSlice.actions
 
 export const selectSubscriptionOne = (state) => state.subscriptions.one
 export const selectSubscription = (schoolId) => (state) => state.subscriptions.keptOne[schoolId]?.data ?? null
 export const selectSubscriptionAct = (state) => state.subscriptions.act
+
+export const selectSubscriptionList = (state) => state.subscriptions.list
+/** The kept page for this school and the current filters, fresh or not: the last answer stays on screen while a new one loads. */
+export const selectSubscriptionsPage = (schoolId) => (state) =>
+  state.subscriptions.keptList[listKey(schoolId, state.subscriptions.list.filters)]?.data ?? null
+/** Every subscription of this school seen on any kept page, newest period first: a menu that costs no call. */
+export const selectSubscriptionsSeen = (schoolId) => (state) => {
+  const seen = new Map()
+  for (const [key, { data }] of Object.entries(state.subscriptions.keptList)) {
+    if (!key.startsWith(`${schoolId}?`)) continue
+    for (const r of data.content) seen.set(r.subscriptionId, r)
+  }
+  return [...seen.values()].sort((a, b) => (b.currentPeriodStart ?? '').localeCompare(a.currentPeriodStart ?? ''))
+}
+
+export const selectSubscriptionHistory = (state) => state.subscriptions.history
+export const selectHistoryPage = (schoolId) => (state) =>
+  state.subscriptions.keptHistory[historyKey(schoolId, state.subscriptions.history.filters)]?.data ?? null
 
 export default subscriptionsSlice.reducer

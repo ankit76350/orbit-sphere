@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeftRight, Ban, CreditCard, Package, PauseCircle, Pencil, PlayCircle, RefreshCw, RotateCw, School as SchoolIcon } from 'lucide-react'
 import { Button, Card, Chip, Table } from '../components/ui.jsx'
 import EditSubscriptionDialog from '../components/EditSubscriptionDialog.jsx'
@@ -9,6 +9,8 @@ import RenewSubscriptionDialog from '../components/RenewSubscriptionDialog.jsx'
 import SuspendSubscriptionDialog from '../components/SuspendSubscriptionDialog.jsx'
 import ResumeSubscriptionDialog from '../components/ResumeSubscriptionDialog.jsx'
 import CancelSubscriptionDialog from '../components/CancelSubscriptionDialog.jsx'
+import SchoolSubscriptionsList from '../components/SchoolSubscriptionsList.jsx'
+import SubscriptionHistory from '../components/SubscriptionHistory.jsx'
 import { num, price, shortDate } from '../lib/format.js'
 import { metricWord, overageLabel } from '../lib/planFeatures.js'
 import { countryName, statusLabel as schoolStatusLabel, statusTone as schoolStatusTone } from '../lib/schoolStatus.js'
@@ -23,25 +25,71 @@ const cycleLabel = { MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', HALF_YEARLY: 'E
 const planStatusLabel = { DRAFT: 'Draft', ACTIVE: 'On sale', RETIRED: 'Retired' }
 const planStatusTone = { DRAFT: 'neutral', ACTIVE: 'good', RETIRED: 'warn' }
 
+const tabs = [
+  ['current', 'Current', 'What the school is on now, and everything that can be done to it'],
+  ['all', 'All subscriptions', 'Every subscription this school has ever had, the current one included'],
+  ['history', 'History', 'What changed, when, who did it and why'],
+]
+
 /**
- * What one school is on right now (plans #27), laid out by where each fact lives: the school
- * (schools) on top, then its subscription (school_subscriptions), then the plan it points at
- * (plan_definitions). Opened from the Schools tab of the Plans page. The subscription's terms can
- * be edited here (plans #14) while it is on trial or active, and the school can be moved onto
- * another plan (plans #16), which closes this row and opens a new one, or renewed once its period
- * has ended (plans #17), which opens the next period on the same terms, or suspended (plans #19),
- * which locks the school with it, or resumed (plans #20), which unlocks it again, or cancelled
- * (plans #21), at the period's end or at once, which nothing undoes.
+ * One school's subscriptions, opened from the Schools tab of the Plans page. The school (schools)
+ * sits on top; three tabs below it, remembered in the URL (?tab=all, ?tab=history):
+ *
+ *   Current            what it is on right now (plans #27), laid out by where each fact lives: its
+ *                      subscription (school_subscriptions), then the plan it points at
+ *                      (plan_definitions). The terms can be edited (plans #14) while it is on
+ *                      trial or active; the school can be moved onto another plan (plans #16),
+ *                      renewed once its period has ended (plans #17), suspended (plans #19),
+ *                      resumed (plans #20) or cancelled (plans #21).
+ *   All subscriptions  every row it has ever had (plans #28), in a table.
+ *   History            the trail of one subscription (plans #29), the current one first.
+ *
+ * Each tab asks only for its own data, and only once while the kept answer is fresh.
  */
 export default function SchoolSubscription() {
   const { schoolId } = useParams()
+  const [params] = useSearchParams()
+  const tab = tabs.some(([key]) => key === params.get('tab')) ? params.get('tab') : 'current'
   const dispatch = useDispatch()
-  const one = useSelector(selectSubscriptionOne)
-  const sub = useSelector(selectSubscription(schoolId))
   // The school comes from the kept list row when there is one; only a direct link costs a school read.
   const row = useSelector(selectSchoolRow(schoolId))
   const record = useSelector(selectSchool(schoolId))
   const school = record ?? row
+
+  useEffect(() => { if (!row && !record) dispatch(loadSchool({ id: schoolId })) }, [dispatch, schoolId, row, record])
+
+  return (
+    <div className="flex flex-col gap-6">
+      <SchoolSection school={school} />
+
+      <nav className="flex gap-6 border-b border-gray-200" aria-label="Subscription sections">
+        {tabs.map(([key, label, hint]) => (
+          <Link
+            key={key}
+            to={key === 'current' ? `${base}/plans/schools/${schoolId}` : `${base}/plans/schools/${schoolId}?tab=${key}`}
+            title={hint}
+            aria-current={tab === key ? 'page' : undefined}
+            className={`-mb-px border-b-2 pb-3 text-sm font-medium transition-colors ${
+              tab === key ? 'border-orange-600 text-gray-900' : 'border-transparent text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+
+      {tab === 'all' ? <SchoolSubscriptionsList schoolId={schoolId} />
+        : tab === 'history' ? <SubscriptionHistory schoolId={schoolId} />
+        : <CurrentSubscription schoolId={schoolId} school={school} />}
+    </div>
+  )
+}
+
+/** The Current tab: the subscription the school is on (#27) and everything that can be done to it. */
+function CurrentSubscription({ schoolId, school }) {
+  const dispatch = useDispatch()
+  const one = useSelector(selectSubscriptionOne)
+  const sub = useSelector(selectSubscription(schoolId))
   const [editing, setEditing] = useState(false)
   const [changing, setChanging] = useState(false)
   const [renewing, setRenewing] = useState(false)
@@ -67,19 +115,15 @@ export default function SchoolSubscription() {
   }, [dispatch, schoolId, school?.status])
 
   useEffect(() => { dispatch(loadSubscription({ schoolId })) }, [dispatch, schoolId])
-  useEffect(() => { if (!row && !record) dispatch(loadSchool({ id: schoolId })) }, [dispatch, schoolId, row, record])
 
   const mine = one.schoolId === schoolId
   const loading = mine && one.status === 'loading'
 
   const top = (
-    <>
-      <div className="flex justify-end">
-        <Button variant="secondary" icon={RefreshCw} disabled={loading} className="disabled:opacity-40"
-          onClick={() => dispatch(loadSubscription({ schoolId, force: true }))}>Refresh</Button>
-      </div>
-      <SchoolSection school={school} />
-    </>
+    <div className="flex justify-end">
+      <Button variant="secondary" icon={RefreshCw} disabled={loading} className="disabled:opacity-40"
+        onClick={() => dispatch(loadSubscription({ schoolId, force: true }))}>Refresh</Button>
+    </div>
   )
 
   if (!sub && mine && one.status === 'failed') {

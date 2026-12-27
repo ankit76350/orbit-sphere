@@ -45,11 +45,19 @@ export function Chip({ tone = 'neutral', children }) {
 
 /** Plain table: header row in grey, hairlines between rows. */
 /** `onRowClick(row)` makes every row open something; the first cell should also hold a real link. */
-export function Table({ columns, rows, keyField, onRowClick }) {
+/** `groups` ([{ label, span }]) adds a row above the headings naming which record each run of columns comes from. */
+export function Table({ columns, rows, keyField, onRowClick, groups }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
+          {groups && (
+            <tr className="text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+              {groups.map((g, i) => (
+                <th key={g.label} colSpan={g.span} className={`px-5 pt-3 pb-1 ${i > 0 ? 'border-l border-gray-200' : ''}`}>{g.label}</th>
+              ))}
+            </tr>
+          )}
           <tr className="text-left text-xs text-gray-400">
             {columns.map((c) => (
               <th key={c.key} className={`px-5 py-2 font-medium ${c.align === 'right' ? 'text-right' : ''}`}>{c.label}</th>

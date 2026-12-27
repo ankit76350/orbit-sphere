@@ -32,7 +32,7 @@ only thing that issues that cookie now, and the web app, the API tester and Post
 
 **The web app (`web/`) started calling the API on 2026-12-26.** Endpoints it calls from a real
 screen are marked **in web** in each module's table: identity #1 to #11, #18 and #23; core G1, G2 and
-G4; plans #1 to #4, #6, #7, #8, #10, #14, #16, #17, #19, #20, #21 and #27.
+G4; plans #1 to #4, #6, #7, #8, #10, #14, #16, #17, #19, #20, #21, #27, #28 and #29.
 
 ---
 
