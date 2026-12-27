@@ -127,7 +127,7 @@ Numbered straight through, 1 to 71. Grouped only so the list is readable.
 | **deferred** | Planned, not started, and not next. |
 | **optional** | A convenience nobody is waiting on. |
 | **not being built** | Decided against, struck through, and the reason is in its own section. |
-| **in web** | The web app (`web/`) calls it from a real screen. 2 of them: the platform plans page reads #8 and opens a plan with #9. |
+| **in web** | The web app (`web/`) calls it from a real screen. 3 of them: the platform plans page reads #8, opens a plan with #9 and makes a draft with #1. |
 
 Anything unmarked does not exist yet, and a request to it returns a 404. #15 is marked
 **removed** (built, then withdrawn) and #23 and #24 **superseded by #14**; like **not being
@@ -140,7 +140,7 @@ around: you edit a draft, and after that you make a new version instead.
 
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
-| <a id="t1"></a>#1 — **built** | [`POST /platform/plans/drafts`](#e1) | Make a new plan. It starts as `DRAFT`, so nobody can buy it while we are still deciding the price. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
+| <a id="t1"></a>#1 — **built** · **in web** | [`POST /platform/plans/drafts`](#e1) | Make a new plan. It starts as `DRAFT`, so nobody can buy it while we are still deciding the price. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t2"></a>#2 — **built** | [`PATCH /platform/plans/{code}/versions/{version}`](#e2) | Fix the details of a plan that is still a draft — name, price, limits. Refused once the plan is published, because schools have already bought it. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t3"></a>#3 — **built** | [`PUT /platform/plans/{code}/versions/{version}/features`](#e3) | Set the whole feature list of a draft plan in one go. Replacing the list is safer than editing one feature at a time, because a half-edited feature list is a plan nobody can price. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t4"></a>#4 — **built** | [`POST /platform/plans/{code}/versions/{version}/publish`](#e4) | Turn a draft into a real plan schools can buy. From here the plan can never be edited again. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
@@ -614,7 +614,7 @@ No endpoint in this module writes to either.
 ## The plan catalogue — writes  ·  1–7
 
 <a id="e1"></a>
-**[#1](#t1) · `POST /platform/plans/drafts`** — built
+**[#1](#t1) · `POST /platform/plans/drafts`** — built · in web
 
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *insert*: `planCode`, `planVersion` = 1, `name`, `description`, `status` = `DRAFT`, `billingCycle`, `listPrice`, `currencyCode`, `maxStudents`, `maxUsers`, `effectiveFrom`, `effectiveUntil`, `publiclyAvailable` = false, `features` = `[]`
 

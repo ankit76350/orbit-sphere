@@ -12,6 +12,9 @@ import { api } from '../../lib/api.js'
  * One plan's versions (plans #9): GET /platform/plans/{code}/versions, kept by code under the
  * same rules.
  *
+ * A new draft (plans #1): POST /platform/plans/drafts. A success forgets every kept list, so the
+ * next look at the list asks again and shows it.
+ *
  * status:  'idle'     nothing asked yet
  *          'loading'  a request is in flight (the last page, if any, stays on screen meanwhile)
  *          'ready'    `page` holds the answer for the current filters
@@ -82,13 +85,38 @@ export const loadVersions = createAsyncThunk(
   },
 )
 
+// Which box a refusal belongs under, when the backend answers with a code rather than fieldErrors.
+const FIELD_OF_CODE = {
+  PLAN_CODE_TAKEN: 'planCode', PLAN_CODE_INVALID: 'planCode', PLAN_CODE_REQUIRED: 'planCode',
+  CURRENCY_INVALID: 'currencyCode', PRICE_NEGATIVE: 'listPrice', PRICE_TOO_PRECISE: 'listPrice',
+  LIMIT_TOO_LOW: 'maxStudents', INVALID_SELLING_WINDOW: 'effectiveUntil', INVALID_VALUE: 'billingCycle',
+}
+
+function firstMessagePerField(fieldErrors) {
+  return Object.fromEntries(
+    Object.entries(fieldErrors || {}).map(([field, messages]) => [field.split('.').pop(), [].concat(messages)[0]]),
+  )
+}
+
+export const createPlan = createAsyncThunk('platformPlans/create', async (body, { rejectWithValue }) => {
+  try {
+    return await api.post('/platform/plans/drafts', body)
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
 const plansSlice = createSlice({
   name: 'platformPlans',
   initialState: {
     filters: defaultFilters, page: null, status: 'idle', error: null, loadingKey: null, latest: null, kept: {},
     history: { code: null, status: 'idle', error: null, errorCode: null }, keptVersions: {},
+    create: { busy: false, error: null, fieldErrors: {}, created: null },
   },
   reducers: {
+    resetCreate(state) {
+      state.create = { busy: false, error: null, fieldErrors: {}, created: null }
+    },
     // Any change other than turning the page starts again from the first page. If the answer
     // for the new filters is already kept and fresh, it is shown at once and nothing is asked.
     setFilters(state, action) {
@@ -146,10 +174,30 @@ const plansSlice = createSlice({
         state.history.errorCode = action.payload?.code ?? null
         state.history.error = action.payload?.message || action.error?.message || 'Could not load the plan.'
       })
+
+      .addCase(createPlan.pending, (state) => {
+        state.create = { busy: true, error: null, fieldErrors: {}, created: null }
+      })
+      .addCase(createPlan.fulfilled, (state, action) => {
+        state.create = { busy: false, error: null, fieldErrors: {}, created: action.payload }
+        // Every kept list is now one plan short, so forget them: the next look asks again.
+        state.kept = {}
+      })
+      .addCase(createPlan.rejected, (state, action) => {
+        const refusal = action.payload
+        state.create.busy = false
+        state.create.fieldErrors = firstMessagePerField(refusal?.fieldErrors)
+        const field = FIELD_OF_CODE[refusal?.code]
+        if (field) {
+          state.create.fieldErrors[field] = refusal.message
+        } else {
+          state.create.error = refusal?.fieldErrors ? null : (refusal?.message || action.error?.message || 'Could not save the plan.')
+        }
+      })
   },
 })
 
-export const { setFilters } = plansSlice.actions
+export const { setFilters, resetCreate } = plansSlice.actions
 
 export const selectPlanFilters = (state) => state.plans.filters
 export const selectPlanPage = (state) => state.plans.page
@@ -157,6 +205,7 @@ export const selectPlansStatus = (state) => state.plans.status
 export const selectPlansError = (state) => state.plans.error
 
 export const selectPlanHistory = (state) => state.plans.history
+export const selectPlanCreate = (state) => state.plans.create
 export const selectPlanVersions = (code) => (state) => state.plans.keptVersions[code]?.data ?? null
 
 export default plansSlice.reducer

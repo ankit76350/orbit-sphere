@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Package, RefreshCw, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Package, Plus, RefreshCw, Search } from 'lucide-react'
 import { Button, Card, Chip, Table } from '../components/ui.jsx'
+import NewPlanDialog from '../components/NewPlanDialog.jsx'
 import { num, price, shortDate } from '../lib/format.js'
 import {
   loadPlans, setFilters,
@@ -40,6 +41,7 @@ export default function Plans() {
   const page = useSelector(selectPlanPage)
   const status = useSelector(selectPlansStatus)
   const error = useSelector(selectPlansError)
+  const [adding, setAdding] = useState(false)
 
   // Asked whenever a filter changes. The slice answers from what it already has when it can, so
   // opening the page again or turning back a page costs no call.
@@ -68,8 +70,11 @@ export default function Plans() {
             {page ? `${num(total)} plan ${total === 1 ? 'version' : 'versions'}. Each price change is its own version.` : 'What we sell and what each plan includes.'}
           </p>
         </div>
-        <Button variant="secondary" icon={RefreshCw} disabled={status === 'loading'} className="disabled:opacity-40"
-          onClick={() => dispatch(loadPlans({ force: true }))}>Refresh</Button>
+        <div className="flex gap-2">
+          <Button variant="secondary" icon={RefreshCw} disabled={status === 'loading'} className="disabled:opacity-40"
+            onClick={() => dispatch(loadPlans({ force: true }))}>Refresh</Button>
+          <Button icon={Plus} onClick={() => setAdding(true)}>New plan</Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -169,6 +174,14 @@ export default function Plans() {
             </div>
           </footer>
         </Card>
+      )}
+
+      {adding && (
+        <NewPlanDialog
+          // Closing after a save asks for the list again; the slice forgot the kept ones, so this is one call.
+          onClose={() => { setAdding(false); dispatch(loadPlans()) }}
+          onCreated={(plan) => { setAdding(false); navigate(`${base}/plans/${plan.planCode}`) }}
+        />
       )}
     </div>
   )
