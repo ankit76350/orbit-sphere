@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Link, useParams } from 'react-router-dom'
-import { Archive, ArrowLeft, Eye, EyeOff, ListChecks, Package, Pencil, RefreshCw, Rocket } from 'lucide-react'
+import { useParams } from 'react-router-dom'
+import { Archive, Eye, EyeOff, ListChecks, Package, Pencil, RefreshCw, Rocket } from 'lucide-react'
 import { Button, Card, Chip, Table } from '../components/ui.jsx'
 import EditPlanDialog from '../components/EditPlanDialog.jsx'
 import PlanFeaturesDialog from '../components/PlanFeaturesDialog.jsx'
@@ -39,7 +39,6 @@ export default function PlanDetail() {
     const missing = one.errorCode === 'PLAN_NOT_FOUND'
     return (
       <div className="flex flex-col gap-5">
-        <BackLink />
         <Card>
           <div className="flex flex-col items-center gap-3 px-8 py-12 text-center">
             <p className="text-sm text-gray-600">{missing ? `There is no plan with the code ${code}.` : <span className="text-red-700">{one.error}</span>}</p>
@@ -52,7 +51,6 @@ export default function PlanDetail() {
   if (!plan) {
     return (
       <div className="flex flex-col gap-5">
-        <BackLink />
         <p className="py-16 text-center text-sm text-gray-400">Loading the plan…</p>
       </div>
     )
@@ -72,8 +70,7 @@ export default function PlanDetail() {
 
   return (
     <div className={`flex flex-col gap-5 transition-opacity ${loading ? 'opacity-60' : ''}`}>
-      <div className="flex items-center justify-between">
-        <BackLink />
+      <div className="flex justify-end">
         <Button variant="secondary" icon={RefreshCw} disabled={loading} className="disabled:opacity-40"
           onClick={() => dispatch(loadPlan({ code, force: true }))}>Refresh</Button>
       </div>
@@ -168,14 +165,6 @@ export default function PlanDetail() {
       {doing === 'retire' && <RetirePlanDialog plan={plan} onClose={() => setDoing(null)} />}
       {doing === 'availability' && <PlanAvailabilityDialog plan={plan} onClose={() => setDoing(null)} />}
     </div>
-  )
-}
-
-function BackLink() {
-  return (
-    <Link to={`${base}/plans`} className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900">
-      <ArrowLeft size={16} /> All plans
-    </Link>
   )
 }
 

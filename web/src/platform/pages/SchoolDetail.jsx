@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Building2, RefreshCw } from 'lucide-react'
+import { useParams } from 'react-router-dom'
+import { Building2, RefreshCw } from 'lucide-react'
 import { Button, Card, Chip } from '../components/ui.jsx'
 import { shortDate } from '../lib/format.js'
 import { countryName, languageName, statusLabel, statusTone, timeZoneName } from '../lib/schoolStatus.js'
@@ -30,7 +30,6 @@ export default function SchoolDetail() {
     const missing = detail.code === 'SCHOOL_NOT_FOUND'
     return (
       <div className="mx-auto max-w-3xl">
-        <BackLink />
         <Card>
           <div className="flex flex-col items-center gap-3 px-8 py-12 text-center">
             <p className="text-sm text-gray-600">{missing ? 'There is no school with this id.' : <span className="text-red-700">{detail.error}</span>}</p>
@@ -43,7 +42,6 @@ export default function SchoolDetail() {
   if (!school) {
     return (
       <div className="mx-auto max-w-3xl">
-        <BackLink />
         <p className="py-16 text-center text-sm text-gray-400">Loading the school…</p>
       </div>
     )
@@ -53,8 +51,7 @@ export default function SchoolDetail() {
 
   return (
     <div className={`mx-auto flex max-w-3xl flex-col gap-5 transition-opacity ${loading ? 'opacity-60' : ''}`}>
-      <div className="flex items-center justify-between">
-        <BackLink />
+      <div className="flex justify-end">
         <Button variant="secondary" icon={RefreshCw} disabled={loading} className="disabled:opacity-40"
           onClick={() => dispatch(loadSchool({ id: schoolId, force: true }))}>Refresh</Button>
       </div>
@@ -117,14 +114,6 @@ export default function SchoolDetail() {
         </Rows>
       </Card>
     </div>
-  )
-}
-
-function BackLink() {
-  return (
-    <Link to={`${base}/schools`} className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900">
-      <ArrowLeft size={16} /> All schools
-    </Link>
   )
 }
 

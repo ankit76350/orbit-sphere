@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowLeftRight, Ban, CreditCard, Package, PauseCircle, Pencil, PlayCircle, RefreshCw, RotateCw, School as SchoolIcon } from 'lucide-react'
+import { ArrowLeftRight, Ban, CreditCard, Package, PauseCircle, Pencil, PlayCircle, RefreshCw, RotateCw, School as SchoolIcon } from 'lucide-react'
 import { Button, Card, Chip, Table } from '../components/ui.jsx'
 import EditSubscriptionDialog from '../components/EditSubscriptionDialog.jsx'
 import ChangePlanDialog from '../components/ChangePlanDialog.jsx'
@@ -74,8 +74,7 @@ export default function SchoolSubscription() {
 
   const top = (
     <>
-      <div className="flex items-center justify-between">
-        <BackLink />
+      <div className="flex justify-end">
         <Button variant="secondary" icon={RefreshCw} disabled={loading} className="disabled:opacity-40"
           onClick={() => dispatch(loadSubscription({ schoolId, force: true }))}>Refresh</Button>
       </div>
@@ -278,14 +277,6 @@ function SchoolSection({ school }) {
         <Link to={`${base}/schools/${school.schoolId}`} className="text-sm font-medium text-orange-700 hover:underline">School record</Link>
       )}
     </div>
-  )
-}
-
-function BackLink() {
-  return (
-    <Link to={`${base}/plans?tab=schools`} className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900">
-      <ArrowLeft size={16} /> All schools
-    </Link>
   )
 }
 
