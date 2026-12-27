@@ -180,7 +180,7 @@ export default function Plans() {
         <NewPlanDialog
           // Closing after a save asks for the list again; the slice forgot the kept ones, so this is one call.
           onClose={() => { setAdding(false); dispatch(loadPlans()) }}
-          onCreated={(plan) => { setAdding(false); navigate(`${base}/plans/${plan.planCode}`) }}
+          onCreated={(plan) => { setAdding(false); navigate(`${base}/plans/${plan.planCode}/versions/${plan.planVersion}`) }}
         />
       )}
     </div>

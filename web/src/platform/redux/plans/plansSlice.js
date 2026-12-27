@@ -15,6 +15,12 @@ import { api } from '../../lib/api.js'
  * A new draft (plans #1): POST /platform/plans/drafts. A success forgets every kept list, so the
  * next look at the list asks again and shows it.
  *
+ * One version in full (plans #10): GET /platform/plans/{code}/versions/{version}, kept by
+ * "code/version". The three draft actions — edit (#2), set features (#3), publish (#4) — write
+ * their answer straight into that kept copy, and forget the kept list and the plan's kept
+ * versions, so the next look at either asks again. One state slot, `act`, serves all three:
+ * only one box is open at a time.
+ *
  * status:  'idle'     nothing asked yet
  *          'loading'  a request is in flight (the last page, if any, stays on screen meanwhile)
  *          'ready'    `page` holds the answer for the current filters
@@ -90,6 +96,7 @@ const FIELD_OF_CODE = {
   PLAN_CODE_TAKEN: 'planCode', PLAN_CODE_INVALID: 'planCode', PLAN_CODE_REQUIRED: 'planCode',
   CURRENCY_INVALID: 'currencyCode', PRICE_NEGATIVE: 'listPrice', PRICE_TOO_PRECISE: 'listPrice',
   LIMIT_TOO_LOW: 'maxStudents', INVALID_SELLING_WINDOW: 'effectiveUntil', INVALID_VALUE: 'billingCycle',
+  PLAN_NAME_REQUIRED: 'name',
 }
 
 function firstMessagePerField(fieldErrors) {
@@ -106,16 +113,69 @@ export const createPlan = createAsyncThunk('platformPlans/create', async (body, 
   }
 })
 
+const oneKey = (code, version) => `${code}/${version}`
+const idleAct = { busy: false, error: null, fieldErrors: {}, done: false }
+
+/** Asks for one version with its features. Free when a fresh answer is kept or the same one is in flight. */
+export const loadVersion = createAsyncThunk(
+  'platformPlans/loadVersion',
+  async ({ code, version }, { rejectWithValue }) => {
+    try {
+      return { key: oneKey(code, version), data: await api.get(`/platform/plans/${encodeURIComponent(code)}/versions/${encodeURIComponent(version)}`) }
+    } catch (err) {
+      return rejectWithValue({ code: err.code, message: err.message })
+    }
+  },
+  {
+    condition: ({ code, version, force }, { getState }) => {
+      const s = getState().plans
+      const key = oneKey(code, version)
+      if (s.one.status === 'loading' && s.one.key === key) return false
+      if (!force && isFresh(s.keptOne[key])) return false
+      return true
+    },
+  },
+)
+
+export const updateDraft = createAsyncThunk('platformPlans/updateDraft', async ({ code, version, body }, { rejectWithValue }) => {
+  try {
+    return { key: oneKey(code, version), data: await api.patch(`/platform/plans/${encodeURIComponent(code)}/versions/${encodeURIComponent(version)}`, body) }
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
+export const setFeatures = createAsyncThunk('platformPlans/setFeatures', async ({ code, version, features }, { rejectWithValue }) => {
+  try {
+    return { key: oneKey(code, version), data: await api.put(`/platform/plans/${encodeURIComponent(code)}/versions/${encodeURIComponent(version)}/features`, { features }) }
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
+export const publishPlan = createAsyncThunk('platformPlans/publish', async ({ code, version, body }, { rejectWithValue }) => {
+  try {
+    return { key: oneKey(code, version), data: await api.post(`/platform/plans/${encodeURIComponent(code)}/versions/${encodeURIComponent(version)}/publish`, body) }
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
 const plansSlice = createSlice({
   name: 'platformPlans',
   initialState: {
     filters: defaultFilters, page: null, status: 'idle', error: null, loadingKey: null, latest: null, kept: {},
     history: { code: null, status: 'idle', error: null, errorCode: null }, keptVersions: {},
     create: { busy: false, error: null, fieldErrors: {}, created: null },
+    one: { key: null, status: 'idle', error: null, errorCode: null }, keptOne: {},
+    act: idleAct,
   },
   reducers: {
     resetCreate(state) {
       state.create = { busy: false, error: null, fieldErrors: {}, created: null }
+    },
+    resetAct(state) {
+      state.act = idleAct
     },
     // Any change other than turning the page starts again from the first page. If the answer
     // for the new filters is already kept and fresh, it is shown at once and nothing is asked.
@@ -175,6 +235,23 @@ const plansSlice = createSlice({
         state.history.error = action.payload?.message || action.error?.message || 'Could not load the plan.'
       })
 
+      .addCase(loadVersion.pending, (state, action) => {
+        state.one = { key: oneKey(action.meta.arg.code, action.meta.arg.version), status: 'loading', error: null, errorCode: null }
+      })
+      .addCase(loadVersion.fulfilled, (state, action) => {
+        const { key, data } = action.payload
+        state.keptOne[key] = { data, at: Date.now() }
+        const keys = Object.keys(state.keptOne)
+        if (keys.length > KEEP_AT_MOST) delete state.keptOne[keys[0]]
+        if (state.one.key === key) state.one.status = 'ready'
+      })
+      .addCase(loadVersion.rejected, (state, action) => {
+        if (state.one.key !== oneKey(action.meta.arg.code, action.meta.arg.version)) return
+        state.one.status = 'failed'
+        state.one.errorCode = action.payload?.code ?? null
+        state.one.error = action.payload?.message || action.error?.message || 'Could not load the plan.'
+      })
+
       .addCase(createPlan.pending, (state) => {
         state.create = { busy: true, error: null, fieldErrors: {}, created: null }
       })
@@ -194,10 +271,40 @@ const plansSlice = createSlice({
           state.create.error = refusal?.fieldErrors ? null : (refusal?.message || action.error?.message || 'Could not save the plan.')
         }
       })
+      // The three draft actions share one slot and one way of landing their answer.
+      .addMatcher((a) => [updateDraft.pending.type, setFeatures.pending.type, publishPlan.pending.type].includes(a.type), (state) => {
+        state.act = { ...idleAct, busy: true }
+      })
+      .addMatcher((a) => [updateDraft.fulfilled.type, setFeatures.fulfilled.type, publishPlan.fulfilled.type].includes(a.type), (state, action) => {
+        const { key, data } = action.payload
+        const kept = state.keptOne[key]
+        if (kept) {
+          // #2 and #4 answer with the plan minus its features; #3 answers with the features only.
+          const merged = { ...kept.data, ...data }
+          if (!('features' in data)) merged.features = kept.data.features
+          if (!('note' in data)) merged.note = null
+          kept.data = merged
+          kept.at = Date.now()
+        }
+        delete state.keptVersions[key.split('/')[0]]
+        state.kept = {}
+        state.act = { ...idleAct, done: true }
+      })
+      .addMatcher((a) => [updateDraft.rejected.type, setFeatures.rejected.type, publishPlan.rejected.type].includes(a.type), (state, action) => {
+        const refusal = action.payload
+        state.act.busy = false
+        state.act.fieldErrors = firstMessagePerField(refusal?.fieldErrors)
+        const field = FIELD_OF_CODE[refusal?.code]
+        if (field && action.type !== setFeatures.rejected.type) {
+          state.act.fieldErrors[field] = refusal.message
+        } else {
+          state.act.error = refusal?.message || action.error?.message || 'Could not save.'
+        }
+      })
   },
 })
 
-export const { setFilters, resetCreate } = plansSlice.actions
+export const { setFilters, resetCreate, resetAct } = plansSlice.actions
 
 export const selectPlanFilters = (state) => state.plans.filters
 export const selectPlanPage = (state) => state.plans.page
@@ -206,6 +313,9 @@ export const selectPlansError = (state) => state.plans.error
 
 export const selectPlanHistory = (state) => state.plans.history
 export const selectPlanCreate = (state) => state.plans.create
+export const selectPlanOne = (state) => state.plans.one
+export const selectPlanVersion = (code, version) => (state) => state.plans.keptOne[oneKey(code, version)]?.data ?? null
+export const selectPlanAct = (state) => state.plans.act
 export const selectPlanVersions = (code) => (state) => state.plans.keptVersions[code]?.data ?? null
 
 export default plansSlice.reducer

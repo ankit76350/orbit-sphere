@@ -127,7 +127,7 @@ Numbered straight through, 1 to 71. Grouped only so the list is readable.
 | **deferred** | Planned, not started, and not next. |
 | **optional** | A convenience nobody is waiting on. |
 | **not being built** | Decided against, struck through, and the reason is in its own section. |
-| **in web** | The web app (`web/`) calls it from a real screen. 3 of them: the platform plans page reads #8, opens a plan with #9 and makes a draft with #1. |
+| **in web** | The web app (`web/`) calls it from a real screen. 7 of them: the platform plans page reads #8, opens a plan with #9 and a version with #10, makes a draft with #1, and edits, sets the features of and publishes a draft with #2, #3 and #4. |
 
 Anything unmarked does not exist yet, and a request to it returns a 404. #15 is marked
 **removed** (built, then withdrawn) and #23 and #24 **superseded by #14**; like **not being
@@ -141,9 +141,9 @@ around: you edit a draft, and after that you make a new version instead.
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
 | <a id="t1"></a>#1 — **built** · **in web** | [`POST /platform/plans/drafts`](#e1) | Make a new plan. It starts as `DRAFT`, so nobody can buy it while we are still deciding the price. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
-| <a id="t2"></a>#2 — **built** | [`PATCH /platform/plans/{code}/versions/{version}`](#e2) | Fix the details of a plan that is still a draft — name, price, limits. Refused once the plan is published, because schools have already bought it. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
-| <a id="t3"></a>#3 — **built** | [`PUT /platform/plans/{code}/versions/{version}/features`](#e3) | Set the whole feature list of a draft plan in one go. Replacing the list is safer than editing one feature at a time, because a half-edited feature list is a plan nobody can price. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
-| <a id="t4"></a>#4 — **built** | [`POST /platform/plans/{code}/versions/{version}/publish`](#e4) | Turn a draft into a real plan schools can buy. From here the plan can never be edited again. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
+| <a id="t2"></a>#2 — **built** · **in web** | [`PATCH /platform/plans/{code}/versions/{version}`](#e2) | Fix the details of a plan that is still a draft — name, price, limits. Refused once the plan is published, because schools have already bought it. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
+| <a id="t3"></a>#3 — **built** · **in web** | [`PUT /platform/plans/{code}/versions/{version}/features`](#e3) | Set the whole feature list of a draft plan in one go. Replacing the list is safer than editing one feature at a time, because a half-edited feature list is a plan nobody can price. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
+| <a id="t4"></a>#4 — **built** · **in web** | [`POST /platform/plans/{code}/versions/{version}/publish`](#e4) | Turn a draft into a real plan schools can buy. From here the plan can never be edited again. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t5"></a>#5 — **deferred** | [`POST /platform/plans/{code}/versions/{version}/new-version`](#e5) | Copy a published plan into a new draft version, so we can change the price. The old version stays exactly as it was for the schools already on it. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t6"></a>#6 — **built** | [`POST /platform/plans/{code}/versions/{version}/retire`](#e6) | Stop selling a plan. Schools already on it keep it and keep working; new schools just cannot pick it. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t7"></a>#7 — **built** | [`PATCH /platform/plans/{code}/versions/{version}/availability`](#e7) | Say whether a plan shows on the public list or is only offered privately in a quote. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
@@ -154,7 +154,7 @@ around: you edit a draft, and after that you make a new version instead.
 |---|---|---|---|
 | <a id="t8"></a>#8 — **built** · **in web** | [`GET /platform/plans`](#e8) | The operator's list of every plan, filtered by status or code. This is the screen somebody opens to see what we sell. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t9"></a>#9 — **built** · **in web** | [`GET /platform/plans/{code}/versions`](#e9) | Every version of one plan, newest first. Shows how the price changed over time and which version each school is on. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
-| <a id="t10"></a>#10 — **built** | [`GET /platform/plans/{code}/versions/{version}`](#e10) | One plan version in full, with all its features. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
+| <a id="t10"></a>#10 — **built** · **in web** | [`GET /platform/plans/{code}/versions/{version}`](#e10) | One plan version in full, with all its features. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t11"></a>#11 | [`GET /schools/current/plans`](#e11) | The plans **this school** is allowed to move to — published, still on sale, and public. The school's own upgrade screen reads this. | [`plan_definitions`](../../models/plans/PlanDefinition.java), [`school_subscriptions`](../../models/plans/SchoolSubscription.java) |
 | <a id="t12"></a>#12 | [`GET /schools/current/plans/{code}/versions/{version}/comparison`](#e12) | What would change if this school moved to that plan: the price difference, and any limit that would drop below what the school is already using. Stops a school upgrading into a plan that immediately blocks it. | [`plan_definitions`](../../models/plans/PlanDefinition.java), [`school_subscriptions`](../../models/plans/SchoolSubscription.java) |
 
@@ -713,7 +713,7 @@ plan is complete first; a caller who could ask for `ACTIVE` would skip that.
   nobody can price" that #3 exists to prevent.
 
 <a id="e2"></a>
-**[#2](#t2) · `PATCH /platform/plans/{code}/versions/{version}`** — built
+**[#2](#t2) · `PATCH /platform/plans/{code}/versions/{version}`** — built · in web
 
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `status` — must be `DRAFT` or the edit is refused
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *updates*: `name`, `description`, `billingCycle`, `listPrice`, `currencyCode`, `maxStudents`, `maxUsers`, `effectiveFrom`, `effectiveUntil`
@@ -810,7 +810,7 @@ retiring #6, availability #7, features #3 — each a decision with its own rules
 set them all would make "put this on sale" look identical to "fix a typo".
 
 <a id="e3"></a>
-**[#3](#t3) · `PUT /platform/plans/{code}/versions/{version}/features`** — built
+**[#3](#t3) · `PUT /platform/plans/{code}/versions/{version}/features`** — built · in web
 
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `status`
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *updates*: `features` — the whole list is replaced
@@ -978,7 +978,7 @@ an error count; as an object it validates like every other endpoint, and a bad r
 same reason.
 
 <a id="e4"></a>
-**[#4](#t4) · `POST /platform/plans/{code}/versions/{version}/publish`** — built
+**[#4](#t4) · `POST /platform/plans/{code}/versions/{version}/publish`** — built · in web
 
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `status`, `features`, `effectiveUntil`
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *updates*: `status` = `ACTIVE`, `effectiveFrom` if it was empty
@@ -1668,7 +1668,7 @@ question was "which plans match this", and "none" is an answer.
 The `note` and the null price change are the only parts visible without inserting a v2 directly.
 
 <a id="e10"></a>
-**[#10](#t10) · `GET /platform/plans/{code}/versions/{version}`** — built
+**[#10](#t10) · `GET /platform/plans/{code}/versions/{version}`** — built · in web
 
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: every field, `features` included
 

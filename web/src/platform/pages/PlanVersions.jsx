@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Package, RefreshCw } from 'lucide-react'
 import { Button, Card, Chip, Table } from '../components/ui.jsx'
 import { num, price, shortDate } from '../lib/format.js'
@@ -17,6 +17,7 @@ const statusTone = { DRAFT: 'neutral', ACTIVE: 'good', RETIRED: 'warn' }
 export default function PlanVersions() {
   const { code } = useParams()
   const dispatch = useDispatch()
+  const navigate = useNavigate()
   const history = useSelector(selectPlanHistory)
   const plan = useSelector(selectPlanVersions(code))
 
@@ -74,10 +75,11 @@ export default function PlanVersions() {
         <Table
           keyField="planVersion"
           rows={plan.versions}
+          onRowClick={(r) => navigate(`${base}/plans/${code}/versions/${r.planVersion}`)}
           columns={[
             { key: 'version', label: 'Version', render: (r) => (
               <div>
-                <div className="font-medium">Version {r.planVersion}</div>
+                <Link to={`${base}/plans/${code}/versions/${r.planVersion}`} className="font-medium hover:underline">Version {r.planVersion}</Link>
                 {r.name && r.name !== plan.name && <div className="text-xs text-gray-400">{r.name}</div>}
               </div>
             ) },
