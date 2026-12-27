@@ -80,7 +80,7 @@ quote them.
 | Marker | Meaning |
 |---|---|
 | **built** | It exists and answers. 16 of them. |
-| **in web** | The web app (`web/`) calls it from a real screen. 13 of them: sign-up, verify, resend, sign-in, me, sign-out, refresh, school setup, forgot, reset and change password, platform me, platform sign-in. |
+| **in web** | The web app (`web/`) calls it from a real screen. 14 of them: sign-up, verify, resend, sign-in, me, sign-out, refresh, school setup, forgot, reset and change password, platform me, platform sign-in, and the platform users list on the Platform users page. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -136,7 +136,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 |---|---|---|---|
 | <a id="t18"></a>#18 — **built** · **in web** | [`GET /platform/auth/me`](#e18) | **Am I a platform user?** The same check guards every `/platform/**` endpoint. Platform users sign in with [#4](#e4). | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java) |
 | <a id="t19"></a>#19 — **built** | [`POST /platform/users`](#e19) | **Make a new platform user.** Only a platform user can. Their password and a code are emailed; they verify with [#2](#e2), then change the password. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
-| <a id="t20"></a>#20 — **built** | [`GET /platform/users`](#e20) | **Every platform user**, the oldest first. | [`user_accounts`](../../models/identity/UserAccount.java) |
+| <a id="t20"></a>#20 — **built** · **in web** | [`GET /platform/users`](#e20) | **Every platform user**, the oldest first. | [`user_accounts`](../../models/identity/UserAccount.java) |
 | <a id="t21"></a>#21 — **built** | [`DELETE /platform/users/{userAccountDocsId}`](#e21) | **Stop somebody being a platform user.** Their account stays. Never the last active one. | [`user_accounts`](../../models/identity/UserAccount.java) |
 | <a id="t22"></a>#22 — **built** | [`POST /platform/users/{userAccountDocsId}/reinvite`](#e22) | **Send the invite again with a new password**, for a platform user who never verified. | [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t23"></a>#23 — **built** · **in web** | [`POST /platform/auth/sign-in`](#e23) | **Sign in to the platform.** The platform access key first, then the same login and password as [#4](#e4), then the account must be a platform user. Added 2026-12-25 as an extra door in front of the platform web app. | [`auth_sessions`](../../models/identity/AuthSession.java), [`user_accounts`](../../models/identity/UserAccount.java) |
@@ -1698,7 +1698,7 @@ guard on every `/platform/**` request.
 4. The same body as [#18](#e18), and the same two cookies as #4, set by `SignInCookies`, which #4 and #23 now share.
 
 <a id="e20"></a>
-**[#20](#t20) · `GET /platform/users`** — built
+**[#20](#t20) · `GET /platform/users`** — built · in web
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: every account with `platformUser` = true
 

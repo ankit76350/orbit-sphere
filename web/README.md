@@ -52,10 +52,11 @@ each endpoint **in web** in their tables.
 | Every area: the sign-in is renewed quietly about every 14 minutes, and a call is retried once after a stale cookie | identity #7 |
 | School: set up your school, the school profile, change password and sign out at the bottom of the profile | identity #8, core G4, identity #11, #6 |
 | Platform: the access key, then platform sign-in | identity #23, #18 |
+| Platform: the Platform users page, our own team, the oldest first, with who added each | identity #20 |
 | Platform: schools (also the Schools tab of the Plans page), and one school's record with the history the school never sees | core G1, G2 |
 | Platform: plans, one plan in full, a new draft, editing, setting the features of and publishing a draft, retiring a plan, and putting it on or off the public list | plans #8, #10, #1, #2, #3, #4, #6, #7 |
 | Platform: the Schools tab of the Plans page opens a school's subscriptions, in three tabs. Current: what it is on now in full; its terms can be edited there, the school moved onto another plan, an ended period renewed, and the subscription suspended, resumed and cancelled. All subscriptions: every one it has ever had, in a table. History: every change the school's subscriptions have been through, in one trail, or one subscription's | plans #27, #14, #16, #17, #19, #20, #21, #28, #29 |
-| Platform: the Subscriptions page, and the All School Subscriptions tab of the Plans page, every school's subscription in one table with the school's own status beside it; opens on one row per school and can show every period, filtered by status, plan, billing cycle and renewal; a school's name opens its subscription page | plans #30 |
+| Platform: the All School Subscriptions tab of the Plans page, every school's subscription in one table with the school's own status beside it; opens on one row per school and can show every period, filtered by status, plan, billing cycle and renewal; a school's name opens its subscription page | plans #30 |
 
 **One section per collection.** When a GET answers with data from two or more collections, the
 screen shows one section per collection, never one blended card: the thing that was clicked on

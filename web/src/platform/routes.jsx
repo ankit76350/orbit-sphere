@@ -9,6 +9,7 @@ import SchoolDetail from './pages/SchoolDetail.jsx'
 import Plans from './pages/Plans.jsx'
 import PlanDetail from './pages/PlanDetail.jsx'
 import SchoolSubscription from './pages/SchoolSubscription.jsx'
+import PlatformUsers from './pages/PlatformUsers.jsx'
 import SignIn from './pages/SignIn.jsx'
 import { store } from './redux/store.js'
 import { checkMe, selectAuthStatus, selectMe, signOut } from './redux/auth/authSlice.js'
@@ -19,6 +20,7 @@ const built = {
   [base]: <Dashboard />,
   [`${base}/schools`]: <Schools />,
   [`${base}/plans`]: <Plans />,
+  [`${base}/users`]: <PlatformUsers />,
 }
 
 /**
