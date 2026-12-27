@@ -7792,7 +7792,7 @@ and the plan's features (#27 returns those in full).
       status: 'live',
       summary: "The audit trail of one subscription, or of every subscription the school has had: what changed, when, who changed it and why.",
       schoolSurface: false,
-      docs: `**GET** \`/platform/schools/{id}/subscriptions/{subscriptionNo}/history\` — one subscription's audit trail.
+      docs: `**GET** \`/platform/schools/{id}/subscriptions/{subscriptionNo}/history\` — one subscription's audit trail, or the whole school's.
 
 **The answer to "why did this school get suspended"**, months after whoever did it has forgotten.
 Every endpoint that moves a subscription writes a history row *in the same transaction as the
@@ -7804,16 +7804,19 @@ endpoint made the change; nothing here can alter one.
 ### Naming the subscription in the path
 
 A subscription number looks like \`SUB/2026/09/000002\` and **cannot be written in a URL** — the
-slashes are path separators, and Tomcat rejects them encoded. Three forms are accepted:
+slashes are path separators, and Tomcat rejects them encoded. Four forms are accepted:
 
 | In the path | What it means |
 |---|---|
 | \`current\` | the subscription the school is on now |
+| \`all\` | **every subscription the school has had, in one trail** — the trial it started on, each plan change that closed one subscription and opened the next, the cancellation. Each row's \`subscriptionNo\` says which one it belongs to |
 | \`6aa100755e32971b99de6109\` | its **id** — what #28 returns as \`subscriptionId\` |
 | \`SUB-with-no-slashes\` | the number itself, for a caller that can send it |
 
-The school id is in all three lookups, so another school's subscription is a **404**, not its
-audit trail.
+The school id is in every lookup, so another school's subscription is a **404**, not its audit
+trail. \`all\` skips the subscription lookup — there is no one subscription to find — and reads
+through a separate query bounded by the school alone, so a school with no subscription yet gets an
+**empty page**, not \`SUBSCRIPTION_NOT_FOUND\`. The filters below apply to it the same way.
 
 | Parameter | Meaning |
 |---|---|
@@ -7873,9 +7876,9 @@ trail that loses a row when you page through it is worse than useless.
 
 ### What a row does not carry
 
-\`schoolSubscriptionDocsId\` — you named the subscription in the URL, so echoing its internal id
-back on all twenty rows says nothing. \`subscriptionNo\` is there instead, so a row copied out of a
-page still says what it belongs to.
+\`schoolSubscriptionDocsId\` — an internal id says nothing to a reader. \`subscriptionNo\` is there
+instead, so a row copied out of a page still says what it belongs to — and with \`all\` in the
+path it is the one thing that tells the rows of different subscriptions apart.
 
 ### The test cases
 
@@ -8024,7 +8027,7 @@ page still says what it belongs to.
         { status: 404, code: "SCHOOL_NOT_FOUND", when: "No such school" },
         { status: 404, code: "SUBSCRIPTION_NOT_FOUND", when: "No such subscription in this school — including another school's" },
       ],
-      // A GET sends no body, so the twenty-one cases are in `docs` above rather than here.
+      // A GET sends no body, so the twenty-two cases are in `docs` above rather than here.
       examples: [],
     },
     {
