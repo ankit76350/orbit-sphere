@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowLeftRight, CreditCard, Package, PauseCircle, Pencil, PlayCircle, RefreshCw, RotateCw, School as SchoolIcon } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, Ban, CreditCard, Package, PauseCircle, Pencil, PlayCircle, RefreshCw, RotateCw, School as SchoolIcon } from 'lucide-react'
 import { Button, Card, Chip, Table } from '../components/ui.jsx'
 import EditSubscriptionDialog from '../components/EditSubscriptionDialog.jsx'
 import ChangePlanDialog from '../components/ChangePlanDialog.jsx'
 import RenewSubscriptionDialog from '../components/RenewSubscriptionDialog.jsx'
 import SuspendSubscriptionDialog from '../components/SuspendSubscriptionDialog.jsx'
 import ResumeSubscriptionDialog from '../components/ResumeSubscriptionDialog.jsx'
+import CancelSubscriptionDialog from '../components/CancelSubscriptionDialog.jsx'
 import { num, price, shortDate } from '../lib/format.js'
 import { metricWord, overageLabel } from '../lib/planFeatures.js'
 import { countryName, statusLabel as schoolStatusLabel, statusTone as schoolStatusTone } from '../lib/schoolStatus.js'
@@ -29,7 +30,8 @@ const planStatusTone = { DRAFT: 'neutral', ACTIVE: 'good', RETIRED: 'warn' }
  * be edited here (plans #14) while it is on trial or active, and the school can be moved onto
  * another plan (plans #16), which closes this row and opens a new one, or renewed once its period
  * has ended (plans #17), which opens the next period on the same terms, or suspended (plans #19),
- * which locks the school with it, or resumed (plans #20), which unlocks it again.
+ * which locks the school with it, or resumed (plans #20), which unlocks it again, or cancelled
+ * (plans #21), at the period's end or at once, which nothing undoes.
  */
 export default function SchoolSubscription() {
   const { schoolId } = useParams()
@@ -45,6 +47,7 @@ export default function SchoolSubscription() {
   const [renewing, setRenewing] = useState(false)
   const [suspending, setSuspending] = useState(false)
   const [resuming, setResuming] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
   const closeChange = useCallback(() => setChanging(false), [])
   const closeSuspend = useCallback(() => setSuspending(false), [])
   const closeResume = useCallback(() => setResuming(false), [])
@@ -136,6 +139,12 @@ export default function SchoolSubscription() {
   // Only a suspended subscription can be resumed. The two buttons swap: Suspend shows until the
   // subscription is suspended, then Resume takes its place.
   const resumeWhy = !schoolCanChange ? `A school that is ${(schoolStatusLabel[school?.status] ?? school?.status ?? '').toLowerCase()} cannot be resumed.` : ''
+  // Almost anything can be cancelled; only a deleted school, or a subscription already over, cannot.
+  // A cancellation already scheduled can still be brought forward to stop access now.
+  const ended = sub.status === 'EXPIRED' || (sub.status === 'CANCELLED' && sub.periodEnded)
+  const cancelWhy = ['DELETED', 'DELETION_PENDING'].includes(school?.status) ? 'A school being deleted has nothing left to cancel.'
+    : ended ? 'This subscription has already ended.'
+    : ''
   const timeLeft = sub.periodEnded ? 'Ended' : sub.daysRemaining == null ? '' : `${num(sub.daysRemaining)} ${sub.daysRemaining === 1 ? 'day' : 'days'} left`
 
   return (
@@ -166,6 +175,9 @@ export default function SchoolSubscription() {
                 title={suspendWhy || 'Refuse every feature and lock the school until it is resumed'}
                 onClick={() => setSuspending(true)}>Suspend</Button>
             )}
+          <Button variant="secondary" icon={Ban} disabled={Boolean(cancelWhy)} className="disabled:cursor-not-allowed disabled:opacity-40"
+            title={cancelWhy || (sub.status === 'CANCELLED' ? 'Already cancelled: end the access now instead of at the period end' : 'End the subscription, at the period end or now. Nothing undoes it.')}
+            onClick={() => setCancelling(true)}>{sub.status === 'CANCELLED' ? 'Stop access now' : 'Cancel subscription'}</Button>
         </div>
       )}>
         <Rows>
@@ -236,6 +248,7 @@ export default function SchoolSubscription() {
       {renewing && <RenewSubscriptionDialog schoolId={schoolId} subscription={sub} onClose={() => setRenewing(false)} />}
       {suspending && <SuspendSubscriptionDialog schoolId={schoolId} subscription={sub} onClose={closeSuspend} onDone={suspended} />}
       {resuming && <ResumeSubscriptionDialog schoolId={schoolId} subscription={sub} onClose={closeResume} onDone={resumed} />}
+      {cancelling && <CancelSubscriptionDialog schoolId={schoolId} subscription={sub} onClose={() => setCancelling(false)} />}
     </div>
   )
 }

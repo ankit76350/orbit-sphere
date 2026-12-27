@@ -16,7 +16,8 @@ import { api } from '../../lib/api.js'
  * fixed cycle, the next period's end on a custom one; the answer is again the new subscription.
  * Suspending it (plans #19): POST .../subscriptions/current/suspend with a reason; the school is
  * locked with it. Resuming it (plans #20): POST .../subscriptions/current/resume with a reason;
- * the school is unlocked with it. The answer is the same subscription, suspended or active.
+ * the school is unlocked with it. Cancelling it (plans #21): POST .../subscriptions/current/cancel
+ * with a reason and, to stop access now, immediate. The answer is always the same subscription.
  * All the actions share one `act` slot: only one box is open at a time.
  *
  * A school with no subscription is a 404 SUBSCRIPTION_NOT_FOUND, kept as `errorCode` so the page
@@ -88,7 +89,15 @@ export const resumeSubscription = createAsyncThunk('platformSubscriptions/resume
   }
 })
 
-const acts = [updateSubscription, changePlan, renewSubscription, suspendSubscription, resumeSubscription]
+export const cancelSubscription = createAsyncThunk('platformSubscriptions/cancel', async ({ schoolId, body }, { rejectWithValue }) => {
+  try {
+    return { schoolId, data: await api.post(`${subscriptionUrl(schoolId)}s/current/cancel`, body) }
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
+const acts = [updateSubscription, changePlan, renewSubscription, suspendSubscription, resumeSubscription, cancelSubscription]
 const isType = (phase) => (action) => acts.some((t) => t[phase].type === action.type)
 
 // Which box a refusal belongs under, when the backend answers with a code rather than fieldErrors.
