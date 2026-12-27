@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowLeftRight, CreditCard, Package, PauseCircle, Pencil, RefreshCw, RotateCw, School as SchoolIcon } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, CreditCard, Package, PauseCircle, Pencil, PlayCircle, RefreshCw, RotateCw, School as SchoolIcon } from 'lucide-react'
 import { Button, Card, Chip, Table } from '../components/ui.jsx'
 import EditSubscriptionDialog from '../components/EditSubscriptionDialog.jsx'
 import ChangePlanDialog from '../components/ChangePlanDialog.jsx'
 import RenewSubscriptionDialog from '../components/RenewSubscriptionDialog.jsx'
 import SuspendSubscriptionDialog from '../components/SuspendSubscriptionDialog.jsx'
+import ResumeSubscriptionDialog from '../components/ResumeSubscriptionDialog.jsx'
 import { num, price, shortDate } from '../lib/format.js'
 import { metricWord, overageLabel } from '../lib/planFeatures.js'
 import { countryName, statusLabel as schoolStatusLabel, statusTone as schoolStatusTone } from '../lib/schoolStatus.js'
@@ -28,7 +29,7 @@ const planStatusTone = { DRAFT: 'neutral', ACTIVE: 'good', RETIRED: 'warn' }
  * be edited here (plans #14) while it is on trial or active, and the school can be moved onto
  * another plan (plans #16), which closes this row and opens a new one, or renewed once its period
  * has ended (plans #17), which opens the next period on the same terms, or suspended (plans #19),
- * which locks the school with it.
+ * which locks the school with it, or resumed (plans #20), which unlocks it again.
  */
 export default function SchoolSubscription() {
   const { schoolId } = useParams()
@@ -43,10 +44,12 @@ export default function SchoolSubscription() {
   const [changing, setChanging] = useState(false)
   const [renewing, setRenewing] = useState(false)
   const [suspending, setSuspending] = useState(false)
+  const [resuming, setResuming] = useState(false)
   const closeChange = useCallback(() => setChanging(false), [])
   const closeSuspend = useCallback(() => setSuspending(false), [])
-  // A plan change can take the school active and a suspension takes it suspended, so when the
-  // school's status may have moved its kept copy is forgotten and read again.
+  const closeResume = useCallback(() => setResuming(false), [])
+  // A plan change or a resume can take the school active and a suspension takes it suspended, so
+  // when the school's status may have moved its kept copy is forgotten and read again.
   const planChanged = useCallback(() => {
     setChanging(false)
     if (school?.status && school.status !== 'ACTIVE') dispatch(forgetSchool(schoolId))
@@ -54,6 +57,10 @@ export default function SchoolSubscription() {
   const suspended = useCallback(() => {
     setSuspending(false)
     if (school?.status === 'ACTIVE') dispatch(forgetSchool(schoolId))
+  }, [dispatch, schoolId, school?.status])
+  const resumed = useCallback(() => {
+    setResuming(false)
+    if (school?.status === 'SUSPENDED') dispatch(forgetSchool(schoolId))
   }, [dispatch, schoolId, school?.status])
 
   useEffect(() => { dispatch(loadSubscription({ schoolId })) }, [dispatch, schoolId])
@@ -126,6 +133,9 @@ export default function SchoolSubscription() {
   const suspendWhy = !schoolCanChange ? `A school that is ${(schoolStatusLabel[school?.status] ?? school?.status ?? '').toLowerCase()} cannot be suspended.`
     : !['ACTIVE', 'PAST_DUE'].includes(sub.status) ? `A ${(statusLabel[sub.status] ?? sub.status).toLowerCase()} subscription cannot be suspended: ${sub.status === 'SUSPENDED' ? 'it already is' : sub.status === 'TRIAL' ? 'there is no unpaid bill behind a trial' : 'it has ended, so there is no access left to stop'}.`
     : ''
+  // Only a suspended subscription can be resumed. The two buttons swap: Suspend shows until the
+  // subscription is suspended, then Resume takes its place.
+  const resumeWhy = !schoolCanChange ? `A school that is ${(schoolStatusLabel[school?.status] ?? school?.status ?? '').toLowerCase()} cannot be resumed.` : ''
   const timeLeft = sub.periodEnded ? 'Ended' : sub.daysRemaining == null ? '' : `${num(sub.daysRemaining)} ${sub.daysRemaining === 1 ? 'day' : 'days'} left`
 
   return (
@@ -145,9 +155,17 @@ export default function SchoolSubscription() {
           <Button variant="secondary" icon={RotateCw} disabled={Boolean(renewWhy)} className="disabled:cursor-not-allowed disabled:opacity-40"
             title={renewWhy || 'Open the next period on the same terms'}
             onClick={() => setRenewing(true)}>Renew</Button>
-          <Button variant="secondary" icon={PauseCircle} disabled={Boolean(suspendWhy)} className="disabled:cursor-not-allowed disabled:opacity-40"
-            title={suspendWhy || 'Refuse every feature and lock the school until it is resumed'}
-            onClick={() => setSuspending(true)}>Suspend</Button>
+          {sub.status === 'SUSPENDED'
+            ? (
+              <Button variant="secondary" icon={PlayCircle} disabled={Boolean(resumeWhy)} className="disabled:cursor-not-allowed disabled:opacity-40"
+                title={resumeWhy || 'Allow every feature again and unlock the school'}
+                onClick={() => setResuming(true)}>Resume</Button>
+            )
+            : (
+              <Button variant="secondary" icon={PauseCircle} disabled={Boolean(suspendWhy)} className="disabled:cursor-not-allowed disabled:opacity-40"
+                title={suspendWhy || 'Refuse every feature and lock the school until it is resumed'}
+                onClick={() => setSuspending(true)}>Suspend</Button>
+            )}
         </div>
       )}>
         <Rows>
@@ -217,6 +235,7 @@ export default function SchoolSubscription() {
       {changing && <ChangePlanDialog schoolId={schoolId} subscription={sub} onClose={closeChange} onDone={planChanged} />}
       {renewing && <RenewSubscriptionDialog schoolId={schoolId} subscription={sub} onClose={() => setRenewing(false)} />}
       {suspending && <SuspendSubscriptionDialog schoolId={schoolId} subscription={sub} onClose={closeSuspend} onDone={suspended} />}
+      {resuming && <ResumeSubscriptionDialog schoolId={schoolId} subscription={sub} onClose={closeResume} onDone={resumed} />}
     </div>
   )
 }

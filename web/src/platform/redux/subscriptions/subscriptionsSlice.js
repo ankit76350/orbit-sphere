@@ -15,7 +15,8 @@ import { api } from '../../lib/api.js'
  * kept copy. Renewing it (plans #17): POST .../subscriptions/current/renew, nothing sent on a
  * fixed cycle, the next period's end on a custom one; the answer is again the new subscription.
  * Suspending it (plans #19): POST .../subscriptions/current/suspend with a reason; the school is
- * locked with it. The answer is the same subscription, suspended.
+ * locked with it. Resuming it (plans #20): POST .../subscriptions/current/resume with a reason;
+ * the school is unlocked with it. The answer is the same subscription, suspended or active.
  * All the actions share one `act` slot: only one box is open at a time.
  *
  * A school with no subscription is a 404 SUBSCRIPTION_NOT_FOUND, kept as `errorCode` so the page
@@ -79,7 +80,15 @@ export const suspendSubscription = createAsyncThunk('platformSubscriptions/suspe
   }
 })
 
-const acts = [updateSubscription, changePlan, renewSubscription, suspendSubscription]
+export const resumeSubscription = createAsyncThunk('platformSubscriptions/resume', async ({ schoolId, body }, { rejectWithValue }) => {
+  try {
+    return { schoolId, data: await api.post(`${subscriptionUrl(schoolId)}s/current/resume`, body) }
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
+const acts = [updateSubscription, changePlan, renewSubscription, suspendSubscription, resumeSubscription]
 const isType = (phase) => (action) => acts.some((t) => t[phase].type === action.type)
 
 // Which box a refusal belongs under, when the backend answers with a code rather than fieldErrors.
