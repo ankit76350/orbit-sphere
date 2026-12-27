@@ -14,6 +14,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -92,7 +93,7 @@ class ListAllSubscriptionsTest {
     }
 
     private static PlatformSubscriptionSearchRequest request() {
-        return new PlatformSubscriptionSearchRequest(null, null, null, null, null, null, null,
+        return new PlatformSubscriptionSearchRequest(null, null, null, null, null, null,
                 null, null, null, null, null, null);
     }
 
@@ -102,7 +103,6 @@ class ListAllSubscriptionsTest {
         s.setSchoolId(schoolId);
         s.setSubscriptionNo("SUB/2026/09/000001");
         s.setPlanDefinitionDocsId(planId);
-        s.setPlanVersion(1);
         s.setStatus(SubscriptionStatus.ACTIVE);
         s.setBillingCycle(BillingCycle.MONTHLY);
         s.setCurrentPeriodStart(Instant.parse("2026-09-01T00:00:00Z"));
@@ -127,7 +127,6 @@ class ListAllSubscriptionsTest {
         PlanDefinition p = new PlanDefinition();
         p.setId(id);
         p.setPlanCode(code);
-        p.setPlanVersion(1);
         p.setName("Plan " + code);
         return p;
     }
@@ -172,7 +171,7 @@ class ListAllSubscriptionsTest {
     @DisplayName("a bad page is refused before anything is read")
     void badPageIsRefusedFirst() {
         PlatformSubscriptionSearchRequest bad = new PlatformSubscriptionSearchRequest(
-                null, null, null, null, null, null, null, null, null, null, -1, null, null);
+                null, null, null, null, null, null, null, null, null, -1, null, null);
 
         assertThatThrownBy(() -> service.listAllSubscriptions(bad))
                 .isInstanceOf(ApiException.class)
@@ -185,7 +184,7 @@ class ListAllSubscriptionsTest {
     @DisplayName("a sort field off the allow-list is refused before anything is read")
     void badSortIsRefusedFirst() {
         PlatformSubscriptionSearchRequest bad = new PlatformSubscriptionSearchRequest(
-                null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null,
                 "schoolName,asc");
 
         assertThatThrownBy(() -> service.listAllSubscriptions(bad))
@@ -199,7 +198,7 @@ class ListAllSubscriptionsTest {
     @DisplayName("subscriptionNo is NOT sortable here, unlike #28")
     void subscriptionNoIsNotSortable() {
         PlatformSubscriptionSearchRequest bad = new PlatformSubscriptionSearchRequest(
-                null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null,
                 "subscriptionNo,asc");
 
         // It is unique only within a school, so across the platform it orders nothing.
@@ -212,7 +211,7 @@ class ListAllSubscriptionsTest {
     @DisplayName("a backwards start window is refused, with its dates spelled out")
     void backwardsStartWindowIsRefused() {
         PlatformSubscriptionSearchRequest bad = new PlatformSubscriptionSearchRequest(
-                null, null, null, null, null, null,
+                null, null, null, null, null,
                 Instant.parse("2027-01-01T00:00:00Z"), Instant.parse("2026-01-01T00:00:00Z"),
                 null, null, null, null, null);
 
@@ -228,7 +227,7 @@ class ListAllSubscriptionsTest {
     @DisplayName("a backwards end window is refused too, naming that pair")
     void backwardsEndWindowIsRefused() {
         PlatformSubscriptionSearchRequest bad = new PlatformSubscriptionSearchRequest(
-                null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null,
                 Instant.parse("2027-01-01T00:00:00Z"), Instant.parse("2026-01-01T00:00:00Z"),
                 null, null, null);
 
@@ -262,7 +261,7 @@ class ListAllSubscriptionsTest {
     void callerSortKeepsTheTiebreaker() {
         givenRows(List.of());
         PlatformSubscriptionSearchRequest sorted = new PlatformSubscriptionSearchRequest(
-                null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null,
                 "contractedPrice,desc");
 
         service.listAllSubscriptions(sorted);
@@ -279,7 +278,7 @@ class ListAllSubscriptionsTest {
     void aNamedDefaultKeyIsNotEmittedTwice() {
         givenRows(List.of());
         PlatformSubscriptionSearchRequest sorted = new PlatformSubscriptionSearchRequest(
-                null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null,
                 "currentPeriodEnd,desc");
 
         service.listAllSubscriptions(sorted);
@@ -300,15 +299,15 @@ class ListAllSubscriptionsTest {
     @DisplayName("a planCode is normalised before it is resolved")
     void planCodeIsNormalised() {
         givenRows(List.of());
-        when(planDefinition.findByPlanCodeOrderByPlanVersionDesc(anyString()))
-                .thenReturn(List.of(plan("planA", "PREMIUM_PLUS")));
+        when(planDefinition.findByPlanCode(anyString()))
+                .thenReturn(Optional.of(plan("planA", "PREMIUM_PLUS")));
         PlatformSubscriptionSearchRequest filtered = new PlatformSubscriptionSearchRequest(
-                null, null, "premium-plus", null, null, null, null, null, null, null,
+                null, null, "premium-plus", null, null, null, null, null, null,
                 null, null, null);
 
         service.listAllSubscriptions(filtered);
 
-        verify(planDefinition).findByPlanCodeOrderByPlanVersionDesc("PREMIUM_PLUS");
+        verify(planDefinition).findByPlanCode("PREMIUM_PLUS");
     }
 
     @Test
@@ -322,17 +321,17 @@ class ListAllSubscriptionsTest {
         ArgumentCaptor<Set<String>> ids = ArgumentCaptor.forClass(Set.class);
         verify(schoolSubscription).searchAcrossSchools(any(), ids.capture(), any(Pageable.class));
         assertThat(ids.getValue()).isNull();
-        verify(planDefinition, never()).findByPlanCodeOrderByPlanVersionDesc(anyString());
+        verify(planDefinition, never()).findByPlanCode(anyString());
     }
 
     @Test
     @DisplayName("a planCode matching no plan means an EMPTY set, which matches nothing")
     void unmatchedPlanCodeMeansEmptySet() {
         givenRows(List.of());
-        when(planDefinition.findByPlanCodeOrderByPlanVersionDesc(anyString()))
-                .thenReturn(List.of());
+        when(planDefinition.findByPlanCode(anyString()))
+                .thenReturn(Optional.empty());
         PlatformSubscriptionSearchRequest filtered = new PlatformSubscriptionSearchRequest(
-                null, null, "NO_SUCH", null, null, null, null, null, null, null, null, null, null);
+                null, null, "NO_SUCH", null, null, null, null, null, null, null, null, null);
 
         service.listAllSubscriptions(filtered);
 
@@ -349,11 +348,11 @@ class ListAllSubscriptionsTest {
     void blankPlanCodeIsAbsent() {
         givenRows(List.of());
         PlatformSubscriptionSearchRequest filtered = new PlatformSubscriptionSearchRequest(
-                null, null, "   ", null, null, null, null, null, null, null, null, null, null);
+                null, null, "   ", null, null, null, null, null, null, null, null, null);
 
         service.listAllSubscriptions(filtered);
 
-        verify(planDefinition, never()).findByPlanCodeOrderByPlanVersionDesc(anyString());
+        verify(planDefinition, never()).findByPlanCode(anyString());
     }
 
     // -------------------------------------------------------- N+1, twice over
@@ -475,8 +474,6 @@ class ListAllSubscriptionsTest {
         assertThat(out.planCode()).isNull();
         assertThat(out.planName()).isNull();
         assertThat(out.schoolName()).isEqualTo("Alpha");
-        // The version is on the subscription itself, so it survives.
-        assertThat(out.planVersion()).isEqualTo(1);
     }
 
     @Test

@@ -20,7 +20,7 @@ import lombok.RequiredArgsConstructor;
  * The dynamic plan query behind #8.
  *
  * <p><b>Everything happens in the database.</b> Filtering, searching, sorting and paging are all
- * on the query, so only one page of documents is read however many plan versions exist. The same
+ * on the query, so only one page of documents is read however many plans exist. The same
  * arrangement as the school list, down to the shared {@link CriteriaText}.
  *
  * <p>Two round trips: one for the page, one for the total behind {@code totalElements}. The count
@@ -48,7 +48,7 @@ public class PlanDefinitionRepositoryImpl implements PlanDefinitionRepositoryCus
         // TODO: reading plans (how many match)
         long total = mongo.count(countQuery, PlanDefinition.class);
 
-        //! step 5 - run the page. Only these rows are read, however many versions exist.
+        //! step 5 - run the page. Only these rows are read, however many plans exist.
         // TODO: reading plans (one page of them)
         List<PlanDefinition> rows = mongo.find(pageQuery, PlanDefinition.class);
 
@@ -68,7 +68,7 @@ public class PlanDefinitionRepositoryImpl implements PlanDefinitionRepositoryCus
 
         //! step 3 - the plan family, matched exactly
         if (hasText(request.planCode())) {
-            // Exact: this is how somebody asks for every version of one plan.
+            // Exact: this is how somebody asks for one plan by its code.
             filters.add(CriteriaText.exactIgnoreCase("planCode", normalizeCode(request.planCode())));
         }
 

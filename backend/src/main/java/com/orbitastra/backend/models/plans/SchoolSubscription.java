@@ -26,8 +26,8 @@ import lombok.experimental.SuperBuilder;
  * Current and historical contracted subscription periods for one school.
  *
  * <p>The inherited {@code schoolId} links to School.id.
- * {@code planDefinitionDocsId + planVersion} identify the selected immutable
- * PlanDefinition version. Contract price, billing cycle, and optional capacity
+ * {@code planDefinitionDocsId} names the immutable PlanDefinition the school
+ * bought. Contract price, billing cycle, and optional capacity
  * overrides are stored here because one school can negotiate terms different
  * from the public plan defaults.
  *
@@ -67,15 +67,19 @@ import lombok.experimental.SuperBuilder;
                 @CompoundIndex(name = "school_subscription_no_uniq", def = "{'schoolId': 1, 'subscriptionNo': 1}", unique = true),
                 @CompoundIndex(name = "school_current_subscription_uniq", def = "{'schoolId': 1, 'current': 1}", unique = true, partialFilter = "{'current': true}"),
                 @CompoundIndex(name = "school_subscription_status_period_idx", def = "{'schoolId': 1, 'status': 1, 'currentPeriodEnd': 1}"),
-                // Answers "who is on this plan version". Added 2026-09-03 for the plan version
-                // history (#9), which asks it once per version — and for anything later that has
-                // to know whether a version can be retired without stranding somebody. Without
-                // it that question is a scan of every subscription in the platform, on a
-                // collection that eventually holds one row per school.
+                // Answers "who is on this plan". Added 2026-09-03 for the plan detail (#10),
+                // which counts the schools on a plan — and for anything later that has to know
+                // whether a plan can be retired without stranding somebody. Without it that
+                // question is a scan of every subscription in the platform, on a collection
+                // that eventually holds one row per school.
+                //
+                // Was subscription_plan_version_idx on {planDefinitionDocsId, planVersion} until
+                // 2026-12-27, when the plan version was dropped. The old index has to be dropped
+                // by hand, auto-index-creation is off.
                 //
                 // NOT school-scoped, unlike every other index here: the question is about a
                 // plan, and a plan belongs to no school.
-                @CompoundIndex(name = "subscription_plan_version_idx", def = "{'planDefinitionDocsId': 1, 'planVersion': 1}"),
+                @CompoundIndex(name = "subscription_plan_idx", def = "{'planDefinitionDocsId': 1}"),
                 // Answers "every school's subscription, soonest to end first" — #30's default
                 // order, and the order #31 and #32 will want too. Added 2026-09-09.
                 //
@@ -111,10 +115,6 @@ public class SchoolSubscription extends SchoolBase {
         // Links to PlanDefinition.id. Example: "67aa1202dc3f7d0012345678"
         @NotBlank
         private String planDefinitionDocsId;
-
-        // Example: 1
-        @NotNull
-        private Integer planVersion;
 
         // Example: SubscriptionStatus.ACTIVE
         @NotNull

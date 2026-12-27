@@ -49,7 +49,6 @@ public record SubscriptionDetailResponse(
         // the plan they are on
         String planDefinitionDocsId,
         String planCode,
-        Integer planVersion,
         String planName,
         PlanStatus planStatus,
         boolean planRetired,
@@ -126,7 +125,6 @@ public record SubscriptionDetailResponse(
                 subscription.getSchoolId(),
                 subscription.getPlanDefinitionDocsId(),
                 plan.getPlanCode(),
-                subscription.getPlanVersion(),
                 plan.getName(),
                 plan.getStatus(),
                 plan.getStatus() == PlanStatus.RETIRED,

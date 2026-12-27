@@ -62,14 +62,10 @@ public record SubscriptionPlanChangeRequest(
         /**
          * The plan family to move to, max 40. Example: "PREMIUM"
          *
-         * <p>Named by code and version rather than by id, the same way every plan URL names one.
-         * It may be the plan the school is already on — that is how a school moves to a newer
-         * version of it — but not the same code <i>and</i> version, which would change nothing.
+         * <p>Named by code rather than by id, the same way every plan URL names one. It cannot
+         * be the plan the school is already on, which would change nothing.
          */
         @NotBlank @Size(max = 40) String planCode,
-
-        /** Which version of it. Example: 2 */
-        @NotNull Integer planVersion,
 
         /**
          * What this school pays on the new plan. Example: 44999.00

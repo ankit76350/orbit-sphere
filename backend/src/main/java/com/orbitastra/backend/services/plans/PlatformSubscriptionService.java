@@ -62,7 +62,7 @@ import lombok.RequiredArgsConstructor;
  * What a school actually bought. Endpoints #13 onwards.
  *
  * <p>Where the plan catalogue says what is for sale, this says who is paying for what. The
- * distinction runs through the whole module: a plan version is platform configuration shared by
+ * distinction runs through the whole module: a plan is platform configuration shared by
  * everybody, a subscription belongs to one school.
  *
  * <p><b>Platform surface only.</b> A school may look at its own subscription (#33) and pay its
@@ -236,7 +236,7 @@ public class PlatformSubscriptionService {
 
         //! step 3 - the plan has to be one we can actually sell today
             //TODO: read the plan 
-        PlanDefinition plan = utils.loadSellablePlan(request.planCode(), request.planVersion());
+        PlanDefinition plan = utils.loadSellablePlan(request.planCode());
 
         //! step 4 - work out the terms: the plan's, unless the caller overrode them
         //!
@@ -297,7 +297,6 @@ public class PlatformSubscriptionService {
                 .schoolId(schoolId)
                 .subscriptionNo(subscriptionNo)
                 .planDefinitionDocsId(plan.getId())
-                .planVersion(plan.getPlanVersion())
                 .status(status)
                 .billingCycle(billingCycle)
                 .currentPeriodStart(periodStart)
@@ -570,7 +569,7 @@ public class PlatformSubscriptionService {
 
     //! Endpoint 16 — move a school onto a different plan ------------------------------
 
-    /** #16 — Moves a school to a different plan or plan version. */
+    /** #16 — Moves a school to a different plan. */
     @Transactional
     public SubscriptionDetailResponse changePlan(String schoolId, String subscriptionNo,
             SubscriptionPlanChangeRequest request) {
@@ -632,12 +631,12 @@ public class PlatformSubscriptionService {
         PlanDefinition previousPlan = utils.loadPlanBehindSubscription(subscription);
 
         //! step 5 - the plan being moved to, which has to be one we can sell today
-        PlanDefinition newPlan = utils.loadSellablePlan(request.planCode(), request.planVersion());
+        PlanDefinition newPlan = utils.loadSellablePlan(request.planCode());
 
         if (newPlan.getId().equals(previousPlan.getId())) {
             throw ApiException.conflict("PLAN_UNCHANGED",
-                    "'" + newPlan.getPlanCode() + "' version " + newPlan.getPlanVersion()
-                            + " is the plan this subscription is already on. To change its terms "
+                    "'" + newPlan.getPlanCode() + "' is the plan this subscription is already "
+                            + "on. To change its terms "
                             + "rather than its plan, use the edit endpoint.");
         }
 
@@ -714,8 +713,7 @@ public class PlatformSubscriptionService {
             subscription.setCurrentPeriodEnd(periodStart);
         }
         subscription.setReasonForChanges("Superseded by a plan change to '"
-                + newPlan.getPlanCode() + "' version " + newPlan.getPlanVersion() + ". "
-                + request.reason().trim());
+                + newPlan.getPlanCode() + "'. " + request.reason().trim());
 
         //! step 10 - written BEFORE the new row is inserted, and that order matters: the unique
         //! partial index on {schoolId, current} allows one current row per school, so inserting
@@ -736,7 +734,6 @@ public class PlatformSubscriptionService {
                 .schoolId(schoolId)
                 .subscriptionNo(subscriptionNumber)
                 .planDefinitionDocsId(newPlan.getId())
-                .planVersion(newPlan.getPlanVersion())
                 .status(SubscriptionStatus.ACTIVE)
                 .billingCycle(billingCycle)
                 .currentPeriodStart(periodStart)
@@ -773,9 +770,8 @@ public class PlatformSubscriptionService {
                 .previousPlanDefinitionDocsId(previousPlanId)
                 .newPlanDefinitionDocsId(newPlan.getId())
                 .source(SOURCE_ADMIN_PORTAL)
-                .reason("Moved from '" + previousPlan.getPlanCode() + "' version "
-                        + previousPlan.getPlanVersion() + " to '" + newPlan.getPlanCode()
-                        + "' version " + newPlan.getPlanVersion() + ", immediately. "
+                .reason("Moved from '" + previousPlan.getPlanCode() + "' to '"
+                        + newPlan.getPlanCode() + "', immediately. "
                         + previousSubscriptionNo + " was closed and "
                         + saved.getSubscriptionNo() + " opened. " + request.reason().trim())
                 .performedByDocsId(null)
@@ -962,8 +958,8 @@ public class PlatformSubscriptionService {
             }
 
             throw ApiException.conflict("PLAN_NOT_RENEWABLE",
-                    "'" + plan.getPlanCode() + "' version " + plan.getPlanVersion() + " "
-                            + because + ", so " + subscription.getSubscriptionNo() + " cannot be "
+                    "'" + plan.getPlanCode() + "' " + because + ", so "
+                            + subscription.getSubscriptionNo() + " cannot be "
                             + "renewed onto it for another period. Move this school to a current "
                             + "plan with the change-plan endpoint instead.");
         }
@@ -1037,7 +1033,6 @@ public class PlatformSubscriptionService {
                 .schoolId(schoolId)
                 .subscriptionNo(subscriptionNumber)
                 .planDefinitionDocsId(subscription.getPlanDefinitionDocsId())
-                .planVersion(subscription.getPlanVersion())
                 // ACTIVE whichever of the three it was. An EXPIRED row whose new period has just
                 // started would contradict its own dates, and a PAST_DUE one carried across would
                 // say the new period is already unpaid before anything has been invoiced for it.
@@ -1070,8 +1065,8 @@ public class PlatformSubscriptionService {
                 .previousPlanDefinitionDocsId(subscription.getPlanDefinitionDocsId())
                 .newPlanDefinitionDocsId(saved.getPlanDefinitionDocsId())
                 .source(SOURCE_ADMIN_PORTAL)
-                .reason("Renewed on the same terms: '" + plan.getPlanCode() + "' version "
-                        + plan.getPlanVersion() + ". " + previousSubscriptionNo + " covered the "
+                .reason("Renewed on the same terms: '" + plan.getPlanCode() + "'. "
+                        + previousSubscriptionNo + " covered the "
                         + "period ending " + Dates.readable(previousPeriodEnd, zone)
                         + " and was closed; " + saved.getSubscriptionNo() + " covers "
                         + Dates.readable(periodStart, zone) + " to "
@@ -1086,8 +1081,8 @@ public class PlatformSubscriptionService {
         //! step 14 - the note. What the renewal did, what it did NOT do about the money, and
         //! anything standing about the subscription a reader needs either way.
         List<String> note = new ArrayList<>();
-        note.add("Renewed on the same terms: '" + plan.getPlanCode() + "' version "
-                + plan.getPlanVersion() + " at " + saved.getContractedPrice() + " "
+        note.add("Renewed on the same terms: '" + plan.getPlanCode() + "' at "
+                + saved.getContractedPrice() + " "
                 + saved.getCurrencyCode() + ". " + previousSubscriptionNo + " is closed and kept "
                 + "as history; this school is now on " + saved.getSubscriptionNo()
                 + ", running from " + Dates.readable(periodStart, zone) + " to "
@@ -1582,7 +1577,7 @@ public class PlatformSubscriptionService {
                     "No school found with id '" + schoolId + "'.");
         }
 
-        //! step 4 - resolve a planCode filter to the plan versions it names. The subscription
+        //! step 4 - resolve a planCode filter to the plan id it names. The subscription
         //! stores planDefinitionDocsId, not the code, so this is the only way to filter on one —
         //! and it is still one query rather than reading subscriptions and sifting them.
         //!
@@ -1596,10 +1591,10 @@ public class PlatformSubscriptionService {
             // code of the wrong shape should match nothing, not turn a list into an error.
             String code = helper.normalizePlanCode(request.planCode());
 
-            // TODO: read plans (the versions of one code)
-            planIds = planDefinition.findByPlanCodeOrderByPlanVersionDesc(code).stream()
-                    .map(PlanDefinition::getId)
-                    .collect(Collectors.toSet());
+            // TODO: read the plan
+            planIds = planDefinition.findByPlanCode(code)
+                    .map(plan -> Set.of(plan.getId()))
+                    .orElse(Set.of());
         }
 
         //! step 5 - one page of subscriptions, filtered and ordered in the database
@@ -1752,7 +1747,7 @@ public class PlatformSubscriptionService {
                             + Dates.readable(request.endDateTo()) + ").");
         }
 
-        //! step 3 - resolve a planCode filter to the plan versions it names. The subscription
+        //! step 3 - resolve a planCode filter to the plan id it names. The subscription
         //! stores planDefinitionDocsId, not the code, so this is the only way to filter on one —
         //! and it is still one query rather than reading subscriptions and sifting them.
         //!
@@ -1766,10 +1761,10 @@ public class PlatformSubscriptionService {
             // code of the wrong shape should match nothing, not turn a list into an error.
             String code = helper.normalizePlanCode(request.planCode());
 
-            // TODO: read plans (the versions of one code)
-            planIds = planDefinition.findByPlanCodeOrderByPlanVersionDesc(code).stream()
-                    .map(PlanDefinition::getId)
-                    .collect(Collectors.toSet());
+            // TODO: read the plan
+            planIds = planDefinition.findByPlanCode(code)
+                    .map(plan -> Set.of(plan.getId()))
+                    .orElse(Set.of());
         }
 
         //! step 4 - one page of subscriptions, filtered and ordered in the database. No school is

@@ -28,7 +28,7 @@ import jakarta.validation.constraints.Size;
  *
  * <h2>What is deliberately absent</h2>
  *
- * <p>{@code planCode} and {@code planVersion} are the plan's identity — they are in the URL, and
+ * <p>{@code planCode} is the plan's identity — it is in the URL, and
  * a PATCH that could change the thing it is addressing would name one plan and mean another.
  * {@code status} is not here either: publishing is #4, which checks the plan is complete first,
  * and retiring is #6. {@code publiclyAvailable} is #7, and {@code features} is #3.

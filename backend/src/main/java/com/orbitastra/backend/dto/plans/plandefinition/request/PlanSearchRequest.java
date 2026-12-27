@@ -14,9 +14,9 @@ import com.orbitastra.backend.models.plans.enums.PlanStatus;
  * could actually pick today. Only {@code status} is OR within itself, because "show me the live
  * and the draft ones" is one question.
  *
- * <p><b>One row per plan version</b>, not per plan. {@code PREMIUM} v1 and v2 are two documents
- * with two prices, and a school is on exactly one of them, so a catalogue that collapsed them
- * would hide the thing somebody opened it to see.
+ * <p><b>One row per plan code.</b> Two plans may share a name — a new price is a new plan with
+ * a new code — and a school is on exactly one of them, so a catalogue that collapsed them by
+ * name would hide the thing somebody opened it to see.
  */
 public record PlanSearchRequest(
 

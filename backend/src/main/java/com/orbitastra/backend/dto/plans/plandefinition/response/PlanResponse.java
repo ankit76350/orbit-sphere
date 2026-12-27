@@ -8,7 +8,7 @@ import com.orbitastra.backend.models.plans.enums.BillingCycle;
 import com.orbitastra.backend.models.plans.enums.PlanStatus;
 
 /**
- * One plan version as it now stands. Shared by every write in the catalogue group.
+ * One plan as it now stands. Shared by every write in the catalogue group.
  *
  * <p>One record rather than one per endpoint. Create, edit, publish, retire and change
  * availability all leave the caller asking the same thing — what does this plan look like now —
@@ -26,7 +26,6 @@ import com.orbitastra.backend.models.plans.enums.PlanStatus;
 public record PlanResponse(
         String planId,
         String planCode,
-        Integer planVersion,
         String name,
         String description,
         PlanStatus status,
@@ -69,7 +68,6 @@ public record PlanResponse(
         return new PlanResponse(
                 plan.getId(),
                 plan.getPlanCode(),
-                plan.getPlanVersion(),
                 plan.getName(),
                 plan.getDescription(),
                 plan.getStatus(),

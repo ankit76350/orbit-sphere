@@ -261,7 +261,7 @@ const withSchool = [
   '/platform-core/schools',
   '/platform-core/schools/6a95000000000000000000aa',
   '/platform-plans/catalogue',
-  '/platform-plans/catalogue/PREMIUM@2',
+  '/platform-plans/catalogue/PREMIUM',
   '/platform-plans/subscriptions',
 ]
 for (const path of withSchool) {
@@ -1918,7 +1918,7 @@ for (const [label, ok] of customChecks) {
 
 console.log('\nAn edit sends only what moved')
 const STORED_SUB = {
-  subscriptionNo: 'SUB/2026/09/000001', planCode: 'PREMIUM', planVersion: 1,
+  subscriptionNo: 'SUB/2026/09/000001', planCode: 'PREMIUM',
   status: 'ACTIVE', billingCycle: 'YEARLY',
   currentPeriodStart: '2026-04-01T00:00:00Z', currentPeriodEnd: '2027-03-31T23:59:59Z',
   // Left on the fixture on purpose: the endpoint cannot edit these, so they have to survive a
@@ -2169,14 +2169,14 @@ const historyChecks = [
     history.includes('if (planCode.trim()) out.planCode = planCode.trim()')],
   // Every filter the API supports, and no filter it does not.
   [(() => {
-    const supported = ['status', 'billingCycle', 'planCode', 'planVersion', 'autoRenew',
+    const supported = ['status', 'billingCycle', 'planCode', 'autoRenew',
       'current', 'startDateFrom', 'startDateTo', 'endDateFrom', 'endDateTo', 'page', 'size',
       'sort']
     const absent = supported.filter((f) => !history.includes('out.' + f)
       && !new RegExp('\\{ *' + f + '[,} ]').test(history))
     return `every filter the API takes is on the screen${absent.length ? ': missing ' + absent.join(', ') : ''}`
   })(), (() => {
-    const supported = ['status', 'billingCycle', 'planCode', 'planVersion', 'autoRenew',
+    const supported = ['status', 'billingCycle', 'planCode', 'autoRenew',
       'current', 'startDateFrom', 'startDateTo', 'endDateFrom', 'endDateTo', 'page', 'size',
       'sort']
     return supported.every((f) => history.includes('out.' + f)
@@ -2340,14 +2340,14 @@ const allChecks = [
   ['an empty filter box sends nothing rather than an empty parameter',
     allSubs.includes('if (planCode.trim()) out.planCode = planCode.trim()')],
   [(() => {
-    const supported = ['status', 'billingCycle', 'planCode', 'planVersion', 'autoRenew',
+    const supported = ['status', 'billingCycle', 'planCode', 'autoRenew',
       'current', 'startDateFrom', 'startDateTo', 'endDateFrom', 'endDateTo', 'page', 'size',
       'sort']
     const absent = supported.filter((f) => !allSubs.includes('out.' + f)
       && !new RegExp('\\{ *' + f + '[,} ]').test(allSubs))
     return `every filter the API takes is on the screen${absent.length ? ': missing ' + absent.join(', ') : ''}`
   })(), (() => {
-    const supported = ['status', 'billingCycle', 'planCode', 'planVersion', 'autoRenew',
+    const supported = ['status', 'billingCycle', 'planCode', 'autoRenew',
       'current', 'startDateFrom', 'startDateTo', 'endDateFrom', 'endDateTo', 'page', 'size',
       'sort']
     return supported.every((f) => allSubs.includes('out.' + f)
@@ -2407,7 +2407,7 @@ const allChecks = [
   ['and documents that there is no 404',
     !e30.errors.some((e) => e.status === 404)],
   ['the catalogue offers every query parameter the API takes',
-    ['page', 'size', 'sort', 'status', 'billingCycle', 'planCode', 'planVersion', 'autoRenew',
+    ['page', 'size', 'sort', 'status', 'billingCycle', 'planCode', 'autoRenew',
       'current', 'startDateFrom', 'startDateTo', 'endDateFrom', 'endDateTo']
       .every((key) => e30.queryParams.some((q) => q.key === key))],
 ]

@@ -307,7 +307,7 @@ new database needs `app.mongo.sync-indexes=true` once.**
 | `spring.mail.host` `port` `username` `password` | not needed | from the free sending service (Brevo: `smtp-relay.brevo.com`, 587) |
 | `app.auth.code-secret` | a built-in one, with a warning | **a long random value**, different from the one below |
 | `app.auth.jwt-secret` | a built-in one, with a warning | **a long random value.** The built-in one would let anybody forge a sign-in. Phase 5 will refuse to start without it. Was `app.local-user.jwt-secret` until 2026-12-27 |
-| `app.signup.trial-plan-code` | `STARTER_PLAN` (in `application-dev.properties`) | the plan new schools try. Its newest published version is used |
+| `app.signup.trial-plan-code` | `STARTER_PLAN` (in `application-dev.properties`) | the plan new schools try. It has to be published (plans have no versions since 2026-12-27) |
 | `app.signup.trial-days` | `30` | `30` |
 
 ---
@@ -987,7 +987,7 @@ they are built. Handing the school to a new owner is a separate, later endpoint.
 then `completeProvisioning` (core #2), then `PlatformSubscriptionService.createSubscription` (plans #13).
 The subscription is what makes the school `ACTIVE`, because setup is complete by then.
 
-**The trial** is the newest published version of the plan, `CUSTOM` cycle for `app.signup.trial-days`,
+**The trial** is that plan, which must be published, `CUSTOM` cycle for `app.signup.trial-days`,
 price 0, `autoRenew` false, status `TRIAL`.
 
 **The Staff record is written here, not by the staff endpoint**, because that endpoint reads the school

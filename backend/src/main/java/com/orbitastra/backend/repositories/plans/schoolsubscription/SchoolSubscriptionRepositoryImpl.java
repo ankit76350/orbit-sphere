@@ -122,19 +122,14 @@ public class SchoolSubscriptionRepositoryImpl implements SchoolSubscriptionRepos
             filters.add(Criteria.where("billingCycle").in(request.billingCycles()));
         }
 
-        //! step 4 - the plan, already resolved from a code to the version ids it names. Null
+        //! step 4 - the plan, already resolved from a code to the id it names. Null
         //! means no planCode was sent; EMPTY means one was sent and matched no plan, which has
         //! to match nothing rather than everything — an `in []` is what says that.
         if (planDefinitionDocsIds != null) {
             filters.add(Criteria.where("planDefinitionDocsId").in(planDefinitionDocsIds));
         }
 
-        //! step 5 - the version, stored on the subscription so it filters on its own
-        if (request.planVersion() != null) {
-            filters.add(Criteria.where("planVersion").is(request.planVersion()));
-        }
-
-        //! step 6 - the two standing flags
+        //! step 5 - the two standing flags
         if (request.autoRenew() != null) {
             filters.add(Criteria.where("autoRenew").is(request.autoRenew()));
         }
@@ -142,7 +137,7 @@ public class SchoolSubscriptionRepositoryImpl implements SchoolSubscriptionRepos
             filters.add(Criteria.where("current").is(request.current()));
         }
 
-        //! step 7 - the period windows. Each end is INCLUSIVE (gte / lte), because a caller
+        //! step 6 - the period windows. Each end is INCLUSIVE (gte / lte), because a caller
         //! filtering "ending before 31 March" means a period ending on 31 March is in, and an
         //! exclusive bound would silently drop the row they were looking for. Both ends of one
         //! window go on the same criteria object, which builds one clause; see the note on
@@ -169,7 +164,7 @@ public class SchoolSubscriptionRepositoryImpl implements SchoolSubscriptionRepos
             filters.add(end);
         }
 
-        //! step 8 - AND them together, unless nothing was sent at all. `andOperator` of an empty
+        //! step 7 - AND them together, unless nothing was sent at all. `andOperator` of an empty
         //! list produces `{$and: []}`, which Mongo refuses outright, so a bare list has to be a
         //! bare Criteria — the one shape difference from the school-scoped query, which always
         //! has at least the tenant in its list.
@@ -201,19 +196,14 @@ public class SchoolSubscriptionRepositoryImpl implements SchoolSubscriptionRepos
             filters.add(Criteria.where("billingCycle").in(request.billingCycles()));
         }
 
-        //! step 4 - the plan, already resolved from a code to the version ids it names. Null
+        //! step 4 - the plan, already resolved from a code to the id it names. Null
         //! means no planCode was sent; EMPTY means one was sent and matched no plan, which has
         //! to match nothing rather than everything — an `in []` is what says that.
         if (planDefinitionDocsIds != null) {
             filters.add(Criteria.where("planDefinitionDocsId").in(planDefinitionDocsIds));
         }
 
-        //! step 5 - the version, stored on the subscription so it filters on its own
-        if (request.planVersion() != null) {
-            filters.add(Criteria.where("planVersion").is(request.planVersion()));
-        }
-
-        //! step 6 - the two standing flags
+        //! step 5 - the two standing flags
         if (request.autoRenew() != null) {
             filters.add(Criteria.where("autoRenew").is(request.autoRenew()));
         }
@@ -221,7 +211,7 @@ public class SchoolSubscriptionRepositoryImpl implements SchoolSubscriptionRepos
             filters.add(Criteria.where("current").is(request.current()));
         }
 
-        //! step 7 - the period windows. Each end is INCLUSIVE (gte / lte), because a caller
+        //! step 6 - the period windows. Each end is INCLUSIVE (gte / lte), because a caller
         //! filtering "from 1 April" means a period that starts on 1 April is in, and an
         //! exclusive bound would silently drop the row they were looking for.
         //!
@@ -258,7 +248,7 @@ public class SchoolSubscriptionRepositoryImpl implements SchoolSubscriptionRepos
             filters.add(end);
         }
 
-        //! step 8 - AND them together. The school id alone is the no-filter case.
+        //! step 7 - AND them together. The school id alone is the no-filter case.
         return new Criteria().andOperator(filters);
     }
 }

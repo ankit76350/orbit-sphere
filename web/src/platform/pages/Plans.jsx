@@ -33,7 +33,7 @@ const sorts = [
 const fieldClass =
   'rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:border-orange-600 focus:ring-2 focus:ring-orange-100'
 
-/** What we sell (plans #8): every plan version, with its price, limits and whether it is on sale. */
+/** What we sell (plans #8): every plan, with its price, limits and whether it is on sale. */
 export default function Plans() {
   const dispatch = useDispatch()
   const navigate = useNavigate()
@@ -134,7 +134,7 @@ export default function Plans() {
               { key: 'plan', label: 'Plan', render: (r) => (
                 <div>
                   <Link to={`${base}/plans/${r.planCode}`} className="font-medium hover:underline">{r.name}</Link>
-                  <div className="text-xs text-gray-400">{r.planCode} · version {r.planVersion}</div>
+                  <div className="text-xs text-gray-400">{r.planCode}</div>
                 </div>
               ) },
               { key: 'price', label: 'Price', align: 'right', render: (r) => (
@@ -180,7 +180,7 @@ export default function Plans() {
         <NewPlanDialog
           // Closing after a save asks for the list again; the slice forgot the kept ones, so this is one call.
           onClose={() => { setAdding(false); dispatch(loadPlans()) }}
-          onCreated={(plan) => { setAdding(false); navigate(`${base}/plans/${plan.planCode}/versions/${plan.planVersion}`) }}
+          onCreated={(plan) => { setAdding(false); navigate(`${base}/plans/${plan.planCode}`) }}
         />
       )}
     </div>

@@ -54,19 +54,10 @@ public record PlatformSubscriptionSearchRequest(
          * {@code ?planCode=premium-plus} finds {@code PREMIUM_PLUS}. Example: "PREMIUM"
          *
          * <p>Answers "who is on this plan". Resolved against {@code plan_definitions} first,
-         * because a subscription stores the plan's <i>version id</i> and not its code. A code
+         * because a subscription stores the plan's <i>document id</i> and not its code. A code
          * matching no plan gives an empty page rather than an error.
          */
         String planCode,
-
-        /**
-         * One version of a plan. Example: 2
-         *
-         * <p>Stored on the subscription, so it filters on its own — but it is only meaningful
-         * beside {@code planCode}, since version 2 of one plan has nothing to do with version 2
-         * of another.
-         */
-        Integer planVersion,
 
         /** Only auto-renewing subscriptions, or only those that do not. Example: false */
         Boolean autoRenew,

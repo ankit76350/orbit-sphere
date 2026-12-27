@@ -64,15 +64,15 @@ class SchoolSubscriptionRepositoryImplTest {
     }
 
     private static SubscriptionSearchRequest request(List<SubscriptionStatus> statuses,
-            List<BillingCycle> cycles, Integer planVersion, Boolean autoRenew, Boolean current,
+            List<BillingCycle> cycles, Boolean autoRenew, Boolean current,
             Instant startFrom, Instant startTo, Instant endFrom, Instant endTo) {
 
-        return new SubscriptionSearchRequest(statuses, cycles, null, planVersion, autoRenew,
+        return new SubscriptionSearchRequest(statuses, cycles, null, autoRenew,
                 current, startFrom, startTo, endFrom, endTo, null, null, null);
     }
 
     private static SubscriptionSearchRequest bare() {
-        return request(null, null, null, null, null, null, null, null, null);
+        return request(null, null, null, null, null, null, null, null);
     }
 
     /** The filter document the page query carried. */
@@ -153,7 +153,7 @@ class SchoolSubscriptionRepositoryImplTest {
     void statusesAreOred() {
         Document clause = clauseOn(filterOf(request(
                 List.of(SubscriptionStatus.CANCELLED, SubscriptionStatus.EXPIRED),
-                null, null, null, null, null, null, null, null)), "status");
+                null, null, null, null, null, null, null)), "status");
 
         assertThat(clause).isNotNull();
         assertThat(((Document) clause.get("status")).get("$in"))
@@ -165,24 +165,22 @@ class SchoolSubscriptionRepositoryImplTest {
     @Test
     @DisplayName("an empty status list is no filter, not a filter matching nothing")
     void emptyStatusListIsNoFilter() {
-        assertThat(clauseOn(filterOf(request(List.of(), null, null, null, null,
+        assertThat(clauseOn(filterOf(request(List.of(), null, null, null,
                 null, null, null, null)), "status")).isNull();
     }
 
     @Test
     @DisplayName("billing cycles become an $in too")
     void cyclesAreOred() {
-        assertThat(clauseOn(filterOf(request(null, List.of(BillingCycle.MONTHLY),
-                null, null, null, null, null, null, null)), "billingCycle")).isNotNull();
+        assertThat(clauseOn(filterOf(request(null, List.of(BillingCycle.MONTHLY), null, null, null, null, null, null)), "billingCycle")).isNotNull();
     }
 
     @Test
-    @DisplayName("planVersion, autoRenew and current are exact matches")
+    @DisplayName("autoRenew and current are exact matches")
     void exactMatches() {
-        Document filter = filterOf(request(null, null, 2, true, false,
+        Document filter = filterOf(request(null, null, true, false,
                 null, null, null, null));
 
-        assertThat(clauseOn(filter, "planVersion")).containsEntry("planVersion", 2);
         assertThat(clauseOn(filter, "autoRenew")).containsEntry("autoRenew", true);
         assertThat(clauseOn(filter, "current")).containsEntry("current", false);
     }
@@ -192,7 +190,7 @@ class SchoolSubscriptionRepositoryImplTest {
     void currentFalseIsAFilter() {
         // The trap: `if (request.current())` on a Boolean would treat false as "not asked for",
         // and ?current=false would silently return the live row along with the history.
-        assertThat(clauseOn(filterOf(request(null, null, null, null, false,
+        assertThat(clauseOn(filterOf(request(null, null, null, false,
                 null, null, null, null)), "current")).containsEntry("current", false);
     }
 
@@ -244,7 +242,7 @@ class SchoolSubscriptionRepositoryImplTest {
         Instant from = Instant.parse("2026-04-01T00:00:00Z");
         Instant to = Instant.parse("2027-03-31T00:00:00Z");
 
-        Document filter = filterOf(request(null, null, null, null, null,
+        Document filter = filterOf(request(null, null, null, null,
                 from, to, null, null));
 
         assertThat(clauses(filter))
@@ -261,7 +259,7 @@ class SchoolSubscriptionRepositoryImplTest {
         Instant from = Instant.parse("2026-04-01T00:00:00Z");
         Instant to = Instant.parse("2027-03-31T00:00:00Z");
 
-        Document filter = filterOf(request(null, null, null, null, null,
+        Document filter = filterOf(request(null, null, null, null,
                 null, null, from, to));
 
         assertThat((Document) clauseOn(filter, "currentPeriodEnd").get("currentPeriodEnd"))
@@ -274,7 +272,7 @@ class SchoolSubscriptionRepositoryImplTest {
     void oneEndedWindow() {
         Instant from = Instant.parse("2026-04-01T00:00:00Z");
 
-        Document bound = (Document) clauseOn(filterOf(request(null, null, null, null, null,
+        Document bound = (Document) clauseOn(filterOf(request(null, null, null, null,
                 from, null, null, null)), "currentPeriodStart").get("currentPeriodStart");
 
         assertThat(bound).containsEntry("$gte", from).doesNotContainKey("$lte");
@@ -285,7 +283,7 @@ class SchoolSubscriptionRepositoryImplTest {
     void boundsAreInclusive() {
         Instant from = Instant.parse("2026-04-01T00:00:00Z");
 
-        Document bound = (Document) clauseOn(filterOf(request(null, null, null, null, null,
+        Document bound = (Document) clauseOn(filterOf(request(null, null, null, null,
                 from, null, null, null)), "currentPeriodStart").get("currentPeriodStart");
 
         // $gte rather than $gt: a caller filtering "from 1 April" means a period that begins on
@@ -296,7 +294,7 @@ class SchoolSubscriptionRepositoryImplTest {
     @Test
     @DisplayName("the start and end windows are separate clauses and do not collide")
     void startAndEndWindowsCoexist() {
-        Document filter = filterOf(request(null, null, null, null, null,
+        Document filter = filterOf(request(null, null, null, null,
                 Instant.parse("2026-01-01T00:00:00Z"),
                 Instant.parse("2026-12-31T00:00:00Z"),
                 Instant.parse("2027-01-01T00:00:00Z"),
@@ -310,12 +308,12 @@ class SchoolSubscriptionRepositoryImplTest {
     @DisplayName("everything at once ANDs into one filter, with the tenant still in it")
     void everythingTogether() {
         Document filter = filterOf(request(
-                List.of(SubscriptionStatus.ACTIVE), List.of(BillingCycle.YEARLY), 3, true, true,
+                List.of(SubscriptionStatus.ACTIVE), List.of(BillingCycle.YEARLY), true, true,
                 Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2026-12-31T00:00:00Z"),
                 Instant.parse("2027-01-01T00:00:00Z"), Instant.parse("2027-12-31T00:00:00Z")),
                 Set.of("p1"), PageRequest.of(0, 20));
 
-        assertThat(clauses(filter)).hasSize(9);
+        assertThat(clauses(filter)).hasSize(8);
         assertThat(clauseOn(filter, "schoolId")).containsEntry("schoolId", SCHOOL_ID);
     }
 
@@ -334,7 +332,7 @@ class SchoolSubscriptionRepositoryImplTest {
 
         private com.orbitastra.backend.dto.plans.subscription.request.PlatformSubscriptionSearchRequest empty30() {
             return new com.orbitastra.backend.dto.plans.subscription.request.PlatformSubscriptionSearchRequest(
-                    null, null, null, null, null, null, null, null, null, null, null, null, null);
+                    null, null, null, null, null, null, null, null, null, null, null, null);
         }
 
         private Query capture30(
@@ -359,7 +357,7 @@ class SchoolSubscriptionRepositoryImplTest {
         @DisplayName("the query never mentions schoolId, whatever is filtered")
         void theQueryNeverMentionsSchoolId() {
             var all = new com.orbitastra.backend.dto.plans.subscription.request.PlatformSubscriptionSearchRequest(
-                    List.of(SubscriptionStatus.ACTIVE), List.of(BillingCycle.MONTHLY), "PREMIUM", 2,
+                    List.of(SubscriptionStatus.ACTIVE), List.of(BillingCycle.MONTHLY), "PREMIUM",
                     Boolean.TRUE, Boolean.TRUE,
                     Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2026-12-31T00:00:00Z"),
                     Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2026-12-31T00:00:00Z"),
@@ -386,7 +384,7 @@ class SchoolSubscriptionRepositoryImplTest {
         void statusIsAnIn() {
             var request = new com.orbitastra.backend.dto.plans.subscription.request.PlatformSubscriptionSearchRequest(
                     List.of(SubscriptionStatus.SUSPENDED, SubscriptionStatus.PAST_DUE),
-                    null, null, null, null, null, null, null, null, null, null, null, null);
+                    null, null, null, null, null, null, null, null, null, null, null);
 
             Document document = capture30(request).getQueryObject();
             @SuppressWarnings("unchecked")
@@ -420,7 +418,7 @@ class SchoolSubscriptionRepositoryImplTest {
             Instant from = Instant.parse("2026-04-01T00:00:00Z");
             Instant to = Instant.parse("2027-03-31T23:59:59Z");
             var request = new com.orbitastra.backend.dto.plans.subscription.request.PlatformSubscriptionSearchRequest(
-                    null, null, null, null, null, null, null, null, from, to, null, null, null);
+                    null, null, null, null, null, null, null, from, to, null, null, null);
 
             Document document = capture30(request).getQueryObject();
             @SuppressWarnings("unchecked")

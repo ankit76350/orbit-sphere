@@ -134,7 +134,6 @@ public class SchoolSubscriptionService {
                 subscription.getSubscriptionNo(),
                 subscription.getStatus(),
                 plan.getName(),
-                subscription.getPlanVersion(),
                 subscription.getCurrentPeriodEnd(),
                 maxStudents,
                 maxUsers,

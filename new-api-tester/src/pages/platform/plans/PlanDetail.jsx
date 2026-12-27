@@ -14,12 +14,11 @@ import { FEATURES, METRIC_LABEL, OVERAGE_POLICIES } from './features.js'
 import { BILLING_CYCLES, STATUS_TONE, whyNotSellable } from './planFacts.js'
 
 /**
- * One plan version, at its own address: /platform-plans/catalogue/PREMIUM@2
+ * One plan, at its own address: /platform-plans/catalogue/PREMIUM
  *
- * THE ADDRESS CARRIES CODE AND VERSION, because that is how the API names a plan — every plan URL
- * is `/plans/{code}/versions/{version}`, never an id. They are joined with `@` rather than a
- * slash so this stays one route parameter, and because a second slash here would collide with
- * the dev server's proxy the same way the surface prefixes do.
+ * THE ADDRESS IS THE CODE, because that is how the API names a plan — every plan URL is
+ * `/plans/{code}`, never an id. One code is one plan: a plan "at a new price" is a new code with
+ * a page of its own, and its name may be the same as this one's.
  *
  * WHAT YOU CAN DO DEPENDS ENTIRELY ON THE STATUS, and the reason is worth knowing: publishing is
  * a ONE-WAY DOOR. A school can be on the plan from the moment it goes live, so editing what they
@@ -35,27 +34,22 @@ const LIST = screenPath('platform', 'plans', 'catalogue')
 
 export default function PlanDetail() {
   const { id } = useParams()
-  const [code, rawVersion] = String(id).split('@')
-  const version = rawVersion ?? '1'
+  const code = String(id)
 
   const { call } = useApi()
   const { environment } = useApiState()
 
   const [plan, setPlan] = useState(null)
-  const [versions, setVersions] = useState(null)
   const [loading, setLoading] = useState(false)
   const [problem, setProblem] = useState(null)
   const [busy, setBusy] = useState(null)
   const [confirming, setConfirming] = useState(null)
 
-  const path = { code, version }
+  const path = { code }
 
   const load = useCallback(async () => {
     setLoading(true)
-    const [one, all] = await Promise.all([
-      call('get-plan-version', { label: 'The plan version', pathParams: { code, version } }),
-      call('list-plan-versions', { label: 'Every version', pathParams: { code } }),
-    ])
+    const one = await call('get-plan', { label: 'The plan', pathParams: { code } })
     setLoading(false)
     if (one.ok) {
       setPlan(one.bodyJson)
@@ -64,9 +58,8 @@ export default function PlanDetail() {
       setPlan(null)
       setProblem(one)
     }
-    setVersions(all.ok ? all.bodyJson : null)
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [call, code, version, environment.id])
+  }, [call, code, environment.id])
 
   useEffect(() => {
     load()
@@ -74,7 +67,7 @@ export default function PlanDetail() {
 
   const run = async (key, endpoint, options) => {
     setBusy(key)
-    await call(endpoint, { pathParams: { code, version }, ...options })
+    await call(endpoint, { pathParams: { code }, ...options })
     setBusy(null)
     setConfirming(null)
     await load()
@@ -88,11 +81,11 @@ export default function PlanDetail() {
           <Empty
             title={problem.bodyJson?.code || `The server answered ${problem.status}`}
             description={problem.bodyJson?.message
-              || `No plan "${code}" at version ${version}.`}
+              || `No plan "${code}".`}
             action={<Button icon={RefreshCw} onClick={load}>Try again</Button>}
           />
           <div className="toolbar" style={{ justifyContent: 'center', marginTop: 12 }}>
-            <EndpointTag id="get-plan-version" name="The plan version" pathParams={path} />
+            <EndpointTag id="get-plan" name="The plan" pathParams={path} />
           </div>
         </Card>
       </div>
@@ -105,7 +98,7 @@ export default function PlanDetail() {
     return (
       <div className="page stack">
         <Link className="back" to={LIST}><ArrowLeft size={13} /> The catalogue</Link>
-        <p className="muted">Reading <span className="mono">{code} v{version}</span>…</p>
+        <p className="muted">Reading <span className="mono">{code}</span>…</p>
       </div>
     )
   }
@@ -122,7 +115,7 @@ export default function PlanDetail() {
           <div>
             <h1 className="page-title">{plan.name}</h1>
             <p className="muted">
-              <span className="mono">{plan.planCode}</span> · version {plan.planVersion}
+              <span className="mono">{plan.planCode}</span>
             </p>
           </div>
           <Badge tone={STATUS_TONE[plan.status]}>{plan.status}</Badge>
@@ -131,7 +124,7 @@ export default function PlanDetail() {
             : <Badge tone="warn" title={why}>{why}</Badge>}
           <span className="toolbar-spacer" />
           <Button icon={RefreshCw} onClick={load} busy={loading}>Refresh</Button>
-          <EndpointTag id="get-plan-version" name="Refresh" pathParams={path} />
+          <EndpointTag id="get-plan" name="Refresh" pathParams={path} />
         </div>
       </div>
 
@@ -142,7 +135,7 @@ export default function PlanDetail() {
         </Card>
       ) : null}
 
-      <Card title="The terms" description="What a school buying this version gets.">
+      <Card title="The terms" description="What a school buying this plan gets.">
         <dl className="dl">
           <div>
             <span className="dl-term">Price</span>
@@ -182,8 +175,8 @@ export default function PlanDetail() {
             </span>
           </div>
           <div>
-            <span className="dl-term">Schools on this version</span>
-            <span className="dl-value">{plan.schoolsOnThisVersion}</span>
+            <span className="dl-term">Subscriptions on this plan</span>
+            <span className="dl-value">{plan.schoolsOnThisPlan}</span>
           </div>
         </dl>
       </Card>
@@ -195,8 +188,8 @@ export default function PlanDetail() {
           title="The terms cannot be changed"
           description={
             retired
-              ? 'This version is retired. Nothing about it can move.'
-              : 'Publishing is a one-way door: a school may already be on this version, and '
+              ? 'This plan is retired. Nothing about it can move.'
+              : 'Publishing is a one-way door: a school may already be on this plan, and '
                 + 'editing what they bought after they bought it is what that prevents.'
           }
         />
@@ -212,13 +205,11 @@ export default function PlanDetail() {
         onConfirm={setConfirming}
       />
 
-      <Versions versions={versions} code={code} current={plan.planVersion} />
-
       <details className="raw">
         <summary>
-          The raw version
+          The raw plan
           <span className="toolbar-spacer" />
-          <EndpointTag id="get-plan-version" name="Read from" pathParams={path} />
+          <EndpointTag id="get-plan" name="Read from" pathParams={path} />
         </summary>
         <pre className="resp-body">{JSON.stringify(plan, null, 2)}</pre>
       </details>
@@ -430,7 +421,7 @@ function Features({ plan, path, draft, onSaved }) {
         {(plan.features ?? []).length === 0 ? (
           <Empty
             title="No features"
-            description="This version grants nothing. It could not have been published — unless it was published before the check existed."
+            description="This plan grants nothing. It could not have been published — unless it was published before the check existed."
           />
         ) : (
           <ul className="divide">
@@ -608,8 +599,8 @@ function Lifecycle({ plan, path, busy, onRun, onConfirm }) {
                 endpoint: 'retire-plan',
                 label: 'Retire it',
                 title: 'Retire this plan',
-                body: `Stops it being sold. The ${plan.schoolsOnThisVersion} school(s) already on `
-                  + 'it keep it, at the same price and features — retiring is about the menu, not '
+                body: `Stops it being sold. The ${plan.schoolsOnThisPlan} subscription(s) pointing `
+                  + 'at it keep it, at the same price and features — retiring is about the menu, not '
                   + 'about anybody\'s subscription. It cannot be undone.',
               })}
             >
@@ -620,7 +611,7 @@ function Lifecycle({ plan, path, busy, onRun, onConfirm }) {
             <EndpointTag id="retire-plan" name="Retire it" look="danger" pathParams={path} />
           </div>
         ) : (
-          <p className="muted">Retired. There is no way back — a new version is the only route.</p>
+          <p className="muted">Retired. There is no way back — a new plan with a new code is the only route.</p>
         )}
       </div>
     </Card>
@@ -631,9 +622,9 @@ function Lifecycle({ plan, path, busy, onRun, onConfirm }) {
  * The confirmation for the two one-way doors, and for publish it asks one question.
  *
  * WHY PUBLISH ASKS FOR AN END DATE. It is the last moment anybody can set one. Publishing cannot
- * be undone and a published version cannot be edited, so a plan that goes out with the wrong
- * selling window is wrong for the life of that version and the only fix is a whole new one.
- * Asking here costs a field; not asking costs a version.
+ * be undone and a published plan cannot be edited, so a plan that goes out with the wrong
+ * selling window is wrong for the life of that plan and the only fix is a whole new one under a
+ * new code. Asking here costs a field; not asking costs a plan.
  *
  * BLANK IS A REAL ANSWER, NOT A SKIP. Most plans have no end date — they sell until somebody
  * retires them — so leaving it empty sends an explicit null and the dialog says that is what will
@@ -742,49 +733,5 @@ function Confirm({ action, path, busy, onCancel, onGo }) {
         ) : null}
       </div>
     </Modal>
-  )
-}
-
-/* -------------------------------------------------------------------------- the versions */
-
-function Versions({ versions, code, current }) {
-  if (!versions) return null
-  return (
-    <Card
-      title="Every version of this plan"
-      description={versions.note || `${plural(versions.versionCount, 'version')}, newest first.`}
-      action={<EndpointTag id="list-plan-versions" name="Every version" pathParams={{ code }} />}
-    >
-      <div className="table-scroll">
-        <table className="data-table">
-          <thead>
-            <tr><th>Version</th><th>Status</th><th>Price</th><th>Schools</th><th /></tr>
-          </thead>
-          <tbody>
-            {(versions.versions ?? []).map((one) => (
-              <tr key={one.planVersion}>
-                <td className="mono">
-                  v{one.planVersion}
-                  {one.planVersion === current ? <Badge tone="brand">this one</Badge> : null}
-                </td>
-                <td><Badge tone={STATUS_TONE[one.status]}>{one.status}</Badge></td>
-                <td>{money(one.listPrice, one.currencyCode)}</td>
-                <td className="muted">{one.schoolsOnThisVersion ?? '—'}</td>
-                <td>
-                  {one.planVersion === current ? null : (
-                    <Link
-                      className="btn"
-                      to={`${LIST}/${code}@${one.planVersion}`}
-                    >
-                      Open
-                    </Link>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Card>
   )
 }

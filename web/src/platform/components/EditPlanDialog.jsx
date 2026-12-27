@@ -68,7 +68,7 @@ export default function EditPlanDialog({ plan, onClose }) {
         effectiveUntil: form.effectiveUntil ? `${form.effectiveUntil}T23:59:59Z` : null,
       }
     }
-    dispatch(updateDraft({ code: plan.planCode, version: plan.planVersion, body }))
+    dispatch(updateDraft({ code: plan.planCode, body }))
   }
 
   return (
@@ -78,7 +78,7 @@ export default function EditPlanDialog({ plan, onClose }) {
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gray-50 text-gray-600"><Pencil size={18} /></span>
           <div className="min-w-0 flex-1">
             <h2 id="edit-plan-title" className="text-lg font-semibold">Edit draft</h2>
-            <p className="text-sm text-gray-600">{plan.planCode} · version {plan.planVersion}. Still a draft, so everything here can change.</p>
+            <p className="text-sm text-gray-600">{plan.planCode}. Still a draft, so everything here can change.</p>
           </div>
           <button type="button" onClick={onClose} className="grid size-8 place-items-center rounded-lg text-gray-400 hover:bg-gray-50 hover:text-gray-900" aria-label="Close"><X size={18} /></button>
         </div>

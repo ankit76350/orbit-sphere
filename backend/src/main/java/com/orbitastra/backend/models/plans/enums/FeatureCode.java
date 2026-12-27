@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
  * <h2>The rule for changing this list</h2>
  *
  * <p><b>Add constants. Never rename or remove one.</b> The name is what is stored in every
- * existing {@code PlanDefinition}, and plan versions are immutable once published — a renamed
+ * existing {@code PlanDefinition}, and plans are immutable once published — a renamed
  * constant would orphan the feature on every plan already sold, silently, with the rows still
  * looking valid.
  *

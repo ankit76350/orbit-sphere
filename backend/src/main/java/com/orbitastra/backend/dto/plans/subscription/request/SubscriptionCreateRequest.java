@@ -12,12 +12,12 @@ import jakarta.validation.constraints.Size;
 /**
  * Puts a school on a plan for the first time. Endpoint #13.
  *
- * <p>The plan is named the way the rest of this module names one — <b>code and version</b>, not
- * a document id. That pair is a plan's business identity, it is what appears in every URL, and
+ * <p>The plan is named the way the rest of this module names one — by <b>code</b>, not by a
+ * document id. The code is a plan's business identity, it is what appears in every URL, and
  * asking a caller for a Mongo id would mean reading it out of another response first.
  *
  * <p><b>Most of this is optional, because the plan already knows it.</b> Price, currency and
- * billing cycle come from the plan version unless the caller deliberately says otherwise, which
+ * billing cycle come from the plan unless the caller deliberately says otherwise, which
  * is what a negotiated deal is. Sending nothing but the plan is the ordinary case and gives the
  * school exactly what the price list says.
  */
@@ -25,9 +25,6 @@ public record SubscriptionCreateRequest(
 
         // Plan code
         @NotBlank @Size(max = 40) String planCode,
-
-        // Plan version
-        @NotNull Integer planVersion,
 
         // Trial status
         Boolean trial,
@@ -61,7 +58,7 @@ public record SubscriptionCreateRequest(
          * start, on #14 — or change the cadence. Both derive a new end.
          *
          * <p>The cadence that decides is {@code billingCycle} on this request where one was
-         * sent, and the plan version's otherwise. So a YEARLY plan sold as CUSTOM needs a date,
+         * sent, and the plan's otherwise. So a YEARLY plan sold as CUSTOM needs a date,
          * and a CUSTOM plan sold as QUARTERLY refuses one — the rule follows what the school is
          * actually billed on, not what the plan is listed at.
          *

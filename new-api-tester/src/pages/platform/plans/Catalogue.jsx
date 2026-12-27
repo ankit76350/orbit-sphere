@@ -10,18 +10,18 @@ import { money, plural } from '../../../lib/money.js'
 import { BILLING_CYCLES, STATUS_TONE, whyNotSellable } from './planFacts.js'
 
 /**
- * Platform / Plans — the catalogue. The list and the create; the other seven are on a version's
- * own page.
+ * Platform / Plans — the catalogue. The list and the create; the other six are on a plan's own
+ * page.
  *
  * CARDS, NOT ROWS. A plan is a thing you compare against other plans — price against limits
  * against what is included — and that reads down a card far better than across a table row,
  * where the price and the feature count end up columns apart. It is also what a catalogue looks
  * like everywhere else, which is worth something when the screen exists to be read quickly.
  *
- * ONE CARD PER VERSION, NOT PER PLAN. PREMIUM v1 and v2 are two documents with two prices, and a
- * school is on exactly one of them — so collapsing them would hide the thing somebody opened the
- * catalogue to see. The default order groups them by code with the newest version of each first,
- * which reads as a menu rather than as a change log.
+ * ONE CARD PER PLAN, KEYED BY CODE. One code is one document with one price, and a school is on
+ * exactly one of them. Two plans may share a name — "Premium" at last year's price and at this
+ * year's — so the code is on every card, because it is the only thing that tells them apart. The
+ * default order is by code, which reads as a menu rather than as a change log.
  *
  * `sellable` IS THREE FACTS AT ONCE — published, on the public list, inside its selling window —
  * so when it is false the useful thing is WHICH of them is missing, not the false itself. Every
@@ -101,7 +101,7 @@ export default function Catalogue() {
           <h1 className="page-title">Plan catalogue</h1>
           <p className="muted">
             {data
-              ? `${plural(data.totalElements, 'plan version')} — what we sell and at what price`
+              ? `${plural(data.totalElements, 'plan')} — what we sell and at what price`
               : 'What we sell, and at what price'}
           </p>
         </div>
@@ -142,7 +142,7 @@ export default function Catalogue() {
             label="Sort"
             value={sort}
             onChange={setSort}
-            options={SORTS.map((one) => one || 'by plan, newest version')}
+            options={SORTS.map((one) => one || 'by plan code')}
           />
 
           <span className="toolbar-spacer" />
@@ -178,7 +178,7 @@ export default function Catalogue() {
       {data ? (
         <div className="toolbar">
           <span className="muted">
-            Page {data.page + 1} of {Math.max(data.totalPages, 1)} · {data.totalElements} versions
+            Page {data.page + 1} of {Math.max(data.totalPages, 1)} · {data.totalElements} plans
           </span>
           <span className="toolbar-spacer" />
           <div className="pager">
@@ -206,8 +206,6 @@ function PlanCard({ plan }) {
     <article className="plan-card" data-sellable={plan.sellable} data-status={plan.status}>
       <div className="plan-card-head">
         <span className="plan-card-code" title={plan.planCode}>{plan.planCode}</span>
-        <span className="toolbar-spacer" />
-        <span className="plan-card-version">v{plan.planVersion}</span>
       </div>
 
       <p className="plan-card-name">{plan.name}</p>
@@ -241,7 +239,7 @@ function PlanCard({ plan }) {
         <span className="toolbar-spacer" />
         <Link
           className="btn"
-          to={detailPath('platform', 'plans', 'catalogue', `${plan.planCode}@${plan.planVersion}`)}
+          to={detailPath('platform', 'plans', 'catalogue', plan.planCode)}
         >
           Open <ChevronRight size={13} />
         </Link>

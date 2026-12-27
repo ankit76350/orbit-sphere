@@ -7,8 +7,7 @@ import Dashboard from './pages/Dashboard.jsx'
 import Schools from './pages/Schools.jsx'
 import SchoolDetail from './pages/SchoolDetail.jsx'
 import Plans from './pages/Plans.jsx'
-import PlanVersions from './pages/PlanVersions.jsx'
-import PlanVersion from './pages/PlanVersion.jsx'
+import PlanDetail from './pages/PlanDetail.jsx'
 import SignIn from './pages/SignIn.jsx'
 import { store } from './redux/store.js'
 import { checkMe, selectAuthStatus, selectMe, signOut } from './redux/auth/authSlice.js'
@@ -86,8 +85,7 @@ export function platformRoutes() {
           <Route key={item.to} path={item.to} element={built[item.to] ?? <ComingSoon label={item.label} hint={item.hint} />} />
         ))}
         <Route path={`${base}/schools/:schoolId`} element={<SchoolDetail />} />
-        <Route path={`${base}/plans/:code`} element={<PlanVersions />} />
-        <Route path={`${base}/plans/:code/versions/:version`} element={<PlanVersion />} />
+        <Route path={`${base}/plans/:code`} element={<PlanDetail />} />
       </Route>
     </Route>
   )

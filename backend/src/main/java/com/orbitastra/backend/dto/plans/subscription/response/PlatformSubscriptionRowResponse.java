@@ -31,7 +31,7 @@ import com.orbitastra.backend.models.plans.enums.SubscriptionStatus;
  *
  * <h2>What it carries beyond the school</h2>
  *
- * <p>{@code planCode}, {@code planVersion} and {@code planName} come from the plan version the row
+ * <p>{@code planCode} and {@code planName} come from the plan the row
  * points at, for the same reason as #28: a page of {@code planDefinitionDocsId} values cannot
  * answer "who is on Premium".
  *
@@ -65,7 +65,6 @@ public record PlatformSubscriptionRowResponse(
         String subdomain,
         SchoolStatus schoolStatus,
         String planCode,
-        Integer planVersion,
         String planName,
         SubscriptionStatus status,
         BillingCycle billingCycle,
@@ -85,7 +84,7 @@ public record PlatformSubscriptionRowResponse(
      *               the page — {@code schoolId} is still on the subscription itself, so the row
      *               remains traceable, which is what somebody investigating an orphaned
      *               subscription needs.
-     * @param plan   the plan version this row points at, or {@code null} when that plan document
+     * @param plan   the plan this row points at, or {@code null} when that plan document
      *               has gone. Same reasoning: one unreadable row is worth more than a 500 for the
      *               other nineteen.
      * @param now    one instant for the whole page, so {@code periodEnded} cannot disagree
@@ -104,7 +103,6 @@ public record PlatformSubscriptionRowResponse(
                 school == null ? null : school.getSubdomain(),
                 school == null ? null : school.getStatus(),
                 plan == null ? null : plan.getPlanCode(),
-                subscription.getPlanVersion(),
                 plan == null ? null : plan.getName(),
                 subscription.getStatus(),
                 subscription.getBillingCycle(),

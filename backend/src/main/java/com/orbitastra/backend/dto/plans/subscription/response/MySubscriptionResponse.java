@@ -41,7 +41,6 @@ public record MySubscriptionResponse(
 
         String planName,
         String planDescription,
-        Integer planVersion,
 
         BillingCycle billingCycle,
         BigDecimal price,
@@ -68,7 +67,6 @@ public record MySubscriptionResponse(
                 subscription.getStatus(),
                 plan.getName(),
                 plan.getDescription(),
-                subscription.getPlanVersion(),
                 subscription.getBillingCycle(),
                 // Named `price`, not `contractedPrice`: from where the school sits there is only
                 // one price, and "contracted" only means something next to a list price they are

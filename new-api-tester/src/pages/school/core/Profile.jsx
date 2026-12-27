@@ -89,7 +89,7 @@ function CurrentSubscription({ subscription, none, loading }) {
   return (
     <Card
       title="What this school is paying for"
-      description={`${s.planName} · version ${s.planVersion}`}
+      description={s.planName}
       action={
         <div className="btn-row">
           <Link className="btn" to={screenPath('school', 'plans', 'subscription')}>

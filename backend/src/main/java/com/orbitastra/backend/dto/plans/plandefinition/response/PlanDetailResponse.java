@@ -9,7 +9,7 @@ import com.orbitastra.backend.models.plans.enums.BillingCycle;
 import com.orbitastra.backend.models.plans.enums.PlanStatus;
 
 /**
- * One plan version in full, features included. Endpoint #10.
+ * One plan in full, features included. Endpoint #10.
  *
  * <p><b>Not {@link PlanResponse}, which the writes use.</b> That record carries a
  * {@code nextStep} — a sentence about what just happened and what to do next — and a read did not
@@ -18,14 +18,13 @@ import com.orbitastra.backend.models.plans.enums.PlanStatus;
  *
  * <p>So this is the whole document as a caller should see it, and nothing about a transition.
  *
- * <p>{@code schoolsOnThisVersion} is not in the endpoint's field list, and is here because it is
- * the question somebody opening one version actually has: <i>can this be retired, or is
- * somebody on it?</i> #9 reports it per version for the same reason.
+ * <p>{@code schoolsOnThisPlan} is not in the endpoint's field list, and is here because it is
+ * the question somebody opening one plan actually has: <i>can this be retired, or is
+ * somebody on it?</i>
  */
 public record PlanDetailResponse(
         String planId,
         String planCode,
-        Integer planVersion,
         String name,
         String description,
         PlanStatus status,
@@ -40,12 +39,12 @@ public record PlanDetailResponse(
         Instant effectiveUntil,
         int featureCount,
         List<PlanFeatureResponse> features,
-        long schoolsOnThisVersion,
+        long schoolsOnThisPlan,
         Instant createdAt,
         Instant updatedAt,
         String note) {
 
-    public static PlanDetailResponse fromPlan(PlanDefinition plan, long schoolsOnThisVersion,
+    public static PlanDetailResponse fromPlan(PlanDefinition plan, long schoolsOnThisPlan,
             String note) {
 
         List<PlanFeatureResponse> features = plan.getFeatures() == null ? List.of()
@@ -54,7 +53,6 @@ public record PlanDetailResponse(
         return new PlanDetailResponse(
                 plan.getId(),
                 plan.getPlanCode(),
-                plan.getPlanVersion(),
                 plan.getName(),
                 plan.getDescription(),
                 plan.getStatus(),
@@ -69,7 +67,7 @@ public record PlanDetailResponse(
                 plan.getEffectiveUntil(),
                 features.size(),
                 features,
-                schoolsOnThisVersion,
+                schoolsOnThisPlan,
                 plan.getCreatedAt(),
                 plan.getUpdatedAt(),
                 note);

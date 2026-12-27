@@ -51,7 +51,6 @@ public record FeatureAccessResponse(
         String subscriptionNo,
         SubscriptionStatus status,
         String planName,
-        Integer planVersion,
         Instant currentPeriodEnd,
 
         /** The ceilings in force — the school's negotiated limit where it has one. */

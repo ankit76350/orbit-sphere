@@ -21,7 +21,6 @@ import com.orbitastra.backend.models.plans.enums.PlanStatus;
  */
 public record PlanFeatureListResponse(
         String planCode,
-        Integer planVersion,
         PlanStatus status,
         int featureCount,
         List<PlanFeatureResponse> features,
@@ -33,7 +32,6 @@ public record PlanFeatureListResponse(
 
         return new PlanFeatureListResponse(
                 plan.getPlanCode(),
-                plan.getPlanVersion(),
                 plan.getStatus(),
                 features.size(),
                 features,

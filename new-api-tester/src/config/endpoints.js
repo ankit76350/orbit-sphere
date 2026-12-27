@@ -3142,7 +3142,7 @@ and never rewritten, so a school suspended and brought back keeps its original g
 
       db.school_subscriptions.insertOne({
         schoolId: "<id>", subscriptionNo: "SUB/T/1",
-        planDefinitionDocsId: "x", planVersion: 1,
+        planDefinitionDocsId: "x",
         status: "CANCELLED", billingCycle: "YEARLY",
         autoRenew: false, current: true, recordState: "ACTIVE" })
 
@@ -3980,7 +3980,7 @@ const GROUP_PLANS_PLAN_CATALOGUE = {
       method: "POST",
       path: "/platform/plans/drafts",
       status: 'live',
-      summary: "Makes a plan as a DRAFT at version 1, not publicly available. Nobody can buy it yet.",
+      summary: "Makes a plan as a DRAFT, not publicly available. Nobody can buy it yet.",
       schoolSurface: false,
       docs: `**POST** \`/platform/plans/drafts\` — makes a new plan, as a draft.
 
@@ -3992,14 +3992,15 @@ The platform's own price list: what a school pays **us** for Orbit Sphere. Not s
 It is derived from the name — "Premium Plus" becomes \`PREMIUM_PLUS\`. Send one explicitly only
 when the derived code will not do.
 
-The code exists because it is the **family key**: the only thing joining version 1, 2 and 3 of
-one plan. An editable \`name\` cannot do that job, because a key that can change is not a key.
+The code is the plan's **identity**: one code is one plan, and every URL after this names it by
+that code. An editable \`name\` cannot do that job, because a key that can change is not a key —
+and two plans may share a name.
 
 ### It always makes a draft
 
-\`status\` (always \`DRAFT\`), \`planVersion\` (always 1) and \`publiclyAvailable\` (always false) are
-**not on the request**. A plan that could be created \`ACTIVE\` would be on sale before it was
-priced. Later versions come from #5.
+\`status\` (always \`DRAFT\`) and \`publiclyAvailable\` (always false) are **not on the request**. A
+plan that could be created \`ACTIVE\` would be on sale before it was priced. To change a published
+plan's price, make a new plan with a new code — the name can stay the same.
 
 ### Features are not accepted here
 
@@ -4029,20 +4030,17 @@ selling window that runs backwards, and a \`planCode\` that already exists.
  making somebody type the same words twice in two shapes. Send one only when
  the derived code will not do (case 03).
 
- WHY THE CODE EXISTS AT ALL, given the name is right there: it is the FAMILY
- KEY, the only thing joining version 1, 2 and 3 of one plan. A subscription
- stores a document id and a version number, so without it "version 2" means
- version 2 of nothing, and #5 (copy a published plan into a new version) has
- no way to say which family the copy joins. The name cannot do that job,
- because a name is display text somebody will want to change — and a key
- that can change is not a key.
+ WHY THE CODE EXISTS AT ALL, given the name is right there: it is the plan's
+ IDENTITY. One code is one plan, every URL after this names the plan by it,
+ and a subscription stores the document it points at. The name cannot do
+ that job, because a name is display text somebody will want to change — and
+ a key that can change is not a key. Two plans MAY share a name: "Premium"
+ at last year's price and "Premium" at this year's are two codes.
 
- IT ALWAYS MAKES A DRAFT. status, planVersion and publiclyAvailable are NOT
- on the request:
+ IT ALWAYS MAKES A DRAFT. status and publiclyAvailable are NOT on the
+ request:
    status             always DRAFT   — nobody can buy it while we are still
                                        deciding the price
-   planVersion        always 1       — later versions come from #5, which
-                                       copies a published one
    publiclyAvailable  always false   — #7 decides if it shows publicly
  Send them anyway and they are ignored, not half-honoured (case 10).
 
@@ -4054,8 +4052,8 @@ selling window that runs backwards, and a \`planCode\` that already exists.
 
  WHY /drafts IS IN THE PATH: so nobody reads POST /platform/plans and thinks
  they are putting a plan on sale. Every endpoint after this addresses the
- plan by code and version — /platform/plans/PREMIUM/versions/1 — because
- from then on draft-ness is a status on a plan that exists.`,
+ plan by code — /platform/plans/PREMIUM — because from then on draft-ness is
+ a status on a plan that exists.`,
       requiredFields: ["name", "billingCycle", "listPrice", "currencyCode", "maxStudents", "maxUsers"],
       optionalFields: ["planCode", "description", "effectiveFrom", "effectiveUntil"],
       pathParams: [],
@@ -4074,11 +4072,10 @@ selling window that runs backwards, and a \`planCode\` that already exists.
   "maxUsers": 250
 }`,
       successStatus: 201,
-      successNote: "Also sends a Location header: /platform/plans/{planCode}/versions/1",
-      responseFields: ["planId", "planCode", "planVersion", "name", "status", "billingCycle", "listPrice", "currencyCode", "maxStudents", "maxUsers", "publiclyAvailable", "featureCount", "sellable", "nextStep"],
+      successNote: "Also sends a Location header: /platform/plans/{planCode}",
+      responseFields: ["planId", "planCode", "name", "status", "billingCycle", "listPrice", "currencyCode", "maxStudents", "maxUsers", "publiclyAvailable", "featureCount", "sellable", "nextStep"],
       captures: [
         { variable: "planCode", from: "planCode" },
-        { variable: "planVersion", from: "planVersion" },
       ],
       errors: [
         { status: 400, code: "PRICE_NEGATIVE", when: "A negative price" },
@@ -4097,9 +4094,9 @@ selling window that runs backwards, and a \`planCode\` that already exists.
           name: "CREATE A DRAFT PLAN",
           expect: "201 Created",
           notes: `The body above.
-    OUT: status: "DRAFT", planVersion: 1, publiclyAvailable: false,
+    OUT: status: "DRAFT", publiclyAvailable: false,
          featureCount: 0, sellable: false
-    Header: Location: /platform/plans/PREMIUM/versions/1
+    Header: Location: /platform/plans/PREMIUM
 
     sellable is DERIVED, never stored: published AND public AND inside the
     selling window. Three separate facts, so every screen does not combine
@@ -4163,14 +4160,15 @@ selling window that runs backwards, and a \`planCode\` that already exists.
           notes: `Send case 01 twice. Two plans both called "Premium" derive the same
     PREMIUM code, and casing does not help — "premium" normalizes to it too.
     OUT: { "code": "PLAN_CODE_TAKEN",
-           "message": "A plan called 'PREMIUM' already exists. To change its
-                       price, make a new version of it instead of a new
-                       plan." }
+           "message": "A plan with the code 'PREMIUM' already exists. Pick a
+                       different code; the name may be the same as another
+                       plan's." }
 
-    Refused even though the unique index is on planCode AND planVersion, so
-    a second PREMIUM v1 would technically fit. planCode is the plan's
-    permanent identity and SchoolSubscription stores it — two plans sharing
-    it could never be told apart, and "which PREMIUM" would have no answer.`,
+    The unique index is on planCode alone. planCode is the plan's permanent
+    identity and SchoolSubscription stores it — two plans sharing it could
+    never be told apart, and "which PREMIUM" would have no answer. Two plans
+    sharing a NAME are fine: send a planCode of your own (case 02b) and
+    "Premium" can exist at two prices under two codes.`,
           body: null,
         },
         {
@@ -4260,8 +4258,8 @@ selling window that runs backwards, and a \`planCode\` that already exists.
           id: "10",
           name: "FIELDS THAT ARE NOT OURS TO SET",
           expect: "201 Created",
-          notes: `OUT: status "DRAFT", planVersion 1, publiclyAvailable false,
-         featureCount 0 — every one of those four was ignored.
+          notes: `OUT: status "DRAFT", publiclyAvailable false,
+         featureCount 0 — every one of those three was ignored.
     They are not on the request record, so Jackson drops them. A plan that
     could be created ACTIVE would be on sale before it was priced.`,
           body: `{
@@ -4273,7 +4271,6 @@ selling window that runs backwards, and a \`planCode\` that already exists.
   "maxStudents": 10,
   "maxUsers": 5,
   "status": "ACTIVE",
-  "planVersion": 9,
   "publiclyAvailable": true,
   "features": [{ "featureCode": "EVERYTHING" }]
 }`,
@@ -4316,17 +4313,17 @@ selling window that runs backwards, and a \`planCode\` that already exists.
       id: "update-plan-draft",
       name: "Update Plan Draft",
       method: "PATCH",
-      path: "/platform/plans/{code}/versions/{version}",
+      path: "/platform/plans/{code}",
       status: 'live',
       summary: "Edits a draft — name, price, limits, selling window. Refused once the plan is published.",
       schoolSurface: false,
-      docs: `**PATCH** \`/platform/plans/{code}/versions/{version}\` — fixes the details of a draft.
+      docs: `**PATCH** \`/platform/plans/{code}\` — fixes the details of a draft.
 
 ### Only a draft can be edited
 
 Once a plan is published a school can be on it, and changing the price then would change what
 they agreed to pay without anybody agreeing to it. Editing an \`ACTIVE\` or \`RETIRED\` plan is a
-\`409\`; #5 copies it into a new draft version instead.
+\`409\`; make a new plan with a new code instead — the name can stay the same.
 
 ### Partial, with the project's PATCH convention
 
@@ -4340,7 +4337,7 @@ leave it alone; send it with nulls inside to clear it.
 
 ### Not on this request
 
-\`planCode\`, \`planVersion\`, \`status\`, \`publiclyAvailable\`, \`features\` — each has its own endpoint
+\`planCode\`, \`status\`, \`publiclyAvailable\`, \`features\` — each has its own endpoint
 or is the plan's identity.
 
 ### The thirteen test cases are in the request body as comments
@@ -4350,8 +4347,8 @@ or is the plan's identity.
  ONLY A DRAFT CAN BE EDITED. That is the rule the whole catalogue is built
  on. The moment a plan is published a school can be on it, and changing the
  price then would change what they agreed to pay — retroactively, with no
- record that it happened. #5 copies a published version into a new draft
- instead, and the schools on the old version stay where they are.
+ record that it happened. Make a new plan with a new code instead — the name
+ can stay the same — and the schools on the old plan stay where they are.
 
  PARTIAL, the same way core's PATCHes are:
     omitted or null -> leave it exactly as it is
@@ -4365,14 +4362,13 @@ or is the plan's identity.
  so changing one alone could create a window nobody asked for. Same
  reasoning that puts the school's address behind a PUT.
 
- NOT ON THIS REQUEST: planCode and planVersion (they are the identity, in
- the URL), status (publish is #4, retire is #6), publiclyAvailable (#7) and
+ NOT ON THIS REQUEST: planCode (it is the identity, in the URL), status
+ (publish is #4, retire is #6), publiclyAvailable (#7) and
  features (#3). Each is a decision with its own rules; a PATCH that could
  set them all would make "put this on sale" look like "fix a typo".`,
       optionalFields: ["name", "description", "billingCycle", "listPrice", "currencyCode", "maxStudents", "maxUsers", "sellingWindow"],
       pathParams: [
-        { name: "code", value: "{{planCode}}", description: "The plan's permanent family code. Create Plan Draft fills this in." },
-        { name: "version", value: "{{planVersion}}", description: "Which version of that plan. Versions are immutable once published." },
+        { name: "code", value: "{{planCode}}", description: "The plan's permanent code. Create Plan Draft fills this in." },
       ],
       queryParams: [],
       headers: [
@@ -4385,14 +4381,14 @@ or is the plan's identity.
   "maxStudents": 3000
 }`,
       successStatus: 200,
-      responseFields: ["planCode", "planVersion", "name", "status", "listPrice", "currencyCode", "maxStudents", "maxUsers", "featureCount", "sellable", "nextStep"],
+      responseFields: ["planCode", "name", "status", "listPrice", "currencyCode", "maxStudents", "maxUsers", "featureCount", "sellable", "nextStep"],
       captures: [],
       errors: [
         { status: 400, code: "NOTHING_TO_UPDATE", when: "An empty body" },
         { status: 400, code: "PLAN_NAME_REQUIRED", when: "Try to clear the name" },
         { status: 400, code: "—", when: "A bad price, currency or limit" },
         { status: 400, code: "INVALID_SELLING_WINDOW", when: "A window that runs backwards" },
-        { status: 404, code: "PLAN_NOT_FOUND", when: "A plan or version that does not exist" },
+        { status: 404, code: "PLAN_NOT_FOUND", when: "A plan that does not exist" },
         { status: 409, code: "PLAN_NOT_EDITABLE", when: "Edit a published plan" },
       ],
       examples: [
@@ -4401,7 +4397,7 @@ or is the plan's identity.
           name: "CHANGE A FEW FIELDS",
           expect: "200 OK",
           notes: `The body above. Everything not mentioned is untouched.
-    OUT: status still "DRAFT", planVersion still 1.`,
+    OUT: status still "DRAFT", planCode still the same.`,
           body: null,
         },
         {
@@ -4451,9 +4447,9 @@ or is the plan's identity.
           expect: "409 Conflict",
           notes: `Publish it with #4 first, then send anything.
     OUT: { "code": "PLAN_NOT_EDITABLE",
-           "message": "'PREMIUM' version 1 is ACTIVE and cannot be edited.
-                       Schools may already be on it. Make a new version of
-                       it instead." }
+           "message": "'PREMIUM' is ACTIVE and cannot be edited. Schools may
+                       already be on it. Make a new plan with a new code
+                       instead; the name can stay the same." }
     A RETIRED plan is refused the same way — schools may still be on it.
     THIS IS THE POINT OF THE ENDPOINT. Nothing is changed by a refusal.`,
           body: null,
@@ -4504,18 +4500,18 @@ or is the plan's identity.
         },
         {
           id: "11",
-          name: "A PLAN OR VERSION THAT DOES NOT EXIST",
+          name: "A PLAN THAT DOES NOT EXIST",
           expect: "404 Not Found",
-          notes: `Change the URL to /platform/plans/NOPE/versions/1, or ask for version 9.
+          notes: `Change the URL to /platform/plans/NOPE.
     OUT: { "code": "PLAN_NOT_FOUND",
-           "message": "No plan 'NOPE' version 1 exists." }`,
+           "message": "No plan 'NOPE' exists." }`,
           body: null,
         },
         {
           id: "12",
           name: "A LOWERCASE CODE IN THE URL",
           expect: "200 OK",
-          notes: `/platform/plans/premium_plus/versions/1 finds PREMIUM_PLUS.
+          notes: `/platform/plans/premium_plus finds PREMIUM_PLUS.
     A code arrives in a URL where a person may have typed it, so it is
     normalized the same way it was when the plan was created. A code of the
     wrong shape simply matches nothing — that is a 404, not a complaint
@@ -4526,12 +4522,11 @@ or is the plan's identity.
           id: "13",
           name: "FIELDS THAT ARE NOT OURS TO SET",
           expect: "200 OK",
-          notes: `OUT: planCode, planVersion, status and publiclyAvailable all unchanged.
+          notes: `OUT: planCode, status and publiclyAvailable all unchanged.
     They are not on the request record, so Jackson drops them.`,
           body: `{
   "name": "Fine",
   "planCode": "HACKED",
-  "planVersion": 9,
   "status": "ACTIVE",
   "publiclyAvailable": true
 }`,
@@ -4542,11 +4537,11 @@ or is the plan's identity.
       id: "set-plan-features",
       name: "Set Plan Features",
       method: "PUT",
-      path: "/platform/plans/{code}/versions/{version}/features",
+      path: "/platform/plans/{code}/features",
       status: 'live',
       summary: "Replaces the whole feature list of a draft. featureCode is one of 24 fixed values.",
       schoolSurface: false,
-      docs: `**PUT** \`/platform/plans/{code}/versions/{version}/features\` — sets the whole feature list of a
+      docs: `**PUT** \`/platform/plans/{code}/features\` — sets the whole feature list of a
 draft.
 
 ### \`featureCode\` is a fixed list of 24, not free text
@@ -4614,8 +4609,7 @@ Features are what a school is buying — \`409\` on a published plan, same as #2
  DEFAULTS: enabled true, overagePolicy BLOCK.`,
       requiredFields: ["features"],
       pathParams: [
-        { name: "code", value: "{{planCode}}", description: "The plan's permanent family code. Create Plan Draft fills this in." },
-        { name: "version", value: "{{planVersion}}", description: "Which version of that plan. Versions are immutable once published." },
+        { name: "code", value: "{{planCode}}", description: "The plan's permanent code. Create Plan Draft fills this in." },
       ],
       queryParams: [],
       headers: [
@@ -4632,7 +4626,7 @@ Features are what a school is buying — \`409\` on a published plan, same as #2
   ]
 }`,
       successStatus: 200,
-      responseFields: ["planCode", "planVersion", "status", "featureCount", "features", "changeSummary"],
+      responseFields: ["planCode", "status", "featureCount", "features", "changeSummary"],
       captures: [],
       errors: [
         { status: 400, code: "DUPLICATE_FEATURE", when: "The same feature twice" },
@@ -4752,9 +4746,9 @@ Features are what a school is buying — \`409\` on a published plan, same as #2
           notes: `OUT: usageMetric "ACTIVE_STUDENTS" — the field is not on the request, so
     it is ignored and the feature's own metric is used.
 
-    IT IS STORED, NOT LOOKED UP ON READ. A plan version is immutable once
-    published: if TRANSPORT were ever changed from VEHICLES to ROUTES, a
-    plan sold last year must keep meaning 12 vehicles.`,
+    IT IS STORED, NOT LOOKED UP ON READ. A published plan is immutable: if
+    TRANSPORT were ever changed from VEHICLES to ROUTES, a plan sold last
+    year must keep meaning 12 vehicles.`,
           body: `{
   "features": [
     { "featureCode": "STUDENT_MANAGEMENT", "usageLimit": 2000,
@@ -4806,18 +4800,18 @@ Features are what a school is buying — \`409\` on a published plan, same as #2
       id: "publish-plan",
       name: "Publish Plan",
       method: "POST",
-      path: "/platform/plans/{code}/versions/{version}/publish",
+      path: "/platform/plans/{code}/publish",
       status: 'live',
       summary: "Turns a draft into a plan schools can buy. One-way: it can never be edited again.",
       schoolSurface: false,
-      docs: `**POST** \`/platform/plans/{code}/versions/{version}/publish\` — turns a draft into a plan schools
+      docs: `**POST** \`/platform/plans/{code}/publish\` — turns a draft into a plan schools
 can buy.
 
 ### A one-way door
 
-From here the version can never be edited: #2 and #3 both refuse anything that is not a draft,
-and there is no unpublish. To change the price, make a new version with #5 — the schools on this
-one keep what they bought.
+From here the plan can never be edited: #2 and #3 both refuse anything that is not a draft, and
+there is no unpublish. To change the price, make a new plan with a new code — the name can stay
+the same — and the schools on this one keep what they bought.
 
 ### Checked, not trusted
 
@@ -4839,14 +4833,14 @@ scheduled launch still works.
 `,
       bodyNotes: `Platform surface. No body needed; anything sent is ignored.
 
- THIS IS A ONE-WAY DOOR. From here the version can NEVER be edited again:
+ THIS IS A ONE-WAY DOOR. From here the plan can NEVER be edited again:
  #2 (details) and #3 (features) both refuse anything that is not a DRAFT,
  and there is no unpublish. A school can be on it from the moment it goes
  live, and changing what they bought after they bought it is the thing this
  whole group is arranged to prevent.
 
- To change the price afterwards: #5, a new version. The schools on this
- version stay exactly where they are.
+ To change the price afterwards: a new plan with a new code; the name can
+ stay the same. The schools on this one stay exactly where they are.
 
  BECAUSE IT CANNOT BE UNDONE, IT IS CHECKED RATHER THAN TRUSTED. Two things
  are refused here rather than discovered by a school:
@@ -4858,8 +4852,7 @@ scheduled launch still works.
  pricing page is a separate decision, so it is a separate endpoint. Expect
  sellable: false straight after publishing.`,
       pathParams: [
-        { name: "code", value: "{{planCode}}", description: "The plan's permanent family code. Create Plan Draft fills this in." },
-        { name: "version", value: "{{planVersion}}", description: "Which version of that plan. Versions are immutable once published." },
+        { name: "code", value: "{{planCode}}", description: "The plan's permanent code. Create Plan Draft fills this in." },
       ],
       queryParams: [],
       headers: [
@@ -4869,10 +4862,10 @@ scheduled launch still works.
       body: `{
 }`,
       successStatus: 200,
-      responseFields: ["planCode", "planVersion", "status", "effectiveFrom", "publiclyAvailable", "sellable", "nextStep"],
+      responseFields: ["planCode", "status", "effectiveFrom", "publiclyAvailable", "sellable", "nextStep"],
       captures: [],
       errors: [
-        { status: 404, code: "PLAN_NOT_FOUND", when: "A plan or version that does not exist" },
+        { status: 404, code: "PLAN_NOT_FOUND", when: "A plan that does not exist" },
         { status: 409, code: "PLAN_HAS_NO_FEATURES", when: "A draft with no features" },
         { status: 409, code: "PLAN_ALREADY_PUBLISHED", when: "Publish it again" },
         { status: 409, code: "PLAN_WINDOW_ALREADY_CLOSED", when: "A selling window that has already closed" },
@@ -4887,7 +4880,7 @@ scheduled launch still works.
           notes: `Run Create Plan Draft, then Set Plan Features, then this.
     OUT: status "ACTIVE", effectiveFrom stamped with now,
          publiclyAvailable false, sellable false
-         nextStep: "Published, and now permanent: this version can never be
+         nextStep: "Published, and now permanent: this plan can never be
                     edited again. It is NOT on the public list yet ..."`,
           body: null,
         },
@@ -4907,7 +4900,7 @@ scheduled launch still works.
           expect: "409 Conflict",
           notes: `OUT: { "code": "PLAN_ALREADY_PUBLISHED",
            "message": "... is already published. To change it, make a new
-                       version." }
+                       plan with a new code." }
     NOT an idempotent 200. "It was already published" and "you just
     published it" are different facts, and a caller who cannot tell them
     apart will assume the wrong one — on the one action that cannot be
@@ -4964,7 +4957,7 @@ scheduled launch still works.
         },
         {
           id: "08",
-          name: "A PLAN OR VERSION THAT DOES NOT EXIST",
+          name: "A PLAN THAT DOES NOT EXIST",
           expect: "404 Not Found",
           notes: `OUT: { "code": "PLAN_NOT_FOUND" }`,
           body: null,
@@ -4975,11 +4968,11 @@ scheduled launch still works.
       id: "set-plan-availability",
       name: "Set Plan Availability",
       method: "PATCH",
-      path: "/platform/plans/{code}/versions/{version}/availability",
+      path: "/platform/plans/{code}/availability",
       status: 'live',
       summary: "Public list, or private quote only. The last of the three things that make a plan sellable.",
       schoolSurface: false,
-      docs: `**PATCH** \`/platform/plans/{code}/versions/{version}/availability\` — public list, or private
+      docs: `**PATCH** \`/platform/plans/{code}/availability\` — public list, or private
 quote only.
 
 The difference between a plan a school can find and pick for itself, and one that only exists in
@@ -5029,8 +5022,7 @@ Taking a retired plan **off** the list is allowed; that direction is only tidyin
  forgotten field would pull a plan off the pricing page and report success.`,
       requiredFields: ["publiclyAvailable"],
       pathParams: [
-        { name: "code", value: "{{planCode}}", description: "The plan's permanent family code. Create Plan Draft fills this in." },
-        { name: "version", value: "{{planVersion}}", description: "Which version of that plan. Versions are immutable once published." },
+        { name: "code", value: "{{planCode}}", description: "The plan's permanent code. Create Plan Draft fills this in." },
       ],
       queryParams: [],
       headers: [
@@ -5041,12 +5033,12 @@ Taking a retired plan **off** the list is allowed; that direction is only tidyin
   "publiclyAvailable": true
 }`,
       successStatus: 200,
-      responseFields: ["planCode", "planVersion", "status", "publiclyAvailable", "sellable", "nextStep"],
+      responseFields: ["planCode", "status", "publiclyAvailable", "sellable", "nextStep"],
       captures: [],
       errors: [
         { status: 400, code: "—", when: "An empty body" },
         { status: 400, code: "MALFORMED_REQUEST", when: "Not a boolean" },
-        { status: 404, code: "PLAN_NOT_FOUND", when: "A plan or version that does not exist" },
+        { status: 404, code: "PLAN_NOT_FOUND", when: "A plan that does not exist" },
         { status: 409, code: "PLAN_RETIRED", when: "Listing a retired plan" },
       ],
       examples: [
@@ -5149,7 +5141,7 @@ Taking a retired plan **off** the list is allowed; that direction is only tidyin
         },
         {
           id: "10",
-          name: "A PLAN OR VERSION THAT DOES NOT EXIST",
+          name: "A PLAN THAT DOES NOT EXIST",
           expect: "404 Not Found",
           notes: `OUT: { "code": "PLAN_NOT_FOUND" }`,
           body: null,
@@ -5160,11 +5152,11 @@ Taking a retired plan **off** the list is allowed; that direction is only tidyin
       id: "retire-plan",
       name: "Retire Plan",
       method: "POST",
-      path: "/platform/plans/{code}/versions/{version}/retire",
+      path: "/platform/plans/{code}/retire",
       status: 'live',
       summary: "Stops a plan being sold. Schools already on it keep it — their subscription does not change.",
       schoolSurface: false,
-      docs: `**POST** \`/platform/plans/{code}/versions/{version}/retire\` — stops a plan being sold.
+      docs: `**POST** \`/platform/plans/{code}/retire\` — stops a plan being sold.
 
 ### It is about the catalogue, not about anybody's subscription
 
@@ -5213,8 +5205,7 @@ actually stopped being sold.
  difference anyway: every list of buyable plans filters on ACTIVE first, so
  a retired plan is off the pricing page whatever that flag says.`,
       pathParams: [
-        { name: "code", value: "{{planCode}}", description: "The plan's permanent family code. Create Plan Draft fills this in." },
-        { name: "version", value: "{{planVersion}}", description: "Which version of that plan. Versions are immutable once published." },
+        { name: "code", value: "{{planCode}}", description: "The plan's permanent code. Create Plan Draft fills this in." },
       ],
       queryParams: [],
       headers: [
@@ -5224,10 +5215,10 @@ actually stopped being sold.
       body: `{
 }`,
       successStatus: 200,
-      responseFields: ["planCode", "planVersion", "status", "effectiveUntil", "sellable", "nextStep"],
+      responseFields: ["planCode", "status", "effectiveUntil", "sellable", "nextStep"],
       captures: [],
       errors: [
-        { status: 404, code: "PLAN_NOT_FOUND", when: "A plan or version that does not exist" },
+        { status: 404, code: "PLAN_NOT_FOUND", when: "A plan that does not exist" },
         { status: 409, code: "PLAN_ALREADY_RETIRED", when: "Retire it again" },
         { status: 409, code: "—", when: "Afterwards, everything is refused" },
       ],
@@ -5276,8 +5267,8 @@ actually stopped being sold.
     POST publish:       PLAN_NOT_EDITABLE  "... cannot be published."
     Retiring is not a way back to draft.
 
-    All three messages end "Make a new version of it instead" — which is #5,
-    and #5 is deferred. The advice cannot be followed yet.`,
+    All three messages end "Make a new plan with a new code instead; the name
+    can stay the same" — which is #1 again, under a different code.`,
           body: null,
         },
         {
@@ -5300,7 +5291,7 @@ actually stopped being sold.
         },
         {
           id: "07",
-          name: "A PLAN OR VERSION THAT DOES NOT EXIST",
+          name: "A PLAN THAT DOES NOT EXIST",
           expect: "404 Not Found",
           notes: `OUT: { "code": "PLAN_NOT_FOUND" }`,
           body: null,
@@ -5313,7 +5304,7 @@ actually stopped being sold.
       method: "GET",
       path: "/platform/plans",
       status: 'live',
-      summary: "The catalogue, filtered and paged. One row per plan VERSION, newest version of each first.",
+      summary: "The catalogue, filtered and paged. One row per plan, by code.",
       schoolSurface: false,
       docs: `**GET** \`/platform/plans\` — the operator's list of every plan.
 
@@ -5327,15 +5318,15 @@ Every parameter is optional. A bare call returns the first page of the whole cat
 | \`publiclyAvailable\` | \`true\` or \`false\` |
 | \`search\` | partial, across **code or name** — the one box on a screen |
 | \`page\`, \`size\` | zero-based; size defaults to 20, max 100 |
-| \`sort\` | \`field,direction\` — \`name\`, \`planCode\`, \`planVersion\`, \`status\`, \`listPrice\`, \`createdAt\`, \`updatedAt\` |
+| \`sort\` | \`field,direction\` — \`name\`, \`planCode\`, \`status\`, \`listPrice\`, \`createdAt\`, \`updatedAt\` |
 
 Filters combine with AND; only \`status\` is OR within itself.
 
-### One row per plan *version*
+### One row per plan
 
-\`PREMIUM\` v1 and v2 are two documents with two prices, and a school is on exactly one of them.
-The default order groups them: by code, newest version of each first — the catalogue read as a
-menu.
+One code is one document with one price, and a school is on exactly one of them. The default
+order is by code — the catalogue read as a menu. Two plans may share a name; the code is what
+tells them apart.
 
 ### \`sellable\` is the field the list is for
 
@@ -5350,16 +5341,17 @@ Postman sends no body on a GET, so they live here:
 \`\`\`
 01  BARE LIST                                             -> 200 OK
     GET /platform/plans
-    First 20, by code with the newest version of each first.
+    First 20, by code.
     content + page, size, totalElements, totalPages, hasNext, hasPrevious.
 
 02  FILTER BY STATUS                                      -> 200 OK
     ?status=DRAFT           only drafts
     ?status=DRAFT&status=ACTIVE   either — repeat the parameter
 
-03  EVERY VERSION OF ONE PLAN                             -> 200 OK
+03  ONE PLAN BY ITS CODE                                  -> 200 OK
     ?planCode=PREMIUM
-    EXACT match, and normalized: ?planCode=premium-plus finds PREMIUM_PLUS.
+    At most one row — a code is one plan. EXACT match, and normalized:
+    ?planCode=premium-plus finds PREMIUM_PLUS.
     A code of the wrong shape simply matches nothing — that is an empty list,
     not an error.
 
@@ -5380,8 +5372,8 @@ Postman sends no body on a GET, so they live here:
 07  SORT                                                  -> 200 OK
     ?sort=name,asc      ?sort=listPrice,desc      ?sort=createdAt,desc
     Case-insensitive: sort=CreatedAt works.
-    EVERY SORT ENDS WITH planCode ASC, planVersion DESC. That pair is unique,
-    so paging is deterministic — without a tiebreaker, paging a hundred plans
+    EVERY SORT ENDS WITH planCode ASC. The code is unique, so paging is
+    deterministic — without a tiebreaker, paging a hundred plans
     that are all ACTIVE can show one twice and miss another, on page two, in
     production, and never in a small test.
 
@@ -5410,7 +5402,7 @@ Postman sends no body on a GET, so they live here:
 13  SORT BY SOMETHING NOT ON THE ALLOW-LIST          -> 400 Bad Request
     ?sort=encryptionKeyReference,asc
     OUT: { "code": "INVALID_SORT_FIELD", "message": "... Allowed: name,
-           planCode, planVersion, status, listPrice, createdAt, updatedAt." }
+           planCode, status, listPrice, createdAt, updatedAt." }
     An allow-list, not a pass-through: an arbitrary field means a collection
     scan per request, and the ORDER of a field can leak it even when the value
     is never returned.
@@ -5459,7 +5451,7 @@ Postman sends no body on a GET, so they live here:
           name: "BARE LIST",
           expect: "200 OK",
           notes: `GET /platform/plans
-    First 20, by code with the newest version of each first.
+    First 20, by code.
     content + page, size, totalElements, totalPages, hasNext, hasPrevious.`,
           body: null,
         },
@@ -5474,10 +5466,11 @@ Postman sends no body on a GET, so they live here:
         },
         {
           id: "03",
-          name: "EVERY VERSION OF ONE PLAN",
+          name: "ONE PLAN BY ITS CODE",
           expect: "200 OK",
           notes: `?planCode=PREMIUM
-    EXACT match, and normalized: ?planCode=premium-plus finds PREMIUM_PLUS.
+    At most one row — a code is one plan. EXACT match, and normalized:
+    ?planCode=premium-plus finds PREMIUM_PLUS.
     A code of the wrong shape simply matches nothing — that is an empty list,
     not an error.`,
           body: null,
@@ -5518,8 +5511,8 @@ Postman sends no body on a GET, so they live here:
           expect: "200 OK",
           notes: `?sort=name,asc      ?sort=listPrice,desc      ?sort=createdAt,desc
     Case-insensitive: sort=CreatedAt works.
-    EVERY SORT ENDS WITH planCode ASC, planVersion DESC. That pair is unique,
-    so paging is deterministic — without a tiebreaker, paging a hundred plans
+    EVERY SORT ENDS WITH planCode ASC. The code is unique, so paging is
+    deterministic — without a tiebreaker, paging a hundred plans
     that are all ACTIVE can show one twice and miss another, on page two, in
     production, and never in a small test.`,
           body: null,
@@ -5576,7 +5569,7 @@ Postman sends no body on a GET, so they live here:
           expect: "400 Bad Request",
           notes: `?sort=encryptionKeyReference,asc
     OUT: { "code": "INVALID_SORT_FIELD", "message": "... Allowed: name,
-           planCode, planVersion, status, listPrice, createdAt, updatedAt." }
+           planCode, status, listPrice, createdAt, updatedAt." }
     An allow-list, not a pass-through: an arbitrary field means a collection
     scan per request, and the ORDER of a field can leak it even when the value
     is never returned.
@@ -5610,196 +5603,17 @@ Postman sends no body on a GET, so they live here:
       ],
     },
     {
-      id: "list-plan-versions",
-      name: "List Plan Versions",
+      id: "get-plan",
+      name: "Get Plan",
       method: "GET",
-      path: "/platform/plans/{code}/versions",
+      path: "/platform/plans/{code}",
       status: 'live',
-      summary: "Every version of one plan, newest first, with the price change and who is on each.",
+      summary: "One plan in full, with all its features and their labels.",
       schoolSurface: false,
-      docs: `**GET** \`/platform/plans/{code}/versions\` — every version of one plan, newest first.
+      docs: `**GET** \`/platform/plans/{code}\` — one plan, everything about it.
 
-### It answers two questions #8 cannot
-
-**How did the price move?** Each row carries \`priceChangeFromPrevious\` — the subtraction done for
-you rather than by eye down a column.
-
-**Can the old versions be forgotten?** Each row carries \`schoolsOnThisVersion\`.
-
-### Not paged
-
-A price does not change fifty times. A history read in pages is not a history, so the whole
-thing comes back in one answer.
-
-### \`priceChangeFromPrevious\` is null in two cases
-
-On the **oldest** version, which has nothing to compare against; and across a **currency change**,
-because 49999 INR to 699 USD is not a difference of −49300 and pretending otherwise is worse than
-saying nothing.
-
-### \`schoolsOnThisVersion\` is 0 everywhere today
-
-Nothing creates subscriptions yet — that is #13, not built. The response's \`note\` says so, so a
-column of zeroes is not read as "this plan has no customers". Read them as *unknown*.
-
-### The eight test cases are in the description below
-
-Postman sends no body on a GET, so they live here:
-
-\`\`\`
-01  ONE PLAN'S HISTORY                                    -> 200 OK
-    GET /platform/plans/{{planCode}}/versions
-    OUT: planCode, name (the NEWEST version's name), versionCount, versions[],
-         note
-    Rows are newest first. Each has planVersion, name, status, listPrice,
-    currencyCode, priceChangeFromPrevious, billingCycle, maxStudents,
-    maxUsers, publiclyAvailable, sellable, featureCount,
-    schoolsOnThisVersion, effectiveFrom, effectiveUntil, createdAt.
-
-02  A PLAN WITH ONLY ONE VERSION                          -> 200 OK
-    versionCount 1, and priceChangeFromPrevious null — there is nothing
-    before it.
-
-03  READING THE PRICE HISTORY                             -> 200 OK
-    With three versions at 10000, 12500 and 11000 INR:
-      v3  11000  change -1500
-      v2  12500  change +2500
-      v1  10000  change null
-    Newest first, so each row is compared with the row BELOW it.
-
-04  A CURRENCY CHANGE                                     -> 200 OK
-    If one version is in USD and its neighbours in INR, the change is null on
-    both sides of it. A number there would be arithmetic on two different
-    currencies.
-
-05  name IS THE NEWEST VERSION'S NAME                     -> 200 OK
-    A plan can be renamed between versions. The top-level name is what
-    somebody means today; each row also carries its own, so a rename is
-    visible rather than hidden.
-
-06  A LOWERCASE OR HYPHENATED CODE                        -> 200 OK
-    /platform/plans/premium-plus/versions finds PREMIUM_PLUS. Normalized the
-    same way it was when the plan was created.
-
-07  A CODE THAT DOES NOT EXIST                       -> 404 Not Found
-    OUT: { "code": "PLAN_NOT_FOUND", "message": "No plan 'NOPE' exists." }
-    A 404 rather than an empty list: you asked about a specific plan, and it
-    is not there. Contrast with #8, where no matches is a 200 and [].
-
-08  CREATING A SECOND VERSION
-    You cannot, from the API: #5 (new version) is deferred. Every plan here
-    has exactly one version until it is built. To see a real history, insert
-    one directly:
-      db.plan_definitions.insertOne(
-        Object.assign({}, db.plan_definitions.findOne({planCode:'PREMIUM'}),
-                      {_id: undefined, planVersion: 2,
-                       listPrice: NumberDecimal('12500.00')}))
-\`\`\`
-`,
-      pathParams: [
-        { name: "code", value: "{{planCode}}", description: "The plan's permanent family code. Create Plan Draft fills this in." },
-      ],
-      queryParams: [],
-      headers: [],
-      bodyAllowed: false,
-      body: ``,
-      successStatus: 200,
-      responseFields: ["planCode", "name", "versionCount", "versions", "note"],
-      captures: [],
-      errors: [
-        { status: 404, code: "PLAN_NOT_FOUND", when: "A code that does not exist" },
-      ],
-      examples: [
-        {
-          id: "01",
-          name: "ONE PLAN'S HISTORY",
-          expect: "200 OK",
-          notes: `GET /platform/plans/{{planCode}}/versions
-    OUT: planCode, name (the NEWEST version's name), versionCount, versions[],
-         note
-    Rows are newest first. Each has planVersion, name, status, listPrice,
-    currencyCode, priceChangeFromPrevious, billingCycle, maxStudents,
-    maxUsers, publiclyAvailable, sellable, featureCount,
-    schoolsOnThisVersion, effectiveFrom, effectiveUntil, createdAt.`,
-          body: null,
-        },
-        {
-          id: "02",
-          name: "A PLAN WITH ONLY ONE VERSION",
-          expect: "200 OK",
-          notes: `versionCount 1, and priceChangeFromPrevious null — there is nothing
-    before it.`,
-          body: null,
-        },
-        {
-          id: "03",
-          name: "READING THE PRICE HISTORY",
-          expect: "200 OK",
-          notes: `With three versions at 10000, 12500 and 11000 INR:
-      v3  11000  change -1500
-      v2  12500  change +2500
-      v1  10000  change null
-    Newest first, so each row is compared with the row BELOW it.`,
-          body: null,
-        },
-        {
-          id: "04",
-          name: "A CURRENCY CHANGE",
-          expect: "200 OK",
-          notes: `If one version is in USD and its neighbours in INR, the change is null on
-    both sides of it. A number there would be arithmetic on two different
-    currencies.`,
-          body: null,
-        },
-        {
-          id: "05",
-          name: "name IS THE NEWEST VERSION'S NAME",
-          expect: "200 OK",
-          notes: `A plan can be renamed between versions. The top-level name is what
-    somebody means today; each row also carries its own, so a rename is
-    visible rather than hidden.`,
-          body: null,
-        },
-        {
-          id: "06",
-          name: "A LOWERCASE OR HYPHENATED CODE",
-          expect: "200 OK",
-          notes: `/platform/plans/premium-plus/versions finds PREMIUM_PLUS. Normalized the
-    same way it was when the plan was created.`,
-          body: null,
-        },
-        {
-          id: "07",
-          name: "A CODE THAT DOES NOT EXIST",
-          expect: "404 Not Found",
-          notes: `OUT: { "code": "PLAN_NOT_FOUND", "message": "No plan 'NOPE' exists." }
-    A 404 rather than an empty list: you asked about a specific plan, and it
-    is not there. Contrast with #8, where no matches is a 200 and [].
-
-08  CREATING A SECOND VERSION
-    You cannot, from the API: #5 (new version) is deferred. Every plan here
-    has exactly one version until it is built. To see a real history, insert
-    one directly:
-      db.plan_definitions.insertOne(
-        Object.assign({}, db.plan_definitions.findOne({planCode:'PREMIUM'}),
-                      {_id: undefined, planVersion: 2,
-                       listPrice: NumberDecimal('12500.00')}))`,
-          body: null,
-        },
-      ],
-    },
-    {
-      id: "get-plan-version",
-      name: "Get Plan Version",
-      method: "GET",
-      path: "/platform/plans/{code}/versions/{version}",
-      status: 'live',
-      summary: "One plan version in full, with all its features and their labels.",
-      schoolSurface: false,
-      docs: `**GET** \`/platform/plans/{code}/versions/{version}\` — one plan version, everything about it.
-
-What you open after picking a row out of #8 or #9. The list endpoints report a feature **count**
-so a page of rows stays readable; this is where the features themselves are.
+What you open after picking a row out of #8. The list reports a feature **count** so a page of
+rows stays readable; this is where the features themselves are.
 
 ### Every feature comes with its wording
 
@@ -5811,21 +5625,22 @@ a "what this plan includes" screen does not keep its own copy of the wording for
 Nothing happened. That field belongs to the writes, which use a different record for exactly this
 reason.
 
-### \`schoolsOnThisVersion\`
+### \`schoolsOnThisPlan\`
 
 Not in the endpoint's field list, and here because it is the question somebody looking at one
-version actually has: *can this be retired, or is somebody on it?* It is 0 everywhere until #13
-exists, and the \`note\` says so.
+plan actually has: *can this be retired, or is somebody on it?* It counts every subscription that
+points at the plan, closed ones included, and the \`note\` says which it is — "No school has ever
+been on this plan." or "N subscription(s) point at this plan, counting closed ones."
 
 ### The seven test cases are in the description below
 
 Postman sends no body on a GET, so they live here:
 
 \`\`\`
-01  ONE VERSION IN FULL                                   -> 200 OK
-    GET /platform/plans/{{planCode}}/versions/{{planVersion}}
+01  ONE PLAN IN FULL                                      -> 200 OK
+    GET /platform/plans/{{planCode}}
     OUT: every field of the plan, plus features[] in full and
-         schoolsOnThisVersion.
+         schoolsOnThisPlan.
     Each feature row: featureCode, label, description, enabled, usageLimit,
     usageMetric, overagePolicy.
 
@@ -5845,39 +5660,38 @@ Postman sends no body on a GET, so they live here:
     featureCount 0 and features []. A valid state for a draft; #4 refuses to
     publish it.
 
-06  A VERSION THAT DOES NOT EXIST                    -> 404 Not Found
-    Change the version to 9.
+06  A PLAN THAT DOES NOT EXIST                       -> 404 Not Found
+    Change the code to NOPE.
     OUT: { "code": "PLAN_NOT_FOUND",
-           "message": "No plan 'PREMIUM' version 9 exists." }
-    Same for a code that does not exist.
+           "message": "No plan 'NOPE' exists." }
+    A code of the wrong shape matches nothing, so it is this 404 too.
 
 07  A LOWERCASE OR HYPHENATED CODE                        -> 200 OK
-    /platform/plans/premium-plus/versions/1 finds PREMIUM_PLUS, normalized the
+    /platform/plans/premium-plus finds PREMIUM_PLUS, normalized the
     same way it was when the plan was created.
 \`\`\`
 `,
       pathParams: [
-        { name: "code", value: "{{planCode}}", description: "The plan's permanent family code. Create Plan Draft fills this in." },
-        { name: "version", value: "{{planVersion}}", description: "Which version of that plan. Versions are immutable once published." },
+        { name: "code", value: "{{planCode}}", description: "The plan's permanent code. Create Plan Draft fills this in." },
       ],
       queryParams: [],
       headers: [],
       bodyAllowed: false,
       body: ``,
       successStatus: 200,
-      responseFields: ["planCode", "planVersion", "name", "status", "listPrice", "currencyCode", "publiclyAvailable", "sellable", "featureCount", "features", "schoolsOnThisVersion", "note"],
+      responseFields: ["planCode", "name", "status", "listPrice", "currencyCode", "publiclyAvailable", "sellable", "featureCount", "features", "schoolsOnThisPlan", "note"],
       captures: [],
       errors: [
-        { status: 404, code: "PLAN_NOT_FOUND", when: "A version that does not exist" },
+        { status: 404, code: "PLAN_NOT_FOUND", when: "A plan that does not exist" },
       ],
       examples: [
         {
           id: "01",
-          name: "ONE VERSION IN FULL",
+          name: "ONE PLAN IN FULL",
           expect: "200 OK",
-          notes: `GET /platform/plans/{{planCode}}/versions/{{planVersion}}
+          notes: `GET /platform/plans/{{planCode}}
     OUT: every field of the plan, plus features[] in full and
-         schoolsOnThisVersion.
+         schoolsOnThisPlan.
     Each feature row: featureCode, label, description, enabled, usageLimit,
     usageMetric, overagePolicy.`,
           body: null,
@@ -5916,19 +5730,19 @@ Postman sends no body on a GET, so they live here:
         },
         {
           id: "06",
-          name: "A VERSION THAT DOES NOT EXIST",
+          name: "A PLAN THAT DOES NOT EXIST",
           expect: "404 Not Found",
-          notes: `Change the version to 9.
+          notes: `Change the code to NOPE.
     OUT: { "code": "PLAN_NOT_FOUND",
-           "message": "No plan 'PREMIUM' version 9 exists." }
-    Same for a code that does not exist.`,
+           "message": "No plan 'NOPE' exists." }
+    A code of the wrong shape matches nothing, so it is this 404 too.`,
           body: null,
         },
         {
           id: "07",
           name: "A LOWERCASE OR HYPHENATED CODE",
           expect: "200 OK",
-          notes: `/platform/plans/premium-plus/versions/1 finds PREMIUM_PLUS, normalized the
+          notes: `/platform/plans/premium-plus finds PREMIUM_PLUS, normalized the
     same way it was when the plan was created.`,
           body: null,
         },
@@ -5977,9 +5791,9 @@ send \`currentPeriodEnd\` there.
 \`maxStudentsOverride\` and \`maxUsersOverride\` are **written on every sale**, copied from the plan
 when the caller named no figures. So the subscription says what the school may use without
 anybody reading the plan behind it, and a school already sold keeps what it bought when the
-plan's next version moves its ceiling.
+plan that succeeds it moves its ceiling.
 
-### Two fields is the ordinary request
+### The plan code is the ordinary request
 
 The plan already knows the price, the currency, the cycle and therefore when the first period
 ends. Everything else exists for a negotiated deal — a discount, a raised limit, a trial.
@@ -6026,11 +5840,11 @@ A second is a \`409\` telling you to change the plan on the existing one.
  skipped: no SCHOOL_ADMIN role or missing number sequences leaves the
  school PROVISIONING, and the subscription is still created.
 
- TWO FIELDS IS THE ORDINARY REQUEST. The plan already knows the price, the
+ THE PLAN CODE IS THE ORDINARY REQUEST. The plan already knows the price, the
  currency, the billing cycle and therefore when the first period ends. The
  rest of the fields exist for a negotiated deal.
 
- THE PLAN IS NAMED BY CODE AND VERSION, not by a Mongo id — the same way
+ THE PLAN IS NAMED BY CODE, not by a Mongo id — the same way
  every plan URL names one.
 
  THREE DOCUMENTS, ONE TRANSACTION: the subscription, its first
@@ -6038,7 +5852,7 @@ A second is a \`409\` telling you to change the plan on the existing one.
  subscriptionNo from. A subscription with no history row is a customer
  nobody can explain; a number handed out with no subscription attached is a
  permanent gap in the numbering that looks like a deleted record.`,
-      requiredFields: ["planCode", "planVersion"],
+      requiredFields: ["planCode"],
       optionalFields: ["trial", "currentPeriodStart", "currentPeriodEnd", "autoRenew", "contractedPrice", "maxStudentsOverride", "maxUsersOverride", "billingCustomerReference", "reason"],
       pathParams: [
         { name: "id", value: "{{schoolId}}", description: "The school's MongoDB id. Create School fills this in." },
@@ -6049,11 +5863,10 @@ A second is a \`409\` telling you to change the plan on the existing one.
       ],
       bodyAllowed: true,
       body: `{
-  "planCode": "{{planCode}}",
-  "planVersion": 1
+  "planCode": "{{planCode}}"
 }`,
       successStatus: 201,
-      responseFields: ["subscriptionId", "subscriptionNo", "schoolId", "planCode", "planVersion", "planName", "status", "billingCycle", "currentPeriodStart", "currentPeriodEnd", "autoRenew", "contractedPrice", "planListPrice", "currencyCode", "maxStudents", "maxUsers", "hasLimitOverrides", "current", "nextStep"],
+      responseFields: ["subscriptionId", "subscriptionNo", "schoolId", "planCode", "planName", "status", "billingCycle", "currentPeriodStart", "currentPeriodEnd", "autoRenew", "contractedPrice", "planListPrice", "currencyCode", "maxStudents", "maxUsers", "hasLimitOverrides", "current", "nextStep"],
       captures: [
         { variable: "subscriptionNo", from: "subscriptionNo" },
       ],
@@ -6099,7 +5912,6 @@ A second is a \`409\` telling you to change the plan on the existing one.
     not the raw override, so no caller has to work out which applies.`,
           body: `{
   "planCode": "{{planCode}}",
-  "planVersion": 1,
   "trial": true,
   "contractedPrice": 39999.50,
   "maxStudentsOverride": 2500,
@@ -6159,7 +5971,6 @@ A second is a \`409\` telling you to change the plan on the existing one.
       { "billingCycle": "WEEKLY" } -> 400`,
           body: `{
   "planCode": "PREMIUM",
-  "planVersion": 1,
   "billingCycle": "QUARTERLY"
 }`,
         },
@@ -6194,7 +6005,7 @@ A second is a \`409\` telling you to change the plan on the existing one.
     own zone — 06:00 in Kolkata is still yesterday in UTC, so the zone is
     what decides which day "today" is.`,
           body: `{
-  "planCode": "{{planCode}}", "planVersion": 1,
+  "planCode": "{{planCode}}",
   "currentPeriodStart": "2026-04-01T00:00:00Z"
 }`,
         },
@@ -6204,7 +6015,7 @@ A second is a \`409\` telling you to change the plan on the existing one.
           expect: "400 Bad Request",
           notes: `OUT: { "code": "INVALID_BILLING_PERIOD" }`,
           body: `{
-  "planCode": "{{planCode}}", "planVersion": 1,
+  "planCode": "{{planCode}}",
   "currentPeriodStart": "2027-01-01T00:00:00Z",
   "currentPeriodEnd": "2026-01-01T00:00:00Z"
 }`,
@@ -6221,7 +6032,7 @@ A second is a \`409\` telling you to change the plan on the existing one.
     A negative contractedPrice is PRICE_NEGATIVE, from the same validator #1
     and #2 use.`,
           body: `{
-  "planCode": "{{planCode}}", "planVersion": 1, "maxStudentsOverride": 0
+  "planCode": "{{planCode}}", "maxStudentsOverride": 0
 }`,
         },
         {
@@ -6246,7 +6057,7 @@ A second is a \`409\` telling you to change the plan on the existing one.
         -> maxStudentsOverride and maxUsersOverride HOLD THE PLAN'S
            FIGURES, not null: the subscription says what the school may use
            without anybody reading the plan behind it, and a school already
-           sold keeps what it bought when the plan's next version moves its
+           sold keeps what it bought when the plan that succeeds it moves its
            ceiling. \`hasLimitOverrides\` in the response compares against
            the plan rather than checking for null, so it still means "this
            school's ceiling is not its plan's".
@@ -6746,7 +6557,7 @@ refused before the service sees it.
       method: "POST",
       path: "/platform/schools/{id}/subscriptions/current/change-plan",
       status: 'live',
-      summary: "Moves a school onto a different plan or version. Immediate, and the period restarts with it.",
+      summary: "Moves a school onto a different plan. Immediate, and the period restarts with it.",
       schoolSurface: false,
       docs: `**POST** \`/platform/schools/{id}/subscriptions/{no}/change-plan\` — moves a school onto a different plan.
 
@@ -6879,7 +6690,7 @@ path segment, and \`%2F\` is refused by Tomcat before Spring sees it.
       bodyNotes: `Platform surface. Needs {{schoolId}} on a subscription — run Create
  Subscription first, ideally on STARTER_PLAN so there is somewhere to go.
 
- REQUIRED: planCode, planVersion, reason.
+ REQUIRED: planCode, reason.
  OPTIONAL: contractedPrice, maxStudentsOverride, maxUsersOverride,
            autoRenew, currentPeriodEnd.
 
@@ -6890,7 +6701,7 @@ path segment, and \`%2F\` is refused by Tomcat before Spring sees it.
  THERE IS NO MONEY FIELD EITHER. Nothing raises invoices, so nothing is
  charged, credited or refunded for the period already paid for — and what
  SHOULD happen to it is a commercial question left open on purpose.`,
-      requiredFields: ["planCode", "planVersion", "reason"],
+      requiredFields: ["planCode", "reason"],
       optionalFields: ["contractedPrice", "maxStudentsOverride", "maxUsersOverride", "autoRenew", "currentPeriodEnd"],
       pathParams: [
         { name: "id", value: "{{schoolId}}", description: "The school's MongoDB id. Create School fills this in." },
@@ -6902,11 +6713,10 @@ path segment, and \`%2F\` is refused by Tomcat before Spring sees it.
       bodyAllowed: true,
       body: `{
   "planCode": "PREMIUM",
-  "planVersion": 1,
   "reason": "Outgrew Starter's 500 students."
 }`,
       successStatus: 200,
-      responseFields: ["subscriptionId", "subscriptionNo", "schoolId", "planDefinitionDocsId", "planCode", "planVersion", "planName", "planStatus", "planRetired", "status", "billingCycle", "currentPeriodStart", "currentPeriodEnd", "daysRemaining", "periodEnded", "autoRenew", "current", "contractedPrice", "planListPrice", "currencyCode", "hasDiscount", "maxStudents", "maxUsers", "maxStudentsOverride", "maxUsersOverride", "hasLimitOverrides", "featureCount", "features", "reasonForChanges", "billingCustomerReference", "note"],
+      responseFields: ["subscriptionId", "subscriptionNo", "schoolId", "planDefinitionDocsId", "planCode", "planName", "planStatus", "planRetired", "status", "billingCycle", "currentPeriodStart", "currentPeriodEnd", "daysRemaining", "periodEnded", "autoRenew", "current", "contractedPrice", "planListPrice", "currencyCode", "hasDiscount", "maxStudents", "maxUsers", "maxStudentsOverride", "maxUsersOverride", "hasLimitOverrides", "featureCount", "features", "reasonForChanges", "billingCustomerReference", "note"],
       captures: [],
       errors: [
         { status: 400, code: "PERIOD_START_IN_PAST", when: "currentPeriodStart is before today in the school's zone" },
@@ -6933,10 +6743,9 @@ path segment, and \`%2F\` is refused by Tomcat before Spring sees it.
          request named no ceilings,
          currentPeriodStart MIDNIGHT TODAY, currentPeriodEnd + 365 days,
          reasonForChanges = your reason.
-         note: "Upgraded from 'STARTER_PLAN' version 1 to 'PREMIUM'
-                version 1. ... NO money has moved for the period the
-                school had already paid for ... What should happen to it
-                is still an open question."`,
+         note: "Upgraded from 'STARTER_PLAN' to 'PREMIUM'. ... NO money
+                has moved for the period the school had already paid for
+                ... What should happen to it is still an open question."`,
           body: null,
         },
         {
@@ -6949,7 +6758,7 @@ path segment, and \`%2F\` is refused by Tomcat before Spring sees it.
     is entitled to and what it pays; an unexplained one is the hardest
     record to answer questions about later.`,
           body: `{
-  "planCode": "PREMIUM", "planVersion": 1
+  "planCode": "PREMIUM"
 }`,
         },
         {
@@ -6975,7 +6784,6 @@ path segment, and \`%2F\` is refused by Tomcat before Spring sees it.
     means exactly that.`,
           body: `{
   "planCode": "STARTER_PLAN",
-  "planVersion": 1,
   "maxStudentsOverride": 4000,
   "maxUsersOverride": 400,
   "reason": "Downsized plan, negotiated headcount."
@@ -6997,7 +6805,7 @@ path segment, and \`%2F\` is refused by Tomcat before Spring sees it.
       { "autoRenew": false, "reason": "School asked." }
     then move plan WITHOUT the field:
 {
-  "planCode": "PREMIUM", "planVersion": 1,
+  "planCode": "PREMIUM",
   "reason": "Upgrade, renewal untouched."
 }
     OUT: autoRenew STILL false. This is the one field whose absence means
@@ -7009,7 +6817,6 @@ path segment, and \`%2F\` is refused by Tomcat before Spring sees it.
     Send "autoRenew": true or false to set it as part of the move.`,
           body: `{
   "planCode": "PREMIUM",
-  "planVersion": 1,
   "contractedPrice": 39999.50,
   "reason": "Partner discount continues on the new plan."
 }`,
@@ -7022,10 +6829,10 @@ path segment, and \`%2F\` is refused by Tomcat before Spring sees it.
            "message": "... is the plan this subscription is already on. To
                        change its terms rather than its plan, use the edit
                        endpoint." }
-    A NEWER VERSION of the same code IS allowed — that is how a school
-    moves to v2 of what it is on.`,
+    The code is the whole test: one code is one plan, so "the same plan at
+    a new price" is a different code, and moving to it is allowed.`,
           body: `{
-  "planCode": "PREMIUM", "planVersion": 1, "reason": "x"
+  "planCode": "PREMIUM", "reason": "x"
 }`,
         },
         {
@@ -7048,7 +6855,7 @@ path segment, and \`%2F\` is refused by Tomcat before Spring sees it.
     IT IS THE NEW PLAN'S CYCLE THAT DECIDES, not the old one. A school
     moving from a yearly plan to a monthly one gets 30 days from today.`,
           body: `{
-  "planCode": "{{planCode}}", "planVersion": 1,
+  "planCode": "{{planCode}}",
   "currentPeriodEnd": "2027-06-30T23:59:59Z",
   "reason": "Bespoke term."
 }`,
@@ -7101,9 +6908,8 @@ path segment, and \`%2F\` is refused by Tomcat before Spring sees it.
            previousPlanDefinitionDocsId and newPlanDefinitionDocsId, and
            previousStatus == newStatus, because a plan change is not a
            status move.
-           reason: "Moved from 'STARTER_PLAN' version 1 to 'PREMIUM'
-                    version 1, immediately. Outgrew Starter's 500
-                    students."
+           reason: "Moved from 'STARTER_PLAN' to 'PREMIUM', immediately.
+                    Outgrew Starter's 500 students."
 
     db.subscription_invoices IS NOT TOUCHED. Nothing writes it yet, which
     is why there is no money field on the request.`,
@@ -7126,7 +6932,7 @@ Normally the nightly job would call this; an operator calls it by hand when some
 
 ### The ordinary renewal sends no body
 
-A renewal is the same plan at the same price for the next period. The plan, the version, the price,
+A renewal is the same plan at the same price for the next period. The plan, the price,
 the currency, both capacity ceilings, the cycle, \`autoRenew\` and the billing customer reference
 all carry across **untouched** — including negotiated ones, because nobody agreed to renegotiate
 anything by renewing. That is the opposite of #16, where a different plan means different terms.
@@ -7218,7 +7024,7 @@ rather than starting one, so there is nothing about it that should take a school
         { name: "currentPeriodEnd", required: "on a CUSTOM cycle, and refused on every other",
           note: "When the next period ends. Required on CUSTOM, which has no length to derive from. On the four fixed cycles the cycle decides — 30, 90, 180 or 365 days from where the last period ended — and sending one is 400 BILLING_PERIOD_END_NOT_ALLOWED, so there the ordinary renewal needs no body at all and no other call is possible." },
       ],
-      responseFields: ["subscriptionNo", "planCode", "planVersion", "status", "billingCycle",
+      responseFields: ["subscriptionNo", "planCode", "status", "billingCycle",
         "currentPeriodStart", "currentPeriodEnd", "contractedPrice", "planListPrice",
         "currencyCode", "maxStudents", "maxUsers", "hasLimitOverrides", "reasonForChanges",
         "note"],
@@ -7267,7 +7073,7 @@ rather than starting one, so there is nothing about it that should take a school
     Renew it, and compare the response with what Get Subscription said
     before:
 
-      planCode, planVersion, billingCycle, contractedPrice, currencyCode,
+      planCode, billingCycle, contractedPrice, currencyCode,
       maxStudents, maxUsers, maxStudentsOverride, maxUsersOverride,
       hasLimitOverrides, autoRenew
         -> all identical
@@ -7342,7 +7148,7 @@ rather than starting one, so there is nothing about it that should take a school
     plan (Retire Plan) and renew.
 
     -> 409 PLAN_NOT_RENEWABLE, and the message names the change-plan endpoint:
-       "'X' version 1 has been retired, so SUB/... cannot be renewed onto it
+       "'X' has been retired, so SUB/... cannot be renewed onto it
         for another period. Move this school to a current plan with the
         change-plan endpoint instead."
 
@@ -7604,7 +7410,7 @@ credit was agreed, **#14** is where the date moves — deliberately, with a reas
        db.subscription_history.find({ eventType: "RESUMED" })  -> one row
 
     COMPARE WITH WHAT GET SUBSCRIPTION SAID BEFORE THE SUSPENSION:
-      planCode, planVersion, billingCycle, contractedPrice, currencyCode,
+      planCode, billingCycle, contractedPrice, currencyCode,
       maxStudents, maxUsers, currentPeriodStart, currentPeriodEnd,
       subscriptionNo  -> all IDENTICAL.
 
@@ -7833,7 +7639,6 @@ gets \`404 SCHOOL_NOT_FOUND\` — different problems, different answers.
 | \`status\` | repeatable — \`?status=CANCELLED&status=EXPIRED\` means either. **Also how you ask for trials**: \`?status=TRIAL\` |
 | \`billingCycle\` | repeatable, ORs within itself |
 | \`planCode\` | **exact**, case-insensitive, normalized — \`premium-plus\` finds \`PREMIUM_PLUS\`. A code matching no plan gives an empty page, not an error |
-| \`planVersion\` | one version; only meaningful beside \`planCode\` |
 | \`autoRenew\` | \`true\` or \`false\` |
 | \`current\` | \`true\` is at most one row — the one #27 returns. \`false\` is the history without it |
 | \`startDateFrom\`, \`startDateTo\` | instants, **inclusive** both ends, on \`currentPeriodStart\` |
@@ -7894,11 +7699,10 @@ and the plan's features (#27 returns those in full).
     ?current=true      at most one row
     ?current=false     everything else
 
-06  ONE PLAN, ONE VERSION                              -> 200 OK
+06  ONE PLAN                                           -> 200 OK
     ?planCode=PREMIUM
     ?planCode=premium-plus     normalized, finds PREMIUM_PLUS
     ?planCode=NO_SUCH          EMPTY page, not an error
-    ?planCode=PREMIUM&planVersion=2
 
 07  THE PERIOD WINDOWS                                 -> 200 OK
     ?startDateFrom=2026-04-01T00:00:00Z&startDateTo=2027-03-31T23:59:59Z
@@ -7947,7 +7751,6 @@ and the plan's features (#27 returns those in full).
         { key: "status", value: "CANCELLED", enabled: false },
         { key: "billingCycle", value: "MONTHLY", enabled: false },
         { key: "planCode", value: "{{planCode}}", enabled: false },
-        { key: "planVersion", value: "1", enabled: false },
         { key: "autoRenew", value: "true", enabled: false },
         { key: "current", value: "false", enabled: false },
         { key: "startDateFrom", value: "2026-04-01T00:00:00Z", enabled: false },
@@ -8243,7 +8046,6 @@ a total that does not match what it returned.
 | \`status\` | repeatable — \`?status=SUSPENDED&status=PAST_DUE\` means either. The headline filter. **Also how you ask for trials**: \`?status=TRIAL\` |
 | \`billingCycle\` | repeatable, ORs within itself |
 | \`planCode\` | **exact**, case-insensitive, normalized — \`premium-plus\` finds \`PREMIUM_PLUS\`. A code matching no plan gives an empty page, not an error |
-| \`planVersion\` | one version; only meaningful beside \`planCode\` |
 | \`autoRenew\` | \`true\` or \`false\` |
 | \`current\` | \`true\` is one row per school. See above — not defaulted |
 | \`startDateFrom\`, \`startDateTo\` | instants, **inclusive** both ends, on \`currentPeriodStart\` |
@@ -8334,11 +8136,10 @@ db.school_subscriptions.find({currentPeriodEnd: {$type: 'object'}}).forEach(d =>
     ?status=ACTIVE&current=true&autoRenew=false
     Live, and nobody has agreed a renewal.
 
-05  ONE PLAN, ONE VERSION                              -> 200 OK
+05  ONE PLAN                                           -> 200 OK
     ?planCode=PREMIUM
     ?planCode=premium-plus     normalized, finds PREMIUM_PLUS
     ?planCode=NO_SUCH          EMPTY page, not an error
-    ?planCode=PREMIUM&planVersion=2
 
 06  BY CADENCE                                         -> 200 OK
     ?billingCycle=YEARLY
@@ -8397,7 +8198,6 @@ db.school_subscriptions.find({currentPeriodEnd: {$type: 'object'}}).forEach(d =>
         { key: "status", value: "SUSPENDED", enabled: false },
         { key: "billingCycle", value: "MONTHLY", enabled: false },
         { key: "planCode", value: "{{planCode}}", enabled: false },
-        { key: "planVersion", value: "1", enabled: false },
         { key: "autoRenew", value: "false", enabled: false },
         { key: "current", value: "true", enabled: false },
         { key: "startDateFrom", value: "2026-04-01T00:00:00Z", enabled: false },
@@ -8496,7 +8296,7 @@ subscription expired yet so it has to be read as lapsed. This is the case a scre
       bodyAllowed: false,
       body: ``,
       successStatus: 200,
-      responseFields: ["subscriptionId", "subscriptionNo", "schoolId", "planDefinitionDocsId", "planCode", "planVersion", "planName", "planStatus", "planRetired", "status", "billingCycle", "currentPeriodStart", "currentPeriodEnd", "daysRemaining", "periodEnded", "autoRenew", "current", "contractedPrice", "planListPrice", "currencyCode", "hasDiscount", "maxStudents", "maxUsers", "maxStudentsOverride", "maxUsersOverride", "hasLimitOverrides", "featureCount", "features", "reasonForChanges", "billingCustomerReference", "note"],
+      responseFields: ["subscriptionId", "subscriptionNo", "schoolId", "planDefinitionDocsId", "planCode", "planName", "planStatus", "planRetired", "status", "billingCycle", "currentPeriodStart", "currentPeriodEnd", "daysRemaining", "periodEnded", "autoRenew", "current", "contractedPrice", "planListPrice", "currencyCode", "hasDiscount", "maxStudents", "maxUsers", "maxStudentsOverride", "maxUsersOverride", "hasLimitOverrides", "featureCount", "features", "reasonForChanges", "billingCustomerReference", "note"],
       captures: [
         { variable: "subscriptionNo", from: "subscriptionNo" },
       ],
@@ -8569,7 +8369,7 @@ billing screen, which is exactly when somebody needs to.
       bodyAllowed: false,
       body: ``,
       successStatus: 200,
-      responseFields: ["subscriptionNo", "status", "planName", "planDescription", "planVersion", "billingCycle", "price", "currencyCode", "currentPeriodStart", "currentPeriodEnd", "daysRemaining", "periodEnded", "autoRenew", "note"],
+      responseFields: ["subscriptionNo", "status", "planName", "planDescription", "billingCycle", "price", "currencyCode", "currentPeriodStart", "currentPeriodEnd", "daysRemaining", "periodEnded", "autoRenew", "note"],
       captures: [],
       errors: [
         { status: 400, code: "TENANT_NOT_RESOLVED", when: "The X-School-Subdomain header is missing or blank." },
@@ -8647,7 +8447,7 @@ would be indistinguishable from a plan published with no features.
       bodyAllowed: false,
       body: ``,
       successStatus: 200,
-      responseFields: ["active", "reason", "subscriptionNo", "status", "planName", "planVersion", "currentPeriodEnd", "maxStudents", "maxUsers", "featureCount", "features"],
+      responseFields: ["active", "reason", "subscriptionNo", "status", "planName", "currentPeriodEnd", "maxStudents", "maxUsers", "featureCount", "features"],
       captures: [],
       errors: [
         { status: 400, code: "TENANT_NOT_RESOLVED", when: "The X-School-Subdomain header is missing or blank." },
@@ -19650,7 +19450,7 @@ and \`staffDocsId\`, so the School screens work straight away. The refresh token
 \`emailAddress\`, and the Staff record's \`fullName\`, \`phoneNumber\` and \`emailAddress\`. The person setting
 up the school is its account holder.
 
-**The trial** is the newest published version of \`app.signup.trial-plan-code\` (\`STARTER_PLAN\` in dev),
+**The trial** is the plan \`app.signup.trial-plan-code\` names (\`STARTER_PLAN\` in dev),
 for \`app.signup.trial-days\` (30), at price 0, not renewing. The subscription makes the school \`ACTIVE\`.
 
 **One school per login for now**: a second setup answers \`SCHOOL_ALREADY_SET_UP\`.

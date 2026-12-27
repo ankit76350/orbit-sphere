@@ -384,7 +384,6 @@ function SubscriptionHistory({ schoolId }) {
   const [statuses, setStatuses] = useState([])
   const [cycles, setCycles] = useState([])
   const [planCode, setPlanCode] = useState('')
-  const [planVersion, setPlanVersion] = useState('')
   const [current, setCurrent] = useState('')
   const [autoRenew, setAutoRenew] = useState('')
   const [startFrom, setStartFrom] = useState('')
@@ -406,7 +405,6 @@ function SubscriptionHistory({ schoolId }) {
     if (statuses.length) out.status = statuses
     if (cycles.length) out.billingCycle = cycles
     if (planCode.trim()) out.planCode = planCode.trim()
-    if (planVersion.trim()) out.planVersion = planVersion.trim()
     if (current) out.current = current
     if (autoRenew) out.autoRenew = autoRenew
     if (startFrom) out.startDateFrom = startOfDay(startFrom)
@@ -415,7 +413,7 @@ function SubscriptionHistory({ schoolId }) {
     if (endTo) out.endDateTo = endOfDay(endTo)
     if (sort) out.sort = sort
     return out
-  }, [page, size, statuses, cycles, planCode, planVersion, current, autoRenew,
+  }, [page, size, statuses, cycles, planCode, current, autoRenew,
     startFrom, startTo, endFrom, endTo, sort])
 
   const load = useCallback(async () => {
@@ -505,9 +503,6 @@ function SubscriptionHistory({ schoolId }) {
           <Field label="Plan code" hint="Exact, and normalised — premium-plus finds PREMIUM_PLUS. A code matching nothing gives an empty page.">
             <Input value={planCode} onChange={(e) => { setPlanCode(e.target.value); setPage(0) }} placeholder="PREMIUM" />
           </Field>
-          <Field label="Plan version" hint="Only means something beside a plan code.">
-            <Input value={planVersion} onChange={(e) => { setPlanVersion(e.target.value); setPage(0) }} placeholder="1" />
-          </Field>
           <Field label="Current" hint="true is at most one row — the one #27 returns.">
             <Select label="Current" value={current}
               onChange={(value) => { setCurrent(value); setPage(0) }}
@@ -585,7 +580,6 @@ function SubscriptionHistory({ schoolId }) {
             <div className="stack" style={{ padding: '10px 12px', gap: 6 }}>
               <span>
                 <strong>{row.planCode ?? '—'}</strong>
-                {row.planVersion ? ` v${row.planVersion}` : ''}
                 {row.planName ? ` · ${row.planName}` : ''}
                 {row.planCode === null
                   ? ' · the plan this points at has been deleted, so its name cannot be shown'
@@ -914,10 +908,8 @@ function SubscriptionTrail({ schoolId }) {
                 {planMoved ? (
                   <span>
                     <strong>{row.previousPlanCode ?? '—'}</strong>
-                    {row.previousPlanVersion ? ` v${row.previousPlanVersion}` : ''}
                     {' → '}
                     <strong>{row.newPlanCode ?? '—'}</strong>
-                    {row.newPlanVersion ? ` v${row.newPlanVersion}` : ''}
                     {row.previousPlanCode === null || row.newPlanCode === null
                       ? ' · one of these plans has been deleted, so its name cannot be shown'
                       : ''}
@@ -925,7 +917,6 @@ function SubscriptionTrail({ schoolId }) {
                 ) : (
                   <span className="muted">
                     plan unchanged: {row.newPlanCode ?? '—'}
-                    {row.newPlanVersion ? ` v${row.newPlanVersion}` : ''}
                     {row.newPlanName ? ` · ${row.newPlanName}` : ''}
                   </span>
                 )}
@@ -998,7 +989,7 @@ function TheSubscription({ subscription, schoolId, onEdit, onChangePlan, onRenew
     <>
       <Card
         title="The subscription"
-        description={`${s.planName} — ${s.planCode} v${s.planVersion}`}
+        description={`${s.planName} — ${s.planCode}`}
         action={<EndpointTag id="get-subscription" name="The subscription" pathParams={{ id: schoolId }} />}
       >
         <div className="stack">
@@ -1023,8 +1014,8 @@ function TheSubscription({ subscription, schoolId, onEdit, onChangePlan, onRenew
             <div>
               <span className="dl-term">Plan</span>
               <span className="dl-value">
-                <span className="mono">{s.planCode}</span> v{s.planVersion}
-                {s.planRetired ? <Badge>retired</Badge> : null}
+                <span className="mono">{s.planCode}</span>
+                {s.planRetired ? <>{' '}<Badge>retired</Badge></> : null}
               </span>
             </div>
             <div>
@@ -1385,10 +1376,10 @@ function whyRenewWouldRefuse(subscription) {
   // planRetired, so this one IS predictable — the effective-date window is not, and arrives as
   // the same PLAN_NOT_RENEWABLE if it has closed.
   if (s.planRetired || s.planStatus === 'RETIRED') {
-    return `'${s.planCode}' v${s.planVersion} is retired, so there is nothing to renew onto — change the plan instead.`
+    return `'${s.planCode}' is retired, so there is nothing to renew onto — change the plan instead.`
   }
   if (s.planStatus === 'DRAFT') {
-    return `'${s.planCode}' v${s.planVersion} is back to DRAFT, so its terms are not settled — change the plan instead.`
+    return `'${s.planCode}' is back to DRAFT, so its terms are not settled — change the plan instead.`
   }
   if (s.status === 'TRIAL') {
     return 'A trial has no agreed next-period price — edit its status, or change its plan.'
@@ -1650,7 +1641,7 @@ function EditForm({ schoolId, subscription, onClose, onSaved }) {
         <p className="banner">
           <span>
             <strong>The plan and the money are not editable here.</strong>{' '}
-            {subscription.planCode} v{subscription.planVersion} at{' '}
+            {subscription.planCode} at{' '}
             {money(subscription.contractedPrice, subscription.currencyCode)}
             {subscription.hasDiscount
               ? ` (the plan lists ${money(subscription.planListPrice, subscription.currencyCode)})`
@@ -1846,7 +1837,7 @@ function EditForm({ schoolId, subscription, onClose, onSaved }) {
 /* ------------------------------------------------------------------- move it to another plan */
 
 /**
- * Moving a school onto a different plan, or a newer version of its own.
+ * Moving a school onto a different plan.
  *
  * <p>THE TWO THINGS THIS SCREEN HAS TO SAY OUT LOUD, because neither is visible in the fields:
  * the change is immediate and restarts the billing period, and the money decision moves no money
@@ -1874,8 +1865,8 @@ function ChangePlan({ open, schoolId, subscription, timeZone, onClose, onChanged
 
   if (!open || !subscription) return null
 
-  const onNow = `${subscription.planCode}@${subscription.planVersion}`
-  const chosen = (plans ?? []).find((one) => `${one.planCode}@${one.planVersion}` === picked)
+  const onNow = subscription.planCode
+  const chosen = (plans ?? []).find((one) => one.planCode === picked)
 
   /**
    * Choosing a plan fills the three negotiable boxes with that plan's own figures.
@@ -1890,7 +1881,7 @@ function ChangePlan({ open, schoolId, subscription, timeZone, onClose, onChanged
    */
   const choosePlan = (key) => {
     setPicked(key)
-    const plan = (plans ?? []).find((one) => `${one.planCode}@${one.planVersion}` === key)
+    const plan = (plans ?? []).find((one) => one.planCode === key)
     setPrice(plan ? String(plan.listPrice) : '')
     setMaxStudents(plan ? String(plan.maxStudents) : '')
     setMaxUsers(plan ? String(plan.maxUsers) : '')
@@ -1937,7 +1928,6 @@ function ChangePlan({ open, schoolId, subscription, timeZone, onClose, onChanged
   const body = (() => {
     const out = {
       planCode: chosen?.planCode,
-      planVersion: chosen?.planVersion,
       reason: reason.trim(),
     }
     // Blank means "the new plan's own figure" for all three — the API's own default, so nothing
@@ -2043,7 +2033,7 @@ function ChangePlan({ open, schoolId, subscription, timeZone, onClose, onChanged
             ? `${money(chosen.listPrice, chosen.currencyCode)} ${chosen.billingCycle.toLowerCase()}, `
               + `${chosen.maxStudents} students, ${chosen.maxUsers} users`
               + (cycleDays ? ` · the period would run ${cycleDays} days from today` : '')
-            : `On ${subscription.planCode} v${subscription.planVersion} now. Only published plans are offered.`}
+            : `On ${subscription.planCode} now. Only published plans are offered.`}
         >
           <div className="stack" style={{ gap: 8 }}>
             {/* A native select cannot hold a search, so it sits above — see planOptions. */}
@@ -2053,12 +2043,12 @@ function ChangePlan({ open, schoolId, subscription, timeZone, onClose, onChanged
               value={picked} onChange={(event) => choosePlan(event.target.value)}>
               <option value="">{plans ? 'Choose a plan…' : 'Loading the plans…'}</option>
               {(plans ?? [])
-                // The version it is already on is left out: sending it is 409 PLAN_UNCHANGED.
-                .filter((one) => `${one.planCode}@${one.planVersion}` !== onNow)
+                // The plan it is already on is left out: sending it is 409 PLAN_UNCHANGED.
+                .filter((one) => one.planCode !== onNow)
                 .map((one) => (
-                  <option key={`${one.planCode}@${one.planVersion}`}
-                    value={`${one.planCode}@${one.planVersion}`}>
-                    {one.name} — {one.planCode} v{one.planVersion}
+                  <option key={one.planCode}
+                    value={one.planCode}>
+                    {one.name} — {one.planCode}
                     {sellability(one).label ? ` (${sellability(one).label})` : ''}
                   </option>
                 ))}
@@ -2158,7 +2148,7 @@ function ChangePlan({ open, schoolId, subscription, timeZone, onClose, onChanged
         {chosen && soldCycle !== chosen.billingCycle ? (
           <p className="banner" data-tone="warn">
             <strong>This is not the cadence the new plan is listed on.</strong>{' '}
-            &apos;{chosen.planCode}&apos; v{chosen.planVersion} is sold {chosen.billingCycle}, and
+            &apos;{chosen.planCode}&apos; is sold {chosen.billingCycle}, and
             this school will be billed <strong>{soldCycle}</strong>. The cadence is stored on the
             subscription, so the plan itself is unchanged.
           </p>
@@ -2635,7 +2625,7 @@ function NewSubscription({ open, schoolId, timeZone, onClose, onCreated }) {
   const [refused, setRefused] = useState(null)
   const [saving, setSaving] = useState(false)
 
-  const chosen = (plans ?? []).find((one) => `${one.planCode}@${one.planVersion}` === picked)
+  const chosen = (plans ?? []).find((one) => one.planCode === picked)
   const chosenSellability = chosen ? sellability(chosen) : null
 
   /**
@@ -2651,7 +2641,7 @@ function NewSubscription({ open, schoolId, timeZone, onClose, onCreated }) {
    */
   const choosePlan = (key) => {
     setPicked(key)
-    const plan = (plans ?? []).find((one) => `${one.planCode}@${one.planVersion}` === key)
+    const plan = (plans ?? []).find((one) => one.planCode === key)
     setPrice(plan ? String(plan.listPrice) : '')
     setMaxStudents(plan ? String(plan.maxStudents) : '')
     setMaxUsers(plan ? String(plan.maxUsers) : '')
@@ -2689,7 +2679,7 @@ function NewSubscription({ open, schoolId, timeZone, onClose, onCreated }) {
   // BUILT AT RENDER so the pane beside the form shows the payload as it is typed. submit()
   // sends exactly this object.
   const body = (() => {
-    const out = { planCode: chosen?.planCode, planVersion: chosen?.planVersion }
+    const out = { planCode: chosen?.planCode }
     if (trial) out.trial = true
     // An empty box means "charge the plan's list price". Sending 0 would mean free.
     if (price.trim()) out.contractedPrice = Number(price)
@@ -2797,10 +2787,10 @@ function NewSubscription({ open, schoolId, timeZone, onClose, onCreated }) {
               <option value="">{plans ? 'Choose a plan…' : 'Loading the plans…'}</option>
               {(plans ?? []).map((one) => (
                 <option
-                  key={`${one.planCode}@${one.planVersion}`}
-                  value={`${one.planCode}@${one.planVersion}`}
+                  key={one.planCode}
+                  value={one.planCode}
                 >
-                  {one.name} — {one.planCode} v{one.planVersion}
+                  {one.name} — {one.planCode}
                   {/* What the API would actually do, not `sellable` — which is false for a
                       private plan this endpoint sells happily. See sellability(). */}
                   {sellability(one).label ? ` (${sellability(one).label})` : ''}
@@ -2913,7 +2903,7 @@ function NewSubscription({ open, schoolId, timeZone, onClose, onCreated }) {
         {chosen && soldCycle !== chosen.billingCycle ? (
           <p className="banner" data-tone="warn">
             <strong>This is not the cadence the plan is listed on.</strong>{' '}
-            &apos;{chosen.planCode}&apos; v{chosen.planVersion} is sold {chosen.billingCycle}, and
+            &apos;{chosen.planCode}&apos; is sold {chosen.billingCycle}, and
             this school will be billed <strong>{soldCycle}</strong> at{' '}
             {price.trim() ? money(Number(price), chosen.currencyCode) : 'the price above'} per
             period. The cycle is stored on the subscription, so the plan itself is unchanged.

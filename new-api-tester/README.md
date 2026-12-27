@@ -344,17 +344,17 @@ against what is included — and that reads down a card far better than across a
 the price and the feature count end up columns apart. It is also what a catalogue looks like
 everywhere else, which is worth something on a screen meant to be read quickly.
 
-**One card per version, not per plan.** `PREMIUM v1` and `v2` are two documents with two prices
-and a school is on exactly one of them, so collapsing them would hide the thing somebody opened
-the catalogue to see.
+**One card per plan, keyed by code.** One code is one document with one price, and a school is
+on exactly one of them. Two plans may share a name — the code is what tells them apart, so it is
+on every card.
 
 **`sellable` is three facts at once** — published, on the public list, inside its selling window
 — so every card that cannot be sold says *which* one is missing rather than showing a bare
 `false`. That reason has one definition, in `planFacts.js`, used by both plan screens: two
 screens disagreeing about why a plan is unsellable would be worse than neither saying.
 
-A version's own page is `/platform-plans/catalogue/PREMIUM@2` — code and version, because that is
-how every plan URL names a plan. They are joined with `@` so it stays one route parameter.
+A plan's own page is `/platform-plans/catalogue/PREMIUM` — the code, because that is how every
+plan URL names a plan. A plan at a new price is a new code, with a page of its own.
 
 **A draft and a published plan are almost different screens**, and that is the API's doing:
 publishing is a one-way door. A school can be on the plan within the minute, so editing what they

@@ -15,6 +15,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -134,14 +135,14 @@ class ListSubscriptionsTest {
 
     /** Every field null — the bare {@code GET} with no parameters at all. */
     private static SubscriptionSearchRequest empty() {
-        return new SubscriptionSearchRequest(null, null, null, null, null, null,
+        return new SubscriptionSearchRequest(null, null, null, null, null,
                 null, null, null, null, null, null, null);
     }
 
     private static SubscriptionSearchRequest with(String planCode, Integer page, Integer size,
             String sort, Instant startFrom, Instant startTo, Instant endFrom, Instant endTo) {
 
-        return new SubscriptionSearchRequest(null, null, planCode, null, null, null,
+        return new SubscriptionSearchRequest(null, null, planCode, null, null,
                 startFrom, startTo, endFrom, endTo, page, size, sort);
     }
 
@@ -151,7 +152,6 @@ class ListSubscriptionsTest {
         row.setSchoolId(SCHOOL_ID);
         row.setSubscriptionNo(number);
         row.setPlanDefinitionDocsId(planId);
-        row.setPlanVersion(1);
         row.setStatus(SubscriptionStatus.ACTIVE);
         row.setBillingCycle(BillingCycle.MONTHLY);
         row.setCurrentPeriodStart(Instant.parse("2026-04-01T00:00:00Z"));
@@ -167,7 +167,6 @@ class ListSubscriptionsTest {
         plan.setId(id);
         plan.setPlanCode(code);
         plan.setName(name);
-        plan.setPlanVersion(1);
         return plan;
     }
 
@@ -299,23 +298,22 @@ class ListSubscriptionsTest {
 
             verify(schoolSubscription).search(eq(SCHOOL_ID), any(), planIdsFiltered.capture(), any());
             assertThat(planIdsFiltered.getValue()).isNull();
-            verify(planDefinition, never()).findByPlanCodeOrderByPlanVersionDesc(anyString());
+            verify(planDefinition, never()).findByPlanCode(anyString());
         }
 
         @Test
-        @DisplayName("a code resolves to the ids of its versions")
-        void codeResolvesToVersionIds() {
+        @DisplayName("a code resolves to the id of its plan")
+        void codeResolvesToPlanId() {
             schoolExists();
             pageContains();
-            when(planDefinition.findByPlanCodeOrderByPlanVersionDesc("PREMIUM"))
-                    .thenReturn(List.of(plan(PLAN_A, "PREMIUM", "Premium"),
-                            plan(PLAN_B, "PREMIUM", "Premium")));
+            when(planDefinition.findByPlanCode("PREMIUM"))
+                    .thenReturn(Optional.of(plan(PLAN_A, "PREMIUM", "Premium")));
 
             service.listSubscriptions(SCHOOL_ID,
                     with("PREMIUM", null, null, null, null, null, null, null));
 
             verify(schoolSubscription).search(eq(SCHOOL_ID), any(), planIdsFiltered.capture(), any());
-            assertThat(planIdsFiltered.getValue()).containsExactlyInAnyOrder(PLAN_A, PLAN_B);
+            assertThat(planIdsFiltered.getValue()).containsExactly(PLAN_A);
         }
 
         @Test
@@ -323,13 +321,13 @@ class ListSubscriptionsTest {
         void codeIsNormalised() {
             schoolExists();
             pageContains();
-            when(planDefinition.findByPlanCodeOrderByPlanVersionDesc("PREMIUM_PLUS"))
-                    .thenReturn(List.of());
+            when(planDefinition.findByPlanCode("PREMIUM_PLUS"))
+                    .thenReturn(Optional.empty());
 
             service.listSubscriptions(SCHOOL_ID,
                     with("  premium-plus ", null, null, null, null, null, null, null));
 
-            verify(planDefinition).findByPlanCodeOrderByPlanVersionDesc("PREMIUM_PLUS");
+            verify(planDefinition).findByPlanCode("PREMIUM_PLUS");
         }
 
         /**
@@ -342,8 +340,8 @@ class ListSubscriptionsTest {
         void unmatchedCodePassesEmptyNotNull() {
             schoolExists();
             pageContains();
-            when(planDefinition.findByPlanCodeOrderByPlanVersionDesc("NOPE"))
-                    .thenReturn(List.of());
+            when(planDefinition.findByPlanCode("NOPE"))
+                    .thenReturn(Optional.empty());
 
             service.listSubscriptions(SCHOOL_ID,
                     with("NOPE", null, null, null, null, null, null, null));

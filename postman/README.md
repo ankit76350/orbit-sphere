@@ -143,7 +143,6 @@ hand.
 | `createdSubdomain` | a successful create, **and Change Subdomain** | case 05, duplicate; the `X-School-Subdomain` header on every school-surface request |
 | `academicYearName` | a successful Create Academic Year | every `/academic-years/{name}` URL, holidays included |
 | `planCode` | a successful Create Plan Draft | every `/platform/plans/{code}` URL |
-| `planVersion` | a successful Create Plan Draft | every `/versions/{version}` URL |
 | `subscriptionNo` | a successful Create Subscription | `Get Subscription History` |
 | `schoolClassId` | a successful **Create Class** | every `/classes/{id}` URL, sections included |
 | `sectionNo` | set by hand — a section has no id to capture | `Get Section`. Defaults to `A`; change it to read another. |
@@ -538,9 +537,9 @@ a collection full of 404s is worse than a short honest one.
 The two reads still missing are **G3** (is this subdomain free?) and **G11** (the calendar as a
 file).
 
-**Plans is 22 of 71 — the entire plan catalogue except versioning (#5), the subscription
-lifecycle, and five reads.** Create a draft, edit it, set its features, publish it, list it
-publicly, retire it; and read it three ways. On the subscription side: create, edit, change plan,
+**Plans is 21 of 69 — the entire plan catalogue, the subscription lifecycle, and five reads.**
+Create a draft, edit it, set its features, publish it, list it publicly, retire it; and read it
+two ways. On the subscription side: create, edit, change plan,
 renew, suspend, resume, cancel, plus one school's subscriptions, one subscription's history, and
 **every school's subscriptions in one list** — the only request in the collection that names no
 school at all. The whole module plan lives in
@@ -617,7 +616,7 @@ finished is waiting only on a subscription, so Create Subscription activates it 
 `nextStep`. Run it against a school whose provisioning is *not* finished and the subscription is
 still created, the school stays `PROVISIONING`, and `nextStep` names what is missing.
 
-- **Three fields is the ordinary request** — the plan's code and version, and
+- **Two fields is the ordinary request** — the plan's code and
   `currentPeriodStart`. Price, currency and cycle come from the plan; the period end is derived
   from the cadence. **The start used to default to today and no longer does**: it is the anchor the
   end is measured from, and on a yearly sale it fixes which day the school is billed on for as long
@@ -709,7 +708,7 @@ starts the next period only when somebody calls it, which nothing does on a sche
 just lapses and the status stays put, and a screen trusting `status` alone would show a school as
 paying months after it ran out.
 
-**Change Plan (#16)** moves a school onto a different plan, or a newer version of its own. It is
+**Change Plan (#16)** moves a school onto a different plan. It is
 **immediate** — there is no timing field, because a subscription holds one plan rather than a
 current and a pending one — and it **writes two rows**: the row being left is closed
 (`current` = false, its period trimmed to the day of the change) and a new one opens on the new
@@ -737,7 +736,7 @@ plan's terms with a `subscriptionNo` of its own.
 **Renew Subscription (#17)** starts the next billing period. Normally the nightly job would call
 it; an operator calls it by hand when something went wrong. **Nothing calls it on a schedule yet.**
 
-- **The ordinary renewal has no body at all.** The plan, version, price, currency, both ceilings,
+- **The ordinary renewal has no body at all.** The plan, price, currency, both ceilings,
   the cycle,
   `autoRenew` and the billing customer reference all carry across **untouched** — negotiated ones
   included, because nobody agreed to renegotiate anything by renewing. That is the opposite of
@@ -844,11 +843,13 @@ caller that forgets the top-level `active` flag still gets the right answer.
 `includedInPlan` stays true. That is the case a module reading the plan's features directly would
 get wrong, which is the whole reason #34 exists.
 
-## Plan catalogue: nine endpoints, and #5 is the one that is missing
+## Plan catalogue: eight endpoints, and a plan is its code
 
-`POST /platform/plans/drafts` always creates a **`DRAFT` at version 1 that is not publicly
-available** — `status`, `planVersion` and `publiclyAvailable` are not on the request, so sending
-them does nothing. Everything except #5, a new version of a published plan, is built.
+`POST /platform/plans/drafts` always creates a **`DRAFT` that is not publicly available** —
+`status` and `publiclyAvailable` are not on the request, so sending them does nothing. A plan is
+its `planCode` and nothing else: one code is one document, and a published plan's price is
+changed by making a **new plan with a new code** — the name may be the same. There is no plan
+version, and no "new version" endpoint.
 
 Two things that will bite while testing:
 
@@ -856,10 +857,9 @@ Two things that will bite while testing:
 Availability → Retire Plan.** Publishing refuses a plan with no features, and retiring blocks
 availability afterwards — which is why Retire is last in the folder.
 
-**List Plan Versions (#9) will show one version per plan** until #5 is built — nothing in the API
-creates a second version. Its `schoolsOnThisVersion` is 0 everywhere for the same kind of reason:
-nothing had created a subscription when it was written. #13 does now, so the count moves once a
-school is put on a version.
+**Get Plan (#10) carries `schoolsOnThisPlan`** — every subscription that points at the plan,
+closed ones included — and its `note` says which of the two it is: no school has ever been on it,
+or N subscription(s) point at it. #13 moves the count the moment a school is put on a plan.
 
 **List Plans (#8) is the broader read.** Every parameter is optional, and the saved request sends
 `page` and `size` with the rest present but **disabled**, so you can tick one on rather than
@@ -870,11 +870,10 @@ public list, and inside the selling window. Every plan response reports `sellabl
 of the three is missing.
 
 - **Publishing cannot be undone, and there is no way back.** #2 and #3 refuse the plan
-  afterwards, there is no unpublish, and **#5 (new version) is deferred by decision** — so a
-  published plan's price can never be changed by anything that exists. The `409` messages tell
-  you to "make a new version", which is #5; that advice cannot be followed yet. Put
-  `{{$timestamp}}` in the **name** if you are going to run this repeatedly, since the code is
-  derived from the name.
+  afterwards and there is no unpublish — a published plan's price is never changed in place. The
+  `409` messages tell you to "make a new plan with a new code instead; the name can stay the
+  same", which is Create Plan Draft again with a `planCode` of your own. Put `{{$timestamp}}` in
+  the **name** if you are going to run this repeatedly, since the code is derived from the name.
 - **A published plan is not yet sellable.** `publiclyAvailable` stays false until #7, which is
   not built, so `sellable` is always false today.
 - **Nothing can be deleted, but a plan can be retired (#6).** That is the only way to take a
@@ -885,8 +884,7 @@ of the three is missing.
 - **`featureCount` is always 0.** Features come from #3, which is not built. `sellable` is
   therefore always `false`.
 
-Create Plan Draft saves `planCode` and `planVersion`, which is what the `PATCH` URL uses — run
-it first.
+Create Plan Draft saves `planCode`, which is what every later plan URL uses — run it first.
 
 ## List Schools (G1) is the first read
 

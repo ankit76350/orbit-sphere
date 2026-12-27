@@ -59,7 +59,7 @@ export default function PlanFeaturesDialog({ plan, onClose }) {
           overagePolicy: limit == null ? null : one.overagePolicy,
         }
       })
-    dispatch(setFeatures({ code: plan.planCode, version: plan.planVersion, features }))
+    dispatch(setFeatures({ code: plan.planCode, features }))
   }
 
   return (
@@ -69,7 +69,7 @@ export default function PlanFeaturesDialog({ plan, onClose }) {
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gray-50 text-gray-600"><ListChecks size={18} /></span>
           <div className="min-w-0 flex-1">
             <h2 id="plan-features-title" className="text-lg font-semibold">What this plan includes</h2>
-            <p className="text-sm text-gray-600">{plan.planCode} · version {plan.planVersion}. Tick a feature to include it. A plan with none cannot be published.</p>
+            <p className="text-sm text-gray-600">{plan.planCode}. Tick a feature to include it. A plan with none cannot be published.</p>
           </div>
           <button type="button" onClick={onClose} className="grid size-8 place-items-center rounded-lg text-gray-400 hover:bg-gray-50 hover:text-gray-900" aria-label="Close"><X size={18} /></button>
         </div>

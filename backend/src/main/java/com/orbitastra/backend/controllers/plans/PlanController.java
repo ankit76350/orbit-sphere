@@ -25,7 +25,6 @@ import com.orbitastra.backend.dto.plans.plandefinition.request.PlanPublishReques
 import com.orbitastra.backend.dto.plans.plandefinition.response.PlanResponse;
 import com.orbitastra.backend.dto.plans.plandefinition.request.PlanSearchRequest;
 import com.orbitastra.backend.dto.plans.plandefinition.response.PlanSummaryResponse;
-import com.orbitastra.backend.dto.plans.plandefinition.response.PlanVersionHistoryResponse;
 import com.orbitastra.backend.models.plans.enums.PlanStatus;
 import com.orbitastra.backend.services.plans.PlanDefinitionService;
 
@@ -41,10 +40,10 @@ import lombok.RequiredArgsConstructor;
  * do not exist on the school surface at all, and there is no request a school can send that
  * reaches them.
  *
- * <p><b>A plan version is addressed by code and version</b>, not by id — {@code
- * /platform/plans/PREMIUM/versions/2}. That pair is the plan's business identity: it is what
- * {@code SchoolSubscription} stores, and it is what somebody means when they say "the school is
- * on Premium v2".
+ * <p><b>A plan is addressed by its code</b>, not by id — {@code /platform/plans/PREMIUM}. The
+ * code is the plan's business identity: one code, one document, and it is what somebody means
+ * when they say "the school is on Premium". There is no version number. A plan that needs a new
+ * price is a new plan with a new code, and the name may be the same.
  *
  * <p>There is no {@code DELETE}. A plan that was ever published may be on a school's
  * subscription, and removing it would leave that subscription pointing at nothing. #6 retires a
@@ -60,8 +59,8 @@ public class PlanController {
     /**
      * Creates a new plan.
      *
-     * <p>The plan starts as {@code DRAFT}, version 1, and is not publicly available.
-     * The request does not include status, version, or public availability because these
+     * <p>The plan starts as {@code DRAFT} and is not publicly available.
+     * The request does not include status or public availability because these
      * values are set automatically.
      *
      * <p>The plan starts with no features. Use #3 to add features.
@@ -69,38 +68,37 @@ public class PlanController {
      * <p>The {@code /drafts} path makes it clear that this endpoint creates a draft,
      * not a plan that is ready for sale.
      *
-     * <p>After creation, the plan is identified by its code and version.
+     * <p>After creation, the plan is identified by its code.
      */
     @PostMapping("/drafts")
     public ResponseEntity<PlanResponse> createDraft(@Valid @RequestBody PlanCreateRequest request) {
         PlanResponse response = planDefinitionService.createDraft(request);
 
         return ResponseEntity
-                .created(URI.create("/platform/plans/" + response.planCode() + "/versions/"
-                        + response.planVersion()))
+                .created(URI.create("/platform/plans/" + response.planCode()))
                 .body(response);
     }
 
     /**
      * Updates the details of a draft plan.
      *
-     * <p>Published plans cannot be changed. If changes are needed, #5 creates a new draft version.
+     * <p>Published plans cannot be changed. If changes are needed, make a new plan with a new
+     * code; the name may stay the same.
      *
      * <p>Only the provided fields are updated. A {@code null} value keeps the current value, while
      * {@code ""} clears the description.
      *
      * <p>The start and end dates are updated together.
      *
-     * <p>The plan code, version, status, public availability, and features cannot be changed here.
+     * <p>The plan code, status, public availability, and features cannot be changed here.
      * Use #3, #4, and #7 for those changes.
      */
-    @PatchMapping("/{code}/versions/{version}")
+    @PatchMapping("/{code}")
     public ResponseEntity<PlanResponse> updateDraft(
             @PathVariable String code,
-            @PathVariable Integer version,
             @Valid @RequestBody PlanDraftUpdateRequest request) {
 
-        return ResponseEntity.ok(planDefinitionService.updateDraft(code, version, request));
+        return ResponseEntity.ok(planDefinitionService.updateDraft(code, request));
     }
 
     /**
@@ -116,35 +114,33 @@ public class PlanController {
      *
      * <p>Refused unless the plan is a {@code DRAFT}: features are what a school is buying.
      */
-    @PutMapping("/{code}/versions/{version}/features")
+    @PutMapping("/{code}/features")
     public ResponseEntity<PlanFeatureListResponse> replaceFeatures(
             @PathVariable String code,
-            @PathVariable Integer version,
             @Valid @RequestBody PlanFeatureListRequest request) {
 
         return ResponseEntity.ok(
-                planDefinitionService.replaceFeatures(code, version, request.features()));
+                planDefinitionService.replaceFeatures(code, request.features()));
     }
 
     /**
      * Endpoint #4 — turns a draft into a plan schools can buy.
      *
-     * <p><b>A one-way door.</b> From here the version can never be edited: #2 and #3 refuse
+     * <p><b>A one-way door.</b> From here the plan can never be edited: #2 and #3 refuse
      * anything that is not a draft, and there is no unpublish. To change the price, make a new
-     * version with #5 — the schools on this one keep what they bought.
+     * plan with a new code — the schools on this one keep what they bought.
      *
      * <p>Takes no body. Refused if the plan has no features, or if its selling window has
      * already closed, because neither could ever be bought.
      *
      * <p>Publishing does not put the plan on the public list; that is #7.
      */
-    @PostMapping("/{code}/versions/{version}/publish")
+    @PostMapping("/{code}/publish")
     public ResponseEntity<PlanResponse> publish(
             @PathVariable String code,
-            @PathVariable Integer version,
             @Valid @RequestBody(required = false) PlanPublishRequest request) {
 
-        return ResponseEntity.ok(planDefinitionService.publish(code, version, request));
+        return ResponseEntity.ok(planDefinitionService.publish(code, request));
     }
 
     /**
@@ -157,12 +153,9 @@ public class PlanController {
      *
      * <p>No body required. A retired plan cannot be restored.
      */
-    @PostMapping("/{code}/versions/{version}/retire")
-    public ResponseEntity<PlanResponse> retire(
-            @PathVariable String code,
-            @PathVariable Integer version) {
-
-        return ResponseEntity.ok(planDefinitionService.retire(code, version));
+    @PostMapping("/{code}/retire")
+    public ResponseEntity<PlanResponse> retire(@PathVariable String code) {
+        return ResponseEntity.ok(planDefinitionService.retire(code));
     }
 
     /**
@@ -178,14 +171,12 @@ public class PlanController {
      * <p>On its own it makes nothing buyable — a plan must also be {@code ACTIVE} and inside its
      * selling window. The response says which of those is still missing.
      */
-    @PatchMapping("/{code}/versions/{version}/availability")
+    @PatchMapping("/{code}/availability")
     public ResponseEntity<PlanResponse> setAvailability(
             @PathVariable String code,
-            @PathVariable Integer version,
             @Valid @RequestBody PlanAvailabilityRequest request) {
 
-        return ResponseEntity.ok(
-                planDefinitionService.setAvailability(code, version, request));
+        return ResponseEntity.ok(planDefinitionService.setAvailability(code, request));
     }
 
     /**
@@ -197,8 +188,7 @@ public class PlanController {
      *
      * <p><code>?status=ACTIVE&amp;publiclyAvailable=true&amp;search=prem&amp;page=0&amp;size=20&amp;sort=name,asc</code>
      *
-     * <p>One row per plan <b>version</b>. The default order groups them: by code, newest version
-     * of each first — the catalogue read as a menu.
+     * <p>One row per plan. The default order is by code — the catalogue read as a menu.
      *
      * <p>Read-only, so no {@code @Transactional}.
      */
@@ -222,34 +212,17 @@ public class PlanController {
     }
 
     /**
-     * Endpoint #9 — every version of one plan, newest first.
+     * Endpoint #10 — one plan, everything about it.
      *
-     * <p>Answers two questions #8 cannot: how the price moved, and whether the old versions can
-     * be forgotten. Each row carries the difference from the version before it, and how many
-     * schools are on it.
-     *
-     * <p><b>Not paged.</b> A price does not change fifty times, and a history read in pages is
-     * not a history.
-     */
-    @GetMapping("/{code}/versions")
-    public ResponseEntity<PlanVersionHistoryResponse> listVersions(@PathVariable String code) {
-        return ResponseEntity.ok(planDefinitionService.listVersions(code));
-    }
-
-    /**
-     * Endpoint #10 — one plan version, everything about it.
-     *
-     * <p>What somebody sees after picking a row out of #8 or #9: the whole document, with the
-     * feature list rather than a count of it. Each feature carries its label and description
-     * from {@code FeatureCode}, so a screen does not keep its own copy of the wording.
+     * <p>What somebody sees after picking a row out of #8: the whole document, with the
+     * feature list rather than a count of it, and how many schools are on it. Each feature
+     * carries its label and description from {@code FeatureCode}, so a screen does not keep its
+     * own copy of the wording.
      *
      * <p>No {@code nextStep} — nothing happened. That field belongs to the writes.
      */
-    @GetMapping("/{code}/versions/{version}")
-    public ResponseEntity<PlanDetailResponse> getVersion(
-            @PathVariable String code,
-            @PathVariable Integer version) {
-
-        return ResponseEntity.ok(planDefinitionService.getVersion(code, version));
+    @GetMapping("/{code}")
+    public ResponseEntity<PlanDetailResponse> getPlan(@PathVariable String code) {
+        return ResponseEntity.ok(planDefinitionService.getPlan(code));
     }
 }

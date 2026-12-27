@@ -11,7 +11,7 @@ for the two modules being worked on now.
 | Module | Plan | Built |
 |---|---|---|
 | [`core`](core/README.md) | ✅ | 3 controllers · 32 endpoints |
-| [`plans`](plans/README.md) | ✅ | 3 controllers · 22 endpoints |
+| [`plans`](plans/README.md) | ✅ | 3 controllers · 21 endpoints |
 | [`people/staff`](people/staff/README.md) | ✅ | 1 controller · 8 endpoints |
 | [`people/department`](people/department/README.md) | ✅ | 1 controller · 8 endpoints |
 | [`academics/structure`](academics/structure/README.md) | ✅ | 2 controllers · 15 endpoints |
@@ -32,7 +32,7 @@ only thing that issues that cookie now, and the web app, the API tester and Post
 
 **The web app (`web/`) started calling the API on 2026-12-26.** Endpoints it calls from a real
 screen are marked **in web** in each module's table: identity #1 to #11, #18 and #23; core G1, G2 and
-G4; plans #8 and #9.
+G4; plans #1 to #4, #8 and #10.
 
 ---
 

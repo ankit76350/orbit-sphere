@@ -28,7 +28,7 @@ public interface SchoolSubscriptionRepositoryCustom {
      * boundary rather than a filter: it is always applied, it can never be omitted, and it is
      * not something a caller sends. Putting it in the filter record would make it look optional.
      *
-     * @param planDefinitionDocsIds the plan versions the {@code planCode} filter resolved to, or
+     * @param planDefinitionDocsIds the plan id the {@code planCode} filter resolved to, or
      *                              {@code null} when no {@code planCode} was sent. An <b>empty</b>
      *                              collection means the code matched no plan, which is a filter
      *                              that matches nothing rather than no filter at all.
@@ -46,7 +46,7 @@ public interface SchoolSubscriptionRepositoryCustom {
      * {@link #search} above rather than that method taking a nullable school — a nullable tenant
      * is one {@code if} away from leaking one school's rows into another's request.
      *
-     * @param planDefinitionDocsIds the plan versions the {@code planCode} filter resolved to, or
+     * @param planDefinitionDocsIds the plan id the {@code planCode} filter resolved to, or
      *                              {@code null} when no {@code planCode} was sent. An <b>empty</b>
      *                              collection means the code matched no plan, which is a filter
      *                              that matches nothing rather than no filter at all.

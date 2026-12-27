@@ -61,7 +61,6 @@ export default function AllSubscriptions() {
   const [statuses, setStatuses] = useState([])
   const [cycles, setCycles] = useState([])
   const [planCode, setPlanCode] = useState('')
-  const [planVersion, setPlanVersion] = useState('')
   const [current, setCurrent] = useState('')
   const [autoRenew, setAutoRenew] = useState('')
   const [startFrom, setStartFrom] = useState('')
@@ -83,7 +82,6 @@ export default function AllSubscriptions() {
     if (statuses.length) out.status = statuses
     if (cycles.length) out.billingCycle = cycles
     if (planCode.trim()) out.planCode = planCode.trim()
-    if (planVersion.trim()) out.planVersion = planVersion.trim()
     if (current) out.current = current
     if (autoRenew) out.autoRenew = autoRenew
     if (startFrom) out.startDateFrom = startOfDay(startFrom)
@@ -92,7 +90,7 @@ export default function AllSubscriptions() {
     if (endTo) out.endDateTo = endOfDay(endTo)
     if (sort) out.sort = sort
     return out
-  }, [page, size, statuses, cycles, planCode, planVersion, current, autoRenew,
+  }, [page, size, statuses, cycles, planCode, current, autoRenew,
     startFrom, startTo, endFrom, endTo, sort])
 
   const load = useCallback(async () => {
@@ -183,9 +181,6 @@ export default function AllSubscriptions() {
           <div className="field-grid">
             <Field label="Plan code" hint="Exact, and normalised — premium-plus finds PREMIUM_PLUS. A code matching nothing gives an empty page.">
               <Input value={planCode} onChange={(e) => { setPlanCode(e.target.value); setPage(0) }} placeholder="PREMIUM" />
-            </Field>
-            <Field label="Plan version" hint="Only means something beside a plan code.">
-              <Input value={planVersion} onChange={(e) => { setPlanVersion(e.target.value); setPage(0) }} placeholder="1" />
             </Field>
             <Field label="Current" hint="true is one row per school — the `who is on what` view. Not the API's default.">
               <Select label="Current" value={current}
@@ -305,7 +300,6 @@ export default function AllSubscriptions() {
           <div className="stack" style={{ padding: '10px 12px', gap: 6 }}>
             <span>
               <strong>{row.planCode ?? '—'}</strong>
-              {row.planVersion ? ` v${row.planVersion}` : ''}
               {row.planName ? ` · ${row.planName}` : ''}
               {row.planCode === null
                 ? ' · the plan this points at has been deleted, so its name cannot be shown'

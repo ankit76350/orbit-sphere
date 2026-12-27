@@ -8,10 +8,10 @@ import com.orbitastra.backend.models.plans.enums.BillingCycle;
 import com.orbitastra.backend.models.plans.enums.PlanStatus;
 
 /**
- * One plan version as it appears in the catalogue list. Endpoint #8.
+ * One plan as it appears in the catalogue list. Endpoint #8.
  *
  * <p>A summary. A list is read to find a plan, not to work on one, so the features themselves are
- * a count here and #10 returns them in full once somebody has picked a version.
+ * a count here and #10 returns them in full once somebody has picked a plan.
  *
  * <p>{@code sellable} is the field the list exists for: an operator scanning the catalogue is
  * usually asking which of these a school can actually buy right now. It comes from
@@ -21,7 +21,6 @@ import com.orbitastra.backend.models.plans.enums.PlanStatus;
 public record PlanSummaryResponse(
         String planId,
         String planCode,
-        Integer planVersion,
         String name,
         PlanStatus status,
         BillingCycle billingCycle,
@@ -40,7 +39,6 @@ public record PlanSummaryResponse(
         return new PlanSummaryResponse(
                 plan.getId(),
                 plan.getPlanCode(),
-                plan.getPlanVersion(),
                 plan.getName(),
                 plan.getStatus(),
                 plan.getBillingCycle(),

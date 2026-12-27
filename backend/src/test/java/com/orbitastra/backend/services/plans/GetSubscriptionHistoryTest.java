@@ -115,7 +115,6 @@ class GetSubscriptionHistoryTest {
         PlanDefinition p = new PlanDefinition();
         p.setId(id);
         p.setPlanCode(code);
-        p.setPlanVersion(1);
         p.setName("Plan " + code);
         return p;
     }
@@ -434,7 +433,6 @@ class GetSubscriptionHistoryTest {
         assertThat(entry.previousPlanCode()).isEqualTo("OLD");
         assertThat(entry.newPlanCode()).isEqualTo("NEW");
         assertThat(entry.previousPlanName()).isEqualTo("Plan OLD");
-        assertThat(entry.newPlanVersion()).isEqualTo(1);
     }
 
     @Test

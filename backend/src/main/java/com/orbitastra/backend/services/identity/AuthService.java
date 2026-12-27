@@ -1044,7 +1044,7 @@ public class AuthService {
                             + "possible yet.");
         }
 
-        //! Step 4 - the trial plan from the server settings: its newest published version
+        //! Step 4 - the trial plan from the server settings, which has to be published
         log.info("[setupSchool] Step 2: Finding the trial plan '{}'", trialPlanCode);
         if (trialPlanCode == null || trialPlanCode.isBlank()) {
             throw ApiException.conflict("TRIAL_PLAN_NOT_SET",
@@ -1052,12 +1052,11 @@ public class AuthService {
                             + "app.signup.trial-plan-code to a published plan.");
         }
         // TODO: read plan definitions
-        PlanDefinition trialPlan = plans.findByPlanCodeOrderByPlanVersionDesc(trialPlanCode.trim()).stream()
+        PlanDefinition trialPlan = plans.findByPlanCode(trialPlanCode.trim())
                 .filter(plan -> plan.getStatus() == PlanStatus.ACTIVE)
-                .findFirst()
                 .orElseThrow(() -> ApiException.conflict("TRIAL_PLAN_NOT_SET",
                         "New schools cannot be set up yet: the trial plan '" + trialPlanCode
-                                + "' has no published version."));
+                                + "' does not exist or is not published."));
 
         //! Step 5 - the owner's phone, for the school and their Staff record: the account's, or the
         //! one given here when the account has none
@@ -1096,10 +1095,10 @@ public class AuthService {
 
         //! Step 8 - a free trial, the same as plans #13. With setup complete, this makes the school
         //! ACTIVE, so the owner can work at once.
-        log.info("[setupSchool] Step 5: Starting a {}-day trial of {} v{}", trialDays,
-                trialPlan.getPlanCode(), trialPlan.getPlanVersion());
+        log.info("[setupSchool] Step 5: Starting a {}-day trial of {}", trialDays,
+                trialPlan.getPlanCode());
         subscriptions.createSubscription(schoolId, new SubscriptionCreateRequest(
-                trialPlan.getPlanCode(), trialPlan.getPlanVersion(), true, BillingCycle.CUSTOM,
+                trialPlan.getPlanCode(), true, BillingCycle.CUSTOM,
                 now, now.plus(Duration.ofDays(trialDays)), false, BigDecimal.ZERO, null, null,
                 null, "Free trial from school setup"));
 

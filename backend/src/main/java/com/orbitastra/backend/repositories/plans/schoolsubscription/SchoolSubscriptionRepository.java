@@ -42,16 +42,14 @@ public interface SchoolSubscriptionRepository extends MongoRepository<SchoolSubs
     Optional<SchoolSubscription> findBySchoolIdAndId(String schoolId, String id);
 
     /**
-     * How many schools are on one plan version.
+     * How many schools are on one plan.
      *
-     * <p>Backed by {@code subscription_plan_version_idx}. A plan version is its own document, so
-     * its id alone identifies the version — the stored {@code planVersion} is a convenience for
-     * reading a subscription, not part of the link.
+     * <p>Backed by {@code subscription_plan_idx}. The plan's document id is the whole link.
      *
      * <p>Counts <b>every</b> subscription pointing at it, including cancelled and expired ones.
-     * That is deliberate for the version history: "nobody is on it now" and "nobody ever was"
-     * are different answers to "can this version be retired", and the second is the one that
-     * says the version can be forgotten.
+     * That is deliberate for the plan detail: "nobody is on it now" and "nobody ever was"
+     * are different answers to "can this plan be retired", and the second is the one that
+     * says the plan can be forgotten.
      */
     long countByPlanDefinitionDocsId(String planDefinitionDocsId);
 }

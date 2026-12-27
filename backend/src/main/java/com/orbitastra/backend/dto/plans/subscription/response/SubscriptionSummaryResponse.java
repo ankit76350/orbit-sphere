@@ -27,9 +27,9 @@ import com.orbitastra.backend.models.plans.enums.SubscriptionStatus;
  *
  * <h2>The plan is named, not just linked</h2>
  *
- * <p>{@code planCode}, {@code planVersion} and {@code planName} come from the plan version the
+ * <p>{@code planCode} and {@code planName} come from the plan the
  * row points at. A history of {@code planDefinitionDocsId} values is unreadable — nobody can
- * tell from a Mongo id whether a school was on Premium v1 or Standard v3, which is the only
+ * tell from a Mongo id whether a school was on Premium or Standard, which is the only
  * question a history is opened to answer.
  *
  * <p>The plans behind a page are fetched in <b>one</b> query and handed in, so a page of twenty
@@ -49,7 +49,6 @@ public record SubscriptionSummaryResponse(
         String subscriptionId,
         String subscriptionNo,
         String planCode,
-        Integer planVersion,
         String planName,
         SubscriptionStatus status,
         BillingCycle billingCycle,
@@ -79,7 +78,6 @@ public record SubscriptionSummaryResponse(
                 subscription.getId(),
                 subscription.getSubscriptionNo(),
                 plan == null ? null : plan.getPlanCode(),
-                subscription.getPlanVersion(),
                 plan == null ? null : plan.getName(),
                 subscription.getStatus(),
                 subscription.getBillingCycle(),

@@ -713,11 +713,6 @@ button.endpoint-tag:hover .endpoint-tag-name[data-look='danger'] { color: var(--
   letter-spacing: 0.02em; color: var(--ink-muted);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.plan-card-version {
-  flex-shrink: 0; padding: 1px 6px; border-radius: 999px;
-  background: var(--surface-sunken); color: var(--ink-2);
-  font-size: 9.5px; font-weight: 700;
-}
 .plan-card-name { font-size: 15px; font-weight: 700; color: var(--ink); line-height: 1.25; }
 
 .plan-card-price { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }

@@ -163,7 +163,7 @@ export default function Subscription() {
             </div>
             <div>
               <span className="dl-term">Plan</span>
-              <span className="dl-value">{bill.planName} · version {bill.planVersion}</span>
+              <span className="dl-value">{bill.planName}</span>
             </div>
             <div>
               <span className="dl-term">Price</span>

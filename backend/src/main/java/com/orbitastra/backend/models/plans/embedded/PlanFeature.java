@@ -29,7 +29,7 @@ import lombok.NoArgsConstructor;
  * <p><b>{@code usageMetric} is copied from the feature, never sent by a caller.</b> Each
  * {@link FeatureCode} declares what it is measured in, so "student management limited to 2000
  * gigabytes" cannot be written down. It is <b>stored</b> rather than derived on read, because a
- * published plan version is immutable: if the enum's metric for a feature were ever changed, a
+ * published plan is immutable: if the enum's metric for a feature were ever changed, a
  * plan sold last year must keep meaning what it meant when it was sold.
  */
 @Data

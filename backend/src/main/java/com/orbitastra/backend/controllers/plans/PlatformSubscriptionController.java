@@ -47,7 +47,7 @@ import lombok.RequiredArgsConstructor;
  * caller should only ever be able to reach the school they are entitled to.
  *
  * <p>A separate controller from [`PlanController`] because these are separate resources with
- * separate lifecycles: a plan version is platform configuration shared by everybody, a
+ * separate lifecycles: a plan is platform configuration shared by everybody, a
  * subscription belongs to one school. They sit in the same module because the money only makes
  * sense with both.
  *
@@ -284,7 +284,7 @@ public class PlatformSubscriptionController {
      * ?page=0&amp;size=20                     the first page, twenty rows
      * ?status=CANCELLED&amp;status=EXPIRED     the finished ones
      * ?status=TRIAL                        trials — there is no `trial` field to filter on
-     * ?planCode=PREMIUM&amp;planVersion=2      one version of one plan
+     * ?planCode=PREMIUM                    one plan
      * ?current=false                       the closed rows, without the live one
      * ?startDateFrom=2026-04-01T00:00:00Z  periods that began in this academic year
      * ?sort=currentPeriodEnd,asc           oldest ending first
@@ -298,7 +298,6 @@ public class PlatformSubscriptionController {
             @RequestParam(required = false) List<SubscriptionStatus> status,
             @RequestParam(required = false) List<BillingCycle> billingCycle,
             @RequestParam(required = false) String planCode,
-            @RequestParam(required = false) Integer planVersion,
             @RequestParam(required = false) Boolean autoRenew,
             @RequestParam(required = false) Boolean current,
             @RequestParam(required = false) Instant startDateFrom,
@@ -313,7 +312,7 @@ public class PlatformSubscriptionController {
         // date that is not an instant comes back through the type-mismatch handler naming the
         // parameter and what it accepts — the same reasoning as #8's list.
         SubscriptionSearchRequest request = new SubscriptionSearchRequest(
-                status, billingCycle, planCode, planVersion, autoRenew, current,
+                status, billingCycle, planCode, autoRenew, current,
                 startDateFrom, startDateTo, endDateFrom, endDateTo, page, size, sort);
 
         return ResponseEntity.ok(subscriptionService.listSubscriptions(schoolId, request));
@@ -443,7 +442,6 @@ public class PlatformSubscriptionController {
             @RequestParam(required = false) List<SubscriptionStatus> status,
             @RequestParam(required = false) List<BillingCycle> billingCycle,
             @RequestParam(required = false) String planCode,
-            @RequestParam(required = false) Integer planVersion,
             @RequestParam(required = false) Boolean autoRenew,
             @RequestParam(required = false) Boolean current,
             @RequestParam(required = false) Instant startDateFrom,
@@ -458,7 +456,7 @@ public class PlatformSubscriptionController {
         // date that is not an instant comes back through the type-mismatch handler naming the
         // parameter and what it accepts — the same reasoning as #28's list.
         PlatformSubscriptionSearchRequest request = new PlatformSubscriptionSearchRequest(
-                status, billingCycle, planCode, planVersion, autoRenew, current,
+                status, billingCycle, planCode, autoRenew, current,
                 startDateFrom, startDateTo, endDateFrom, endDateTo, page, size, sort);
 
         return ResponseEntity.ok(subscriptionService.listAllSubscriptions(request));

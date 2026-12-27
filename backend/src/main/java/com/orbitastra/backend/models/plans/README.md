@@ -8,7 +8,7 @@ school's operational finance and student-fee modules.
 ```text
 PlanDefinition (platform level)
   |
-  | PlanDefinition.id + planVersion
+  | PlanDefinition.id
   v
 SchoolSubscription (school owned)
   |
@@ -26,12 +26,12 @@ configuration. Every other top-level document extends `SchoolBase`.
 
 ## PlanDefinition — `plan_definitions`
 
-Represents one immutable version of a public or private SaaS plan.
+Represents one immutable public or private SaaS plan. **One code, one document**: there is no
+version number, and a plan that needs a new price is a new plan with a new code.
 
 | Field | Meaning and mapping |
 |---|---|
-| `planCode` | Stable plan family key such as `PREMIUM`. |
-| `planVersion` | Version within that plan family. |
+| `planCode` | The plan's identity, such as `PREMIUM`. Unique (`plan_code_uniq`), derived from the name at create, never changes. Two plans may share a `name`; they never share a code. |
 | `name` | Display name. |
 | `description` | Plan description. |
 | `status` | Draft, active, or retired publication state. |
@@ -40,23 +40,33 @@ Represents one immutable version of a public or private SaaS plan.
 | `currencyCode` | ISO 4217 currency code such as `INR`. |
 | `maxStudents` | Default active-student capacity. |
 | `maxUsers` | Default active-user capacity. |
-| `effectiveFrom` | First date/time when this version may be sold. |
-| `effectiveUntil` | Last date/time when this version may be sold. |
+| `effectiveFrom` | First date/time when this plan may be sold. |
+| `effectiveUntil` | Last date/time when this plan may be sold. |
 | `publiclyAvailable` | Whether schools can select the plan without a private quotation. |
 | `features` | Embedded PlanFeature feature access. Set as a whole list by the API, never one at a time — a plan is priced as a set. |
 
-`effectiveFrom` and `effectiveUntil` belong to the plan version. They do not
-represent a school's current subscription period.
+`effectiveFrom` and `effectiveUntil` belong to the plan. They do not represent a
+school's current subscription period.
 
-Published versions should be treated as immutable. A material price, capacity,
-or feature change creates:
+A published plan is immutable. A material price, capacity or feature change is a
+**new plan with a new code**, and the name may be the same:
 
 ```text
-planCode = PREMIUM
-planVersion = 2
+planCode = PREMIUM        name = Premium   listPrice = 49999   status = RETIRED
+planCode = PREMIUM_2027   name = Premium   listPrice = 54999   status = ACTIVE
 ```
 
-Existing subscriptions continue to reference their contracted version.
+Existing subscriptions continue to reference the plan they contracted, by
+`planDefinitionDocsId`, and the old plan is retired when it stops being sold.
+
+**The plan version was removed on 2026-12-27.** Until then a plan was keyed by
+`planCode` + `planVersion`, every URL and lookup carried both, and the second key
+was always `1` because nothing ever made a version 2. One code already identified
+the plan, so the version went. The unique index is now `plan_code_uniq` on
+`{planCode: 1}`; it replaced `plan_code_version_uniq` on the pair, and **the old
+index has to be dropped by hand in Atlas** — auto-index-creation is off. Documents
+written before that date keep a stale `planVersion` field, which Spring ignores on
+read; nothing needs migrating.
 
 ## PlanFeature — embedded
 
@@ -86,7 +96,7 @@ management limited to 2000 gigabytes" is not refused by a rule — it cannot be 
 feature with no metric has nothing to count, so a `usageLimit` on it is refused: `ATTENDANCE` is
 included or it is not.
 
-**The metric is stored, not derived on read.** A published plan version is immutable, so if a
+**The metric is stored, not derived on read.** A published plan is immutable, so if a
 feature's metric were ever changed, a plan sold last year must keep meaning what it meant when it
 was sold.
 
@@ -101,8 +111,7 @@ Stores contracted plan terms and the current commercial state for one school.
 |---|---|
 | `schoolId` | Inherited link to `School.id`. |
 | `subscriptionNo` | School-scoped business number. |
-| `planDefinitionDocsId` | Link to `PlanDefinition.id`. |
-| `planVersion` | Contracted immutable plan version. |
+| `planDefinitionDocsId` | Link to `PlanDefinition.id` — the immutable plan the school contracted. Indexed on its own as `subscription_plan_idx`, the one index here that is not school-scoped, so the platform can count who is on a plan. It replaced `subscription_plan_version_idx` on `{planDefinitionDocsId, planVersion}` on 2026-12-27; the old index has to be dropped by hand. |
 | `status` | Trial, active, past due, suspended, cancelled, or expired. |
 | `billingCycle` | Contracted recurrence, which may differ from the public default. |
 | `currentPeriodStart` | Start of the current service/billing period. |
@@ -180,18 +189,18 @@ to the subscription service.
 
 ## Validation responsibility
 
-The models retain only essential required fields: identities, statuses, plan
-versions, billing cycles, prices, currencies, capacity defaults, current flags,
+The models retain only essential required fields: identities, statuses, plans,
+billing cycles, prices, currencies, capacity defaults, current flags,
 and effective event timestamps.
 
 Request DTOs and services validate:
 
-- positive prices, capacities, limits, and versions;
+- positive prices, capacities and limits;
 - ISO currency and feature-code formats;
 - date ordering and effective-date overlap;
 - allowed status transitions;
 - current-subscription replacement transactions;
-- plan-version immutability;
+- plan immutability — a published plan is never edited, a new price is a new code;
 - feature/metric compatibility;
 - school and referenced-document ownership;
 - cancellation and trial conditions.

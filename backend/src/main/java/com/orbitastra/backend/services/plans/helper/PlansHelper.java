@@ -47,12 +47,11 @@ public class PlansHelper {
      * name that would produce a code somebody else already has, or a code that has to match
      * something outside this system.
      *
-     * <p><b>Why the code exists at all, given the name is right there.</b> It is the family key:
-     * the only thing joining version 1, 2 and 3 of one plan. A subscription stores a document id
-     * and a version number, so without it "version 2" means version 2 of nothing, and copying a
-     * published plan into a new version has no way to say which family the copy joins. The name
-     * cannot do that job, because a name is display text somebody will want to change — and a
-     * key that can change is not a key.
+     * <p><b>Why the code exists at all, given the name is right there.</b> It is the plan's
+     * identity: the thing a URL, a request and a person all name it by. Two plans may share a
+     * name — a new price is a new plan with a new code, often under the same name — so the name
+     * cannot do that job; and a name is display text somebody will want to change, and a key
+     * that can change is not a key.
      *
      * @return the code to store, uppercased and normalized
      *
@@ -99,14 +98,13 @@ public class PlansHelper {
      * one. Never throws.
      *
      * <p>A code arrives in a URL, where it may have been typed by a person: {@code
-     * /platform/plans/premium-plus/versions/1} should find {@code PREMIUM_PLUS}. What it must not
+     * /platform/plans/premium-plus} should find {@code PREMIUM_PLUS}. What it must not
      * do is refuse — a code of the wrong shape simply matches no plan, and "no such plan" is a
      * 404, not a complaint about the shape of something the caller was reading off a link.
      *
      * Used by:
      * - listSubscriptions()
-     * - listVersions()
-     * - loadPlanVersion()
+     * - loadPlan()
      * - loadSellablePlan()
      */
     public String normalizePlanCode(String raw) {
@@ -250,7 +248,7 @@ public class PlansHelper {
     }
 
     /**
-     * The window in which a plan version may be sold.
+     * The window in which a plan may be sold.
      *
      * <p>Both ends are optional — a draft usually has neither, and #4 stamps
      * {@code effectiveFrom} when it publishes. Only the pair together can be wrong.

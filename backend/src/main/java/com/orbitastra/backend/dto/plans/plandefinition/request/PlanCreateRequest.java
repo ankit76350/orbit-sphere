@@ -12,16 +12,13 @@ import jakarta.validation.constraints.Size;
 /**
  * Makes a new plan. Endpoint #1, platform surface only.
  *
- * <p>Three fields the plan has are deliberately <b>not</b> on this request, and each is a rule
+ * <p>Two fields the plan has are deliberately <b>not</b> on this request, and each is a rule
  * rather than an omission:
  *
  * <ul>
  * <li><b>{@code status}</b> — a new plan is always {@code DRAFT}. That is the whole point of the
  * endpoint: nobody can buy it while the price is still being argued about. Letting a caller send
  * {@code ACTIVE} would put an unfinished plan on sale in one request.</li>
- * <li><b>{@code planVersion}</b> — always 1. Later versions come from #5, which copies a
- * published version; a caller who could choose the number could create version 7 of a plan that
- * has no version 1.</li>
  * <li><b>{@code publiclyAvailable}</b> — always false to begin with. #7 decides whether a plan
  * shows on the public list, and that is a separate decision from whether it exists.</li>
  * </ul>

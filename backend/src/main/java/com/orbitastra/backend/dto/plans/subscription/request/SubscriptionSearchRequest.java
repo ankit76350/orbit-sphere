@@ -50,19 +50,9 @@ public record SubscriptionSearchRequest(
          * Exact, case-insensitive, and normalized the same way a code is on the way in — so
          * {@code ?planCode=premium-plus} finds {@code PREMIUM_PLUS}. Example: "PREMIUM"
          *
-         * <p>Every version of that plan unless {@code planVersion} narrows it. Resolved against
-         * {@code plan_definitions} first; see the note above.
+         * <p>Resolved against {@code plan_definitions} first; see the note above.
          */
         String planCode,
-
-        /**
-         * One version of a plan. Example: 2
-         *
-         * <p>Stored on the subscription, so this filters on its own — but it is only meaningful
-         * beside {@code planCode}, since version 2 of one plan has nothing to do with version 2
-         * of another.
-         */
-        Integer planVersion,
 
         /** Only auto-renewing subscriptions, or only those that do not. Example: true */
         Boolean autoRenew,

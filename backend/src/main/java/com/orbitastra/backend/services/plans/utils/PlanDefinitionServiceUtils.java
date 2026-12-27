@@ -20,10 +20,10 @@ import lombok.RequiredArgsConstructor;
  * else, the same as the two subscription services. It had three private helpers under its last
  * endpoint, and two of them are used by most of the nine.
  *
- * <p>A {@code @Component} rather than a static class because {@link #loadPlanVersion} needs the
+ * <p>A {@code @Component} rather than a static class because {@link #loadPlan} needs the
  * repository.
  *
- * <p>Nothing here decides what an endpoint does. These find a plan version, check it is still a
+ * <p>Nothing here decides what an endpoint does. These find a plan, check it is still a
  * draft, and say whether a school could buy it. Every method says which endpoints use it, in the
  * note above it.
  */
@@ -91,31 +91,31 @@ public class PlanDefinitionServiceUtils {
     public void requireDraft(PlanDefinition plan, String what) {
         if (plan.getStatus() != PlanStatus.DRAFT) {
             throw ApiException.conflict("PLAN_NOT_EDITABLE",
-                    "'" + plan.getPlanCode() + "' version " + plan.getPlanVersion() + " is "
-                            + plan.getStatus() + " and " + what + ". Schools may already be on "
-                            + "it. Make a new version of it instead.");
+                    "'" + plan.getPlanCode() + "' is " + plan.getStatus() + " and " + what
+                            + ". Schools may already be on it. Make a new plan with a new code "
+                            + "instead; the name can stay the same.");
         }
     }
 
     /**
-     * One plan version, by the code and version in the URL, or a 404.
+     * One plan, by the code in the URL, or a 404.
      *
      * <p>The code is normalized the same way it was when the plan was created, so a link typed
-     * as {@code /plans/premium-plus/versions/1} finds {@code PREMIUM_PLUS} rather than nothing.
+     * as {@code /plans/premium-plus} finds {@code PREMIUM_PLUS} rather than nothing.
      *
      * Used by:
-     * - getVersion()
+     * - getPlan()
      * - publish()
      * - replaceFeatures()
      * - retire()
      * - setAvailability()
      * - updateDraft()
      */
-    public PlanDefinition loadPlanVersion(String code, Integer version) {
+    public PlanDefinition loadPlan(String code) {
         String planCode = helper.normalizePlanCode(code);
         // TODO: read plan
-        return plans.findByPlanCodeAndPlanVersion(planCode, version)
+        return plans.findByPlanCode(planCode)
                 .orElseThrow(() -> ApiException.notFound("PLAN_NOT_FOUND",
-                        "No plan '" + planCode + "' version " + version + " exists."));
+                        "No plan '" + planCode + "' exists."));
     }
 }

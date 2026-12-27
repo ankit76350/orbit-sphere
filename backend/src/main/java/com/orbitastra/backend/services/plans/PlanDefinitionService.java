@@ -27,7 +27,6 @@ import com.orbitastra.backend.dto.plans.plandefinition.request.PlanPublishReques
 import com.orbitastra.backend.dto.plans.plandefinition.response.PlanResponse;
 import com.orbitastra.backend.dto.plans.plandefinition.request.PlanSearchRequest;
 import com.orbitastra.backend.dto.plans.plandefinition.response.PlanSummaryResponse;
-import com.orbitastra.backend.dto.plans.plandefinition.response.PlanVersionHistoryResponse;
 import com.orbitastra.backend.models.plans.PlanDefinition;
 import com.orbitastra.backend.models.plans.embedded.PlanFeature;
 import com.orbitastra.backend.models.plans.enums.FeatureCode;
@@ -53,10 +52,11 @@ import lombok.RequiredArgsConstructor;
  *
  * <h2>The rule the whole group is shaped around</h2>
  *
- * <p>A plan version is <b>immutable once published</b>. A draft can be edited freely; the moment
+ * <p>A plan is <b>immutable once published</b>. A draft can be edited freely; the moment
  * it goes on sale a school can be on it, and changing the price of a plan somebody already
  * bought would change what they agreed to pay without anybody agreeing to it. So #2 refuses to
- * edit a published plan, and #5 copies it into a new draft version instead.
+ * edit a published plan; a new price is a new plan with a new code (#1), and the name may be
+ * the same. There is no version number — one code, one document, since 2026-12-27.
  *
  * <p>That is why a plan starts as {@code DRAFT} rather than being created ready to sell.
  */
@@ -67,14 +67,10 @@ public class PlanDefinitionService {
     /**
      * #8's default order, and its tiebreaker under whatever a caller asks for.
      *
-     * <p>By code, newest version of each first, so the versions of one plan stay together.
-     * Ending in
-     * {@code planVersion} makes the order total, since {@code planCode + planVersion} is unique,
+     * <p>By code. {@code planCode} is unique, so ending every sort in it makes the order total,
      * which is what keeps pagination stable.
      */
-    private static final Sort PLAN_DEFINITION_ORDER = Sort.by(
-            Sort.Order.asc("planCode"),
-            Sort.Order.desc("planVersion"));
+    private static final Sort PLAN_DEFINITION_ORDER = Sort.by(Sort.Order.asc("planCode"));
 
     /**
      * What #8 may sort on, and what each name means on the document.
@@ -87,7 +83,6 @@ public class PlanDefinitionService {
     static {
         SORTABLE_PLAN_FIELDS.put("name", "name");
         SORTABLE_PLAN_FIELDS.put("plancode", "planCode");
-        SORTABLE_PLAN_FIELDS.put("planversion", "planVersion");
         SORTABLE_PLAN_FIELDS.put("status", "status");
         SORTABLE_PLAN_FIELDS.put("listprice", "listPrice");
         SORTABLE_PLAN_FIELDS.put("createdat", "createdAt");
@@ -96,7 +91,7 @@ public class PlanDefinitionService {
 
     /** The same names spelled as they should be typed, for the error message. */
     private static final String SORTABLE_PLAN_FIELD_NAMES =
-            "name, planCode, planVersion, status, listPrice, createdAt, updatedAt";
+            "name, planCode, status, listPrice, createdAt, updatedAt";
 
     private final PlanDefinitionRepository plans;
     private final SchoolSubscriptionRepository subscriptions;
@@ -107,7 +102,7 @@ public class PlanDefinitionService {
         /**
          * Creates a new plan as a draft.
      *
-         * <p>The plan starts as {@code DRAFT}, version 1, and cannot be purchased yet.
+         * <p>The plan starts as {@code DRAFT} and cannot be purchased yet.
      *
          * <p>The plan code must be unique. The same code cannot be used for another plan because the
          * code is the plan's permanent identity.
@@ -136,15 +131,14 @@ public class PlanDefinitionService {
         // TODO: check plan code exists
         if (plans.existsByPlanCode(planCode)) {
             throw ApiException.conflict("PLAN_CODE_TAKEN",
-                    "A plan called '" + planCode + "' already exists. To change its price, make "
-                            + "a new version of it instead of a new plan.");
+                    "A plan with the code '" + planCode + "' already exists. Pick a different "
+                            + "code; the name may be the same as another plan's.");
         }
 
-        //! step 3 - build the draft. Status, version and availability are ours to set, not the
+        //! step 3 - build the draft. Status and availability are ours to set, not the
         //! caller's: a plan that could be created ACTIVE would be on sale before it was priced.
         PlanDefinition plan = PlanDefinition.builder()
                 .planCode(planCode)
-                .planVersion(1)
                 .name(request.name().trim())
                 .description(TextHelper.blankToNull(request.description()))
                 .status(PlanStatus.DRAFT)
@@ -185,7 +179,7 @@ public class PlanDefinitionService {
     @Transactional
 
 
-    public PlanResponse updateDraft(String code, Integer version, PlanDraftUpdateRequest request) {
+    public PlanResponse updateDraft(String code, PlanDraftUpdateRequest request) {
         //! step 1 - refuse a request that asks for nothing. Before the lookup, because a 404 for
         //! an empty PATCH would send the caller looking for the wrong problem.
         if (request.isEmpty()) {
@@ -195,7 +189,7 @@ public class PlanDefinitionService {
         }
 
         //! step 2 - find the plan, or 404
-        PlanDefinition plan = utils.loadPlanVersion(code, version);
+        PlanDefinition plan = utils.loadPlan(code);
 
         //! step 3 - only a draft may be edited
         utils.requireDraft(plan, "cannot be edited");
@@ -267,11 +261,11 @@ public class PlanDefinitionService {
     @Transactional
 
 
-    public PlanFeatureListResponse replaceFeatures(String code, Integer version,
+    public PlanFeatureListResponse replaceFeatures(String code,
             List<PlanFeatureRequest> requests) {
 
         //! step 1 - find the plan, or 404
-        PlanDefinition plan = utils.loadPlanVersion(code, version);
+        PlanDefinition plan = utils.loadPlan(code);
 
         //! step 2 - only a draft may be changed
         utils.requireDraft(plan, "its features cannot be changed");
@@ -328,18 +322,18 @@ public class PlanDefinitionService {
     @Transactional
 
 
-    public PlanResponse publish(String code, Integer version, PlanPublishRequest request) {
+    public PlanResponse publish(String code, PlanPublishRequest request) {
         PlanPublishRequest asked = request == null ? PlanPublishRequest.empty() : request;
         //! step 1 - find the plan, or 404
-        PlanDefinition plan = utils.loadPlanVersion(code, version);
+        PlanDefinition plan = utils.loadPlan(code);
 
         //! step 2 - only a draft can be published. Refused rather than answered 200, because
         //! "it was already published" and "you just published it" are different facts and a
         //! caller who cannot tell them apart will assume the wrong one.
         if (plan.getStatus() == PlanStatus.ACTIVE) {
             throw ApiException.conflict("PLAN_ALREADY_PUBLISHED",
-                    "'" + plan.getPlanCode() + "' version " + plan.getPlanVersion()
-                            + " is already published. To change it, make a new version.");
+                    "'" + plan.getPlanCode() + "' is already published. To change it, make a "
+                            + "new plan with a new code.");
         }
 
         utils.requireDraft(plan, "cannot be published");
@@ -347,9 +341,8 @@ public class PlanDefinitionService {
         //! step 3 - a plan with nothing in it is not a plan
         if (plan.getFeatures() == null || plan.getFeatures().isEmpty()) {
             throw ApiException.conflict("PLAN_HAS_NO_FEATURES",
-                    "'" + plan.getPlanCode() + "' version " + plan.getPlanVersion() + " has no "
-                            + "features, so a school buying it would get nothing. Set its "
-                            + "features first.");
+                    "'" + plan.getPlanCode() + "' has no features, so a school buying it would "
+                            + "get nothing. Set its features first.");
         }
 
         //! step 4 - and neither is one that can never be sold
@@ -366,8 +359,8 @@ public class PlanDefinitionService {
 
         if (plan.getEffectiveUntil() != null && !plan.getEffectiveUntil().isAfter(now)) {
             throw ApiException.conflict("PLAN_WINDOW_ALREADY_CLOSED",
-                    "'" + plan.getPlanCode() + "' version " + plan.getPlanVersion() + " stops "
-                            + "being sold on " + Dates.readable(plan.getEffectiveUntil())
+                    "'" + plan.getPlanCode() + "' stops being sold on "
+                            + Dates.readable(plan.getEffectiveUntil())
                             + ", which has passed. Change or clear the selling window before "
                             + "publishing.");
         }
@@ -389,7 +382,7 @@ public class PlanDefinitionService {
                 : "It stops being sold on " + Dates.readable(savedPlan.getEffectiveUntil())
                         + ". ";
 
-        String nextStep = "Published, and now permanent: this version can never be edited again. "
+        String nextStep = "Published, and now permanent: this plan can never be edited again. "
                 + window
                 + (scheduled
                         ? "It goes on sale on " + Dates.readable(savedPlan.getEffectiveFrom())
@@ -399,7 +392,7 @@ public class PlanDefinitionService {
                         ? "It is on the public list."
                         : "It is NOT on the public list yet — it can only be offered privately "
                                 + "in a quote until that is turned on.")
-                + " To change the price, make a new version.";
+                + " To change the price, make a new plan with a new code; the name can stay the same.";
 
         return PlanResponse.fromPlan(savedPlan, nextStep);
     }
@@ -418,16 +411,15 @@ public class PlanDefinitionService {
     @Transactional
 
 
-    public PlanResponse retire(String code, Integer version) {
+    public PlanResponse retire(String code) {
         //! step 1 - find the plan, or 404
-        PlanDefinition plan = utils.loadPlanVersion(code, version);
+        PlanDefinition plan = utils.loadPlan(code);
 
         //! step 2 - retiring is terminal, so saying "already retired" matters. There is no way
         //! back: no endpoint returns a plan to DRAFT or ACTIVE.
         if (plan.getStatus() == PlanStatus.RETIRED) {
             throw ApiException.conflict("PLAN_ALREADY_RETIRED",
-                    "'" + plan.getPlanCode() + "' version " + plan.getPlanVersion()
-                            + " is already retired.");
+                    "'" + plan.getPlanCode() + "' is already retired.");
         }
 
         //! step 3 - remember what it was, because the two cases read differently
@@ -479,11 +471,10 @@ public class PlanDefinitionService {
     @Transactional
 
 
-    public PlanResponse setAvailability(String code, Integer version,
-            PlanAvailabilityRequest request) {
+    public PlanResponse setAvailability(String code, PlanAvailabilityRequest request) {
 
         //! step 1 - find the plan, or 404
-        PlanDefinition plan = utils.loadPlanVersion(code, version);
+        PlanDefinition plan = utils.loadPlan(code);
 
         boolean wanted = request.publiclyAvailable();
 
@@ -491,9 +482,8 @@ public class PlanDefinitionService {
         //! refused: taking a retired plan off the list is tidying up, and never wrong.
         if (wanted && plan.getStatus() == PlanStatus.RETIRED) {
             throw ApiException.conflict("PLAN_RETIRED",
-                    "'" + plan.getPlanCode() + "' version " + plan.getPlanVersion() + " is "
-                            + "retired, so nobody can buy it. Listing it publicly would "
-                            + "advertise a plan every purchase would refuse.");
+                    "'" + plan.getPlanCode() + "' is retired, so nobody can buy it. Listing it "
+                            + "publicly would advertise a plan every purchase would refuse.");
         }
 
         //! step 3 - nothing to do if it is already that way. A switch, not a door.
@@ -518,7 +508,7 @@ public class PlanDefinitionService {
         return PlanResponse.fromPlan(savedPlan,
                 (wanted ? "Now on the public list. " : off) + utils.sellabilityNote(savedPlan));
     }
-    //! Endpoint 8 — every plan version there is ---------------------------------------
+    //! Endpoint 8 — every plan there is -----------------------------------------------
 
         /**
          ** 8 — lists plans with optional filters, sorting, and pagination.
@@ -537,60 +527,12 @@ public class PlanDefinitionService {
 
         return PageResponse.from(plansPage, PlanSummaryResponse::fromPlan);
         }
-    //! Endpoint 9 — one plan's version history ----------------------------------------
-
-    /**
-     * #9 — every version of one plan, newest first.
-     *
-     * <p>Two questions, and they are the reason this is not just a filtered #8: <b>how did the
-     * price move</b>, and <b>can the old versions be forgotten</b>. The first needs the versions
-     * next to each other in order; the second needs to know who is still on each one.
-     *
-     * <p>So each row carries {@code priceChangeFromPrevious} — the subtraction done for the
-     * reader rather than by them — and {@code schoolsOnThisVersion}.
-     *
-     * <p><b>Not paged.</b> A price does not change fifty times, and a caller reading a history
-     * would have to stitch pages together to see the shape of it.
-     */
-    public PlanVersionHistoryResponse listVersions(String code) {
-        //! step 1 - every version of that code, newest first
-        String planCode = helper.normalizePlanCode(code);
-        // TODO: read plans
-        List<PlanDefinition> versions = plans.findByPlanCodeOrderByPlanVersionDesc(planCode);
-
-        if (versions.isEmpty()) {
-            throw ApiException.notFound("PLAN_NOT_FOUND",
-                    "No plan '" + planCode + "' exists.");
-        }
-
-        //! step 2 - who is on each one. One indexed count per version rather than one query for
-        //! all of them: a plan has a handful of versions, and a count that never loads a
-        //! document is cheaper than fetching every subscription to group them here.
-        Map<Integer, Long> schoolCounts = new LinkedHashMap<>();
-        long onAnyVersion = 0;
-        for (PlanDefinition version : versions) {
-            // TODO: count subscriptions
-            long count = subscriptions.countByPlanDefinitionDocsId(version.getId());
-            schoolCounts.put(version.getPlanVersion(), count);
-            onAnyVersion += count;
-        }
-
-        //! step 3 - say plainly that the counts cannot be trusted yet, rather than letting a
-        //! column of zeroes read as "this plan has no customers"
-        String note = onAnyVersion == 0
-                ? "Every schoolsOnThisVersion is 0 because nothing creates subscriptions yet — "
-                        + "that is endpoint #13, which is not built. Read the zeroes as "
-                        + "\"unknown\", not as \"nobody\"."
-                : onAnyVersion + " subscription(s) point at this plan across all its versions.";
-
-        return PlanVersionHistoryResponse.fromVersions(versions, schoolCounts, note);
-    }
     //! Endpoint 10 — one version in full ----------------------------------------------
 
     /**
-     * #10 — one plan version, everything about it, features included.
+     * #10 — one plan, everything about it, features included.
      *
-     * <p>What somebody sees after picking a row out of #8 or #9. The list endpoints report a
+     * <p>What somebody sees after picking a row out of #8. The list endpoint reports a
      * feature <i>count</i> so a page of rows stays readable; this is where the features
      * themselves are.
      *
@@ -598,25 +540,25 @@ public class PlanDefinitionService {
      * screen showing "what this plan includes" does not have to keep its own copy of the wording
      * for twenty-four features.
      *
-     * <p>Also carries {@code schoolsOnThisVersion}, which is not in the endpoint's field list.
-     * It is the question somebody looking at one version has — can this be retired, or is
-     * somebody still on it — and answering it costs one indexed count.
+     * <p>Also carries {@code schoolsOnThisPlan}, which is not in the endpoint's field list.
+     * It is the question somebody looking at one plan has — can this be retired, or is
+     * somebody still on it — and answering it costs one indexed count. It counts every
+     * subscription that ever pointed at the plan, cancelled and expired ones included:
+     * "nobody is on it now" and "nobody ever was" are different answers.
      */
-    public PlanDetailResponse getVersion(String code, Integer version) {
+    public PlanDetailResponse getPlan(String code) {
         //! step 1 - find the plan, or 404
-        PlanDefinition plan = utils.loadPlanVersion(code, version);
+        PlanDefinition plan = utils.loadPlan(code);
 
         //! step 2 - who is on it
         // TODO: count subscriptions
-        long schoolsOnThisVersion = subscriptions.countByPlanDefinitionDocsId(plan.getId());
+        long schoolsOnThisPlan = subscriptions.countByPlanDefinitionDocsId(plan.getId());
 
-        //! step 3 - a zero that cannot yet be trusted has to say so
-        String note = schoolsOnThisVersion == 0
-                ? "schoolsOnThisVersion is 0 because nothing creates subscriptions yet — that is "
-                        + "endpoint #13, which is not built. Read it as \"unknown\", not as "
-                        + "\"nobody\"."
-                : null;
+        //! step 3 - say what the number means, so a zero is not read as a guess
+        String note = schoolsOnThisPlan == 0
+                ? "No school has ever been on this plan."
+                : schoolsOnThisPlan + " subscription(s) point at this plan, counting closed ones.";
 
-        return PlanDetailResponse.fromPlan(plan, schoolsOnThisVersion, note);
+        return PlanDetailResponse.fromPlan(plan, schoolsOnThisPlan, note);
     }
 }

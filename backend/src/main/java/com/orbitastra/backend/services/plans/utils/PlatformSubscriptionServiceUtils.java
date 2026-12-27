@@ -67,16 +67,20 @@ public class PlatformSubscriptionServiceUtils {
      */
     private static final Pattern OBJECT_ID = Pattern.compile("^[0-9a-fA-F]{24}$");
 
-    /** The plan version a school can be assigned to today; drafts and retired plans are rejected, while private quotes remain valid.      *
+    /**
+     * The plan a school can be assigned to today; drafts and retired plans are rejected, while
+     * private quotes remain valid.
+     *
      * Used by:
      * - createSubscription()
+     * - changePlan()
      */
-    public PlanDefinition loadSellablePlan(String code, Integer version) {
+    public PlanDefinition loadSellablePlan(String code) {
         String planCode = helper.normalizePlanCode(code);
         // TODO: read plan
-        PlanDefinition plan = planDefinition.findByPlanCodeAndPlanVersion(planCode, version)
+        PlanDefinition plan = planDefinition.findByPlanCode(planCode)
                 .orElseThrow(() -> ApiException.notFound("PLAN_NOT_FOUND",
-                        "No plan '" + planCode + "' version " + version + " exists."));
+                        "No plan '" + planCode + "' exists."));
 
         if (plan.getStatus() != PlanStatus.ACTIVE) {
             // The advice differs by direction: a draft is one publish away from sellable, and a
@@ -88,19 +92,19 @@ public class PlatformSubscriptionServiceUtils {
                             + "menu.";
 
             throw ApiException.conflict("PLAN_NOT_SELLABLE",
-                    "'" + planCode + "' version " + version + " is " + plan.getStatus()
+                    "'" + planCode + "' is " + plan.getStatus()
                             + ", so no school can be put on it." + advice);
         }
 
         Instant now = Instant.now();
         if (plan.getEffectiveUntil() != null && !plan.getEffectiveUntil().isAfter(now)) {
             throw ApiException.conflict("PLAN_NOT_SELLABLE",
-                    "'" + planCode + "' version " + version + " stopped being sold on "
+                    "'" + planCode + "' stopped being sold on "
                             + Dates.readable(plan.getEffectiveUntil()) + ".");
         }
         if (plan.getEffectiveFrom() != null && plan.getEffectiveFrom().isAfter(now)) {
             throw ApiException.conflict("PLAN_NOT_SELLABLE",
-                    "'" + planCode + "' version " + version + " does not go on sale until "
+                    "'" + planCode + "' does not go on sale until "
                             + Dates.readable(plan.getEffectiveFrom()) + ".");
         }
         return plan;
@@ -222,8 +226,8 @@ public class PlatformSubscriptionServiceUtils {
         }
 
         if (plan.getStatus() == PlanStatus.RETIRED) {
-            notes.add("'" + plan.getPlanCode() + "' version " + plan.getPlanVersion()
-                    + " has been retired. This school keeps it — retiring only stops new sales "
+            notes.add("'" + plan.getPlanCode() + "' has been retired. This school keeps it — "
+                    + "retiring only stops new sales "
                     + "— but it is no longer on the menu.");
         }
 
@@ -542,9 +546,8 @@ public class PlatformSubscriptionServiceUtils {
                         + "nothing counts students yet — so a downgrade is not verified as safe."
                 : "";
 
-        return direction + " from '" + previousPlan.getPlanCode() + "' version "
-                + previousPlan.getPlanVersion() + " to '" + newPlan.getPlanCode() + "' version "
-                + newPlan.getPlanVersion() + ". " + previousSubscriptionNo + " is closed and kept "
+        return direction + " from '" + previousPlan.getPlanCode() + "' to '"
+                + newPlan.getPlanCode() + "'. " + previousSubscriptionNo + " is closed and kept "
                 + "as history; this school is now on " + saved.getSubscriptionNo()
                 + ", running from today to "
                 + Dates.readable(saved.getCurrentPeriodEnd(), zone) + " on the new plan's "

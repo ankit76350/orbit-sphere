@@ -1,10 +1,10 @@
 # controllers/plans — API plan
 
-**22 of the 65 planned endpoints are built — #1 to #4, #6 to #10, #13, #14, #16, #17,
+**21 of the 63 planned endpoints are built — #1 to #4, #6 to #8, #10, #13, #14, #16, #17,
 #19 to #21, #27 to #30, #33 and #34.** The numbers run 1 to 71; six of them are struck out and will not be
-built (#15, #18, #22, #23, #24 and #36), and #5 is deferred. #15 was
-built and then withdrawn; see [its entry](#e15). The entire plan
-catalogue except versioning; giving a school its first subscription, turning that trial into a
+built (#15, #18, #22, #23, #24 and #36), and two were removed with the plan version on
+2026-12-27 (#5 and #9). #15 was built and then withdrawn; see [its entry](#e15). The entire plan
+catalogue; giving a school its first subscription, turning that trial into a
 paying one, and reading back what a school is on; and the school's own two reads — its billing
 screen, and the feature-access check the rest of the product asks.
 
@@ -15,18 +15,47 @@ this check must become a hard requirement once it does."* It does now. **Making 
 is a decision still to take** — see the note under "13".
 
 Create a draft, edit it, set its features, publish it, list it publicly, retire it; and read it
-three ways — the whole catalogue, one plan's version history, or one version in full.
+two ways — the whole catalogue, or one plan in full.
 
-The only thing missing from the group is **#5**, deferred by decision, and its absence means a
-published plan's price can never be changed. See "5" below.
+## 2026-12-27 — the plan version went
 
-**#5 is deferred by decision.** That has a consequence worth knowing before you hit it: **a
-published plan's price can never be changed by any endpoint that exists today.** #2, #3 and #4
-all refuse a published plan and tell the caller to make a new version instead — which is #5. So
-today the advice in those messages cannot be followed. See "5" below. Everything else is
-listed below and not built. This is the full set of endpoints the `plans` module needs, written
-before any of them, so they can be built and reviewed one at a time — the same way
-[`controllers/core`](../core/README.md) was done.
+A plan is now identified by its `planCode` alone: **one code, one document.** There is no
+`planVersion` on a plan, on a subscription, in any URL, request, filter or response.
+
+**Why.** The code already identified the plan. It was unique, derived from the name, and what
+somebody means when they say "the school is on Premium". The version was a second key carried
+beside it everywhere: every plan URL was `/{code}/versions/{version}`, every lookup was by the
+pair, #13 and #16 required both fields, #28 and #30 filtered on both, and every subscription
+stored both. All of that existed for one operation — #5, copying a published plan into a
+`version 2` of the same code — which was deferred and never built, so every plan was version 1
+and the second key never varied. Two keys to name one thing, one of them always `1`, is
+confusion with nothing to show for it.
+
+**What replaces it.** A new price is a **new plan with a new code, and the name may be the
+same**: `PREMIUM` at 49,999 and `PREMIUM_2027` at 54,999 are two plans both called "Premium".
+The old one is retired with #6 when it stops being sold, and the schools on it keep it exactly
+as it was. The immutability rule has not moved; only the key has. So:
+
+- **#5** (new-version) and **#9** (version history) are **removed**. #10 now carries the count of
+  schools on a plan that #9 used to.
+- Every `/versions/{version}` segment is gone: `PATCH /platform/plans/{code}`,
+  `PUT /platform/plans/{code}/features`, and so on. #1's `Location` is
+  `/platform/plans/{planCode}`.
+- `planVersion` is gone from every request, response and filter; `previousPlanVersion` and
+  `newPlanVersion` are gone from #29's rows. #13 and #16 take `planCode` alone.
+- `PLAN_CODE_TAKEN` now says *"Pick a different code; the name may be the same as another
+  plan's."*, and the refusals on a published plan say *"Make a new plan with a new code instead;
+  the name can stay the same."* — advice that can be followed, which the old "make a new
+  version" never could be.
+- The unique index is `plan_code_uniq` on `{planCode: 1}`, and the subscription count index is
+  `subscription_plan_idx` on `{planDefinitionDocsId: 1}`. **The two old indexes,
+  `plan_code_version_uniq` and `subscription_plan_version_idx`, have to be dropped by hand in
+  Atlas** — auto-index-creation is off, so nothing does it on start-up. Old documents keep a stale
+  `planVersion` field that Spring ignores on read; nothing needs migrating.
+
+Everything not marked built is listed below and not built. This is the full set of endpoints the
+`plans` module needs, written before any of them, so they can be built and reviewed one at a
+time — the same way [`controllers/core`](../core/README.md) was done.
 
 Built endpoints are marked **built** in the `#` column. Anything unmarked does not exist yet, and
 a request to it returns a 404.
@@ -51,7 +80,7 @@ Seven documents:
 
 | Document | Collection | What it holds |
 |---|---|---|
-| [`PlanDefinition`](../../models/plans/PlanDefinition.java) | [`plan_definitions`](../../models/plans/PlanDefinition.java) | one version of a plan we sell — price, limits, features |
+| [`PlanDefinition`](../../models/plans/PlanDefinition.java) | [`plan_definitions`](../../models/plans/PlanDefinition.java) | one plan we sell — price, limits, features |
 | [`SchoolSubscription`](../../models/plans/SchoolSubscription.java) | [`school_subscriptions`](../../models/plans/SchoolSubscription.java) | what one school actually bought |
 | [`SubscriptionHistory`](../../models/plans/SubscriptionHistory.java) | [`subscription_history`](../../models/plans/SubscriptionHistory.java) | every change to that, never edited |
 | [`SubscriptionInvoice`](../../models/plans/billing/SubscriptionInvoice.java) | [`subscription_invoices`](../../models/plans/billing/SubscriptionInvoice.java) | one bill for one billing period |
@@ -123,40 +152,42 @@ Numbered straight through, 1 to 71. Grouped only so the list is readable.
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 22 of them. |
+| **built** | It exists and answers. 21 of them. |
 | **deferred** | Planned, not started, and not next. |
 | **optional** | A convenience nobody is waiting on. |
 | **not being built** | Decided against, struck through, and the reason is in its own section. |
-| **in web** | The web app (`web/`) calls it from a real screen. 7 of them: the platform plans page reads #8, opens a plan with #9 and a version with #10, makes a draft with #1, and edits, sets the features of and publishes a draft with #2, #3 and #4. |
+| **in web** | The web app (`web/`) calls it from a real screen. 6 of them: the platform plans page reads #8, opens a plan with #10, makes a draft with #1, and edits, sets the features of and publishes a draft with #2, #3 and #4. |
 
 Anything unmarked does not exist yet, and a request to it returns a 404. #15 is marked
-**removed** (built, then withdrawn) and #23 and #24 **superseded by #14**; like **not being
-built**, they are struck through and the reason is in their own sections.
+**removed** (built, then withdrawn), #5 and #9 **removed** too (they went with the plan version on
+2026-12-27), and #23 and #24 **superseded by #14**; like **not being built**, they are struck
+through and the reason is in their own sections.
 
 ## 1. The plan catalogue — writes (platform) · [Build order ↓](#build-order)
 
-A plan version is **immutable once published**. That is the rule the whole group is shaped
-around: you edit a draft, and after that you make a new version instead.
+A plan is **immutable once published**. That is the rule the whole group is shaped around: you
+edit a draft, and after that you make a new plan with a new code instead — the name may be the
+same.
 
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
 | <a id="t1"></a>#1 — **built** · **in web** | [`POST /platform/plans/drafts`](#e1) | Make a new plan. It starts as `DRAFT`, so nobody can buy it while we are still deciding the price. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
-| <a id="t2"></a>#2 — **built** · **in web** | [`PATCH /platform/plans/{code}/versions/{version}`](#e2) | Fix the details of a plan that is still a draft — name, price, limits. Refused once the plan is published, because schools have already bought it. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
-| <a id="t3"></a>#3 — **built** · **in web** | [`PUT /platform/plans/{code}/versions/{version}/features`](#e3) | Set the whole feature list of a draft plan in one go. Replacing the list is safer than editing one feature at a time, because a half-edited feature list is a plan nobody can price. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
-| <a id="t4"></a>#4 — **built** · **in web** | [`POST /platform/plans/{code}/versions/{version}/publish`](#e4) | Turn a draft into a real plan schools can buy. From here the plan can never be edited again. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
-| <a id="t5"></a>#5 — **deferred** | [`POST /platform/plans/{code}/versions/{version}/new-version`](#e5) | Copy a published plan into a new draft version, so we can change the price. The old version stays exactly as it was for the schools already on it. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
-| <a id="t6"></a>#6 — **built** | [`POST /platform/plans/{code}/versions/{version}/retire`](#e6) | Stop selling a plan. Schools already on it keep it and keep working; new schools just cannot pick it. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
-| <a id="t7"></a>#7 — **built** | [`PATCH /platform/plans/{code}/versions/{version}/availability`](#e7) | Say whether a plan shows on the public list or is only offered privately in a quote. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
+| <a id="t2"></a>#2 — **built** · **in web** | [`PATCH /platform/plans/{code}`](#e2) | Fix the details of a plan that is still a draft — name, price, limits. Refused once the plan is published, because schools have already bought it. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
+| <a id="t3"></a>#3 — **built** · **in web** | [`PUT /platform/plans/{code}/features`](#e3) | Set the whole feature list of a draft plan in one go. Replacing the list is safer than editing one feature at a time, because a half-edited feature list is a plan nobody can price. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
+| <a id="t4"></a>#4 — **built** · **in web** | [`POST /platform/plans/{code}/publish`](#e4) | Turn a draft into a real plan schools can buy. From here the plan can never be edited again. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
+| <a id="t5"></a>[~~#5~~](#e5) **removed** | ~~`POST /platform/plans/{code}/versions/{version}/new-version`~~ | Copy a published plan into a new draft version, so we can change the price. **Removed 2026-12-27** with the plan version — a plan has no versions, so a new price is a new plan with a new code (#1), and the name may be the same. | — |
+| <a id="t6"></a>#6 — **built** | [`POST /platform/plans/{code}/retire`](#e6) | Stop selling a plan. Schools already on it keep it and keep working; new schools just cannot pick it. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
+| <a id="t7"></a>#7 — **built** | [`PATCH /platform/plans/{code}/availability`](#e7) | Say whether a plan shows on the public list or is only offered privately in a quote. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 
 ## 2. The plan catalogue — reads · [Build order ↓](#build-order)
 
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
 | <a id="t8"></a>#8 — **built** · **in web** | [`GET /platform/plans`](#e8) | The operator's list of every plan, filtered by status or code. This is the screen somebody opens to see what we sell. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
-| <a id="t9"></a>#9 — **built** · **in web** | [`GET /platform/plans/{code}/versions`](#e9) | Every version of one plan, newest first. Shows how the price changed over time and which version each school is on. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
-| <a id="t10"></a>#10 — **built** · **in web** | [`GET /platform/plans/{code}/versions/{version}`](#e10) | One plan version in full, with all its features. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
+| <a id="t9"></a>[~~#9~~](#e9) **removed** | ~~`GET /platform/plans/{code}/versions`~~ | Every version of one plan, newest first. **Removed 2026-12-27** with the plan version — one code is one document, so there is nothing to list; #10 now carries how many schools are on a plan. | — |
+| <a id="t10"></a>#10 — **built** · **in web** | [`GET /platform/plans/{code}`](#e10) | One plan in full, with all its features, and how many schools are on it. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t11"></a>#11 | [`GET /schools/current/plans`](#e11) | The plans **this school** is allowed to move to — published, still on sale, and public. The school's own upgrade screen reads this. | [`plan_definitions`](../../models/plans/PlanDefinition.java), [`school_subscriptions`](../../models/plans/SchoolSubscription.java) |
-| <a id="t12"></a>#12 | [`GET /schools/current/plans/{code}/versions/{version}/comparison`](#e12) | What would change if this school moved to that plan: the price difference, and any limit that would drop below what the school is already using. Stops a school upgrading into a plan that immediately blocks it. | [`plan_definitions`](../../models/plans/PlanDefinition.java), [`school_subscriptions`](../../models/plans/SchoolSubscription.java) |
+| <a id="t12"></a>#12 | [`GET /schools/current/plans/{code}/comparison`](#e12) | What would change if this school moved to that plan: the price difference, and any limit that would drop below what the school is already using. Stops a school upgrading into a plan that immediately blocks it. | [`plan_definitions`](../../models/plans/PlanDefinition.java), [`school_subscriptions`](../../models/plans/SchoolSubscription.java) |
 
 ## 3. The subscription lifecycle — writes (platform) · [Build order ↓](#build-order)
 
@@ -179,7 +210,7 @@ own; `TERMS_CHANGED` fits both when they are built. See the note at the end of t
 | <a id="t13"></a>#13 — **built** | [`POST /platform/schools/{id}/subscriptions`](#e13) | Give a school its first subscription. **The billing cycle can be negotiated** — absent takes the plan's, and whichever applies decides the period dates and whether an end date is required. This is what makes a school a paying customer, and it is the missing piece the core module already complains about — `activateSchool` currently lets a school go live with no subscription at all. **A school still `PROVISIONING` with everything else in place goes `ACTIVE` here**, because a subscription was the last thing it was waiting for. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`subscription_history`](../../models/plans/SubscriptionHistory.java), [`number_sequences`](../../models/institution/NumberSequence.java), [`schools`](../../models/core/School.java) |
 | <a id="t14"></a>#14 — **built** | [`PATCH /platform/schools/{id}/subscriptions/current`](#e14) | Edit when a subscription runs, what state it is in, and how much of the product it may use: status, billing cycle, both period dates, auto-renewal, the two capacity overrides. **Only a `TRIAL` or `ACTIVE` subscription may be edited** — the other four each have an endpoint that owns the way out of them. **The cadence decides the period** — changing the cycle or the start recalculates the end, moving to `CUSTOM` requires a date with it, and on the four fixed cadences an end date is **refused** (`400 BILLING_PERIOD_END_NOT_ALLOWED`): only `CUSTOM` takes one. **A `reason` is required** and is stored as `reasonForChanges`. **Nothing about the money** — price and currency are #25, the billing customer #26, the plan #16. **Replaced extend-trial**, which moved one date — that is now `currentPeriodEnd` here — and supersedes #23 and #24. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`subscription_history`](../../models/plans/SubscriptionHistory.java), [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t15"></a>[~~#15~~](#e15) **removed** | ~~`POST /platform/schools/{id}/subscriptions/{no}/activate`~~ | Move a trial to a paying subscription. **Withdrawn 2026-09-07** — whether a subscription starts as `TRIAL` or `ACTIVE` is decided when it is sold (#13), and a trial that later becomes a paying one is either a status edit (#14) or, when the school is buying a different plan from the one it tried, a new subscription. A whole endpoint for one status move was a third way to do the same thing. | — |
-| <a id="t16"></a>#16 — **built** | [`POST /platform/schools/{id}/subscriptions/current/change-plan`](#e16) | Move the school onto a different plan or a newer version, and say when the change starts and what happens to the money already paid. **The plan moves immediately**; `currentPeriodStart` is **required** and chooses when the new billing period begins, with the closed row ending at that same instant. **The cadence can be negotiated** — absent takes the new plan's, and whichever applies decides the period and whether an end date is required. Price and both capacity ceilings come from the new plan unless the request names them. **No money moves** — nothing raises invoices yet. Takes the school `ACTIVE`, and refuses a school being wound down. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`subscription_history`](../../models/plans/SubscriptionHistory.java), [`plan_definitions`](../../models/plans/PlanDefinition.java) |
+| <a id="t16"></a>#16 — **built** | [`POST /platform/schools/{id}/subscriptions/current/change-plan`](#e16) | Move the school onto a different plan, and say when the change starts and what happens to the money already paid. **The plan moves immediately**; `currentPeriodStart` is **required** and chooses when the new billing period begins, with the closed row ending at that same instant. **The cadence can be negotiated** — absent takes the new plan's, and whichever applies decides the period and whether an end date is required. Price and both capacity ceilings come from the new plan unless the request names them. **No money moves** — nothing raises invoices yet. Takes the school `ACTIVE`, and refuses a school being wound down. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`subscription_history`](../../models/plans/SubscriptionHistory.java), [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t17"></a>#17 — **built** | [`POST /platform/schools/{id}/subscriptions/current/renew`](#e17) | Start the next billing period. Normally the nightly job calls this; an operator can call it by hand when something went wrong. **No request body** — the plan, price, ceilings and cycle all carry across untouched. Writes a second row and closes the period that ended, so the new period starts exactly where the last one finished. **No invoice is raised** — nothing writes `subscription_invoices` yet. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`subscription_history`](../../models/plans/SubscriptionHistory.java), [`number_sequences`](../../models/institution/NumberSequence.java) |
 | <a id="t18"></a>[~~#18~~](#e18) **not being built** | ~~`POST /platform/schools/{id}/subscriptions/{no}/mark-past-due`~~ | Mark that the bill was not paid on time. **Dropped 2026-09-07** — it is one status move, and [#14](#t14) makes status moves with a required reason and a history row. `PATCH .../subscriptions/current` with `{"status": "PAST_DUE", "reason": …}` is the whole endpoint. | — |
 | <a id="t19"></a>#19 — **built** | [`POST /platform/schools/{id}/subscriptions/current/suspend`](#e19) | Stop the school using the product because the bill is still unpaid. Kept separate from a bare status change because cutting a school off is a decision with a grace period behind it, not a field edit. **Moves two documents**: the subscription goes `SUSPENDED`, which turns every feature off, and the school goes `SUSPENDED` too, which is what blocks the tenant. `ACTIVE` and `PAST_DUE` only, and a `reason` is required. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`subscription_history`](../../models/plans/SubscriptionHistory.java), [`schools`](../../models/core/School.java) |
@@ -196,7 +227,7 @@ own; `TERMS_CHANGED` fits both when they are built. See the note at the end of t
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
 | <a id="t27"></a>#27 — **built** | [`GET /platform/schools/{id}/subscription`](#e27) | What this school is on right now: plan, price, status, when the period ends. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`plan_definitions`](../../models/plans/PlanDefinition.java) |
-| <a id="t28"></a>#28 — **built** | [`GET /platform/schools/{id}/subscriptions`](#e28) | Every subscription this school has ever had, including old cancelled ones. **Paged, filtered and sorted in the database.** A school with none gets an **empty page**, not a 404. Filters: `status`, `billingCycle`, `planCode`, `planVersion`, `autoRenew`, `current`, and the two period windows. **There is no `trial` filter** — a trial is a status, so `?status=TRIAL` is the whole answer. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`plan_definitions`](../../models/plans/PlanDefinition.java) |
+| <a id="t28"></a>#28 — **built** | [`GET /platform/schools/{id}/subscriptions`](#e28) | Every subscription this school has ever had, including old cancelled ones. **Paged, filtered and sorted in the database.** A school with none gets an **empty page**, not a 404. Filters: `status`, `billingCycle`, `planCode`, `autoRenew`, `current`, and the two period windows. **There is no `trial` filter** — a trial is a status, so `?status=TRIAL` is the whole answer. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t29"></a>#29 — **built** | [`GET /platform/schools/{id}/subscriptions/{no}/history`](#e29) | The full trail of what changed, when, who did it and why. The answer to "why did this school get suspended". **Paged, filtered and sorted in the database.** Use `current`, or the `subscriptionId` from #28 — a subscription number has slashes and cannot go in a URL. Filters: `eventType`, `status`, `previousStatus`, `source`, `performedByDocsId`, `sourceEventId`, `reason`, and the two date windows. **`effectiveAt` and `createdAt` are different dates** and both are filterable. Another school's subscription is a **404**, not a 403. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`subscription_history`](../../models/plans/SubscriptionHistory.java), [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t30"></a>#30 — **built** | [`GET /platform/subscriptions`](#e30) | Every school's subscription in one list, filtered by status. The operator's main screen. **Paged, filtered and sorted in the database.** No school in the URL — every row names its own, including the school's status, because a CLOSED school with an ACTIVE subscription is what this screen is for. Rows are **periods, not schools**: `?current=true` is the one-row-per-school view, and it is not the default. **`sort` refuses `subscriptionNo`** — it is unique only within a school. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java), [`schools`](../../models/core/School.java), [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t31"></a>#31 | [`GET /platform/subscriptions/renewals-due`](#e31) | Which subscriptions renew in the next N days. Lets somebody see a renewal coming before it fails. | [`school_subscriptions`](../../models/plans/SchoolSubscription.java) |
@@ -323,8 +354,8 @@ requirement once it does."* Building #13 is what lets that become a hard require
 - **No `DELETE` on a plan, an invoice, a payment or a history row.** A plan is retired, an
   invoice is voided, a payment is refunded. Money records that vanish are money records somebody
   has to explain later.
-- **No editing a published plan.** #5 makes a new version instead. A school that bought
-  `PREMIUM v1` keeps `PREMIUM v1` exactly as it was on the day they signed.
+- **No editing a published plan.** A new price is a new plan with a new code. A school that
+  bought `PREMIUM` keeps `PREMIUM` exactly as it was on the day they signed.
 - **No editing a `SubscriptionHistory` row.** It is written once, by whichever endpoint caused
   the change, and never touched again.
 - **No school-facing endpoint that changes money.** A school cannot set its own price, raise its
@@ -446,8 +477,7 @@ below are still a plan.
 
 | Field | Type | What can be in it |
 |---|---|---|
-| `planCode` | String, required | Derived from `name`: trimmed, uppercased, every run of non-alphanumerics becomes `_`, leading and trailing `_` dropped — "Premium Plus" → **`PREMIUM_PLUS`**. An explicit code is accepted for when the derived one is taken. **Never changes**: it is the family key joining v1, v2 and v3. |
-| `planVersion` | Integer, required | **`1`** at create. #5 would raise it and #5 is not built, so every row is `1` today. |
+| `planCode` | String, required | Derived from `name`: trimmed, uppercased, every run of non-alphanumerics becomes `_`, leading and trailing `_` dropped — "Premium Plus" → **`PREMIUM_PLUS`**. An explicit code is accepted for when the derived one is taken. **Never changes**, and is unique (`plan_code_uniq`): one code, one document. A plan with the same name and a new price is a new code. |
 | `name` | String, required | **Open** — free text, and the only field a plan is renamed by. |
 | `description` | String, optional | **Open** — free text, or absent. |
 | `status` | [PlanStatus](../../models/plans/enums/PlanStatus.java), required | **`DRAFT`** (#1) → **`ACTIVE`** (#4) → **`RETIRED`** (#6). One-way in that order: no unpublish, and retiring is not a way back to draft. |
@@ -476,14 +506,13 @@ below are still a plan.
 | Field | Type | What can be in it |
 |---|---|---|
 | `subscriptionNo` | String, required | **`SUB/2026/09/000001`** — prefix `SUB/{YYYY}/{MM}/`, six digits zero-padded, allocated by `NumberSequenceService` and never chosen by the caller. (The model's `// Example:` comment still shows `SUB/2026/000001`, from before the house format took a month — the service is what writes, and it writes the month.) |
-| `planDefinitionDocsId` | String, required | **The `_id` of an `ACTIVE` plan version.** A `DRAFT` or `RETIRED` plan is refused. |
-| `planVersion` | Integer, required | **Copied from the plan**, not sent. |
+| `planDefinitionDocsId` | String, required | **The `_id` of an `ACTIVE` plan.** A `DRAFT` or `RETIRED` plan is refused. Indexed on its own as `subscription_plan_idx`, so #10 can count who is on a plan. |
 | `status` | [SubscriptionStatus](../../models/plans/enums/SubscriptionStatus.java), required | **`TRIAL`** when the request says `trial: true`, otherwise **`ACTIVE`** (#13). **`TRIAL`** or **`ACTIVE`** on create, from the `trial` flag (#13). Later moves have their own endpoints where the transition matters: **#19** suspends (`ACTIVE`/`PAST_DUE` → `SUSPENDED`), **#20** resumes (`SUSPENDED` → `ACTIVE`) — both carrying the school's status with them — and **#21** ends it (`CANCELLED`). **#14** is the override for everything else, including `TRIAL` → `ACTIVE`, and it applies no transition rules at all. **Nothing pushes a subscription into `PAST_DUE` or `EXPIRED`**: both are the passage of time noticing something rather than a decision, so a **job** will do them. [#18](#t18) and [#22](#t22) were dropped for that reason. |
 | `billingCycle` | BillingCycle, required | **From the plan by default, or the cycle named on #13's request.** Same five values. It lives here rather than being read through to the plan precisely so a school can be sold a plan on a cadence the plan is not listed at — and so changing the plan's listed cycle later cannot silently re-bill every school on it. #14 can move it afterwards. |
 | `currentPeriodStart` | Instant, required | **Today or later, never the past.** Absent on create means midnight at the start of today **in the school's own zone**, not the moment the request arrived — a billing period is a pair of dates somebody reads. Sending one is how a contract that begins later is recorded; sending one already past is `400 PERIOD_START_IN_PAST` on both #13 and #14. The stored value goes stale as the period runs, and that is fine — the rule applies to a value being set. |
 | `currentPeriodEnd` | Instant, required | **Start plus a fixed count of days** taken from the cycle — `MONTHLY` 30, `QUARTERLY` 90, `HALF_YEARLY` 180, `YEARLY` 365. Equal periods rather than equal dates, with the drift that implies; see the note under [#13](#e13). **`CUSTOM` has no length**, so the caller must send it — `400 BILLING_PERIOD_END_REQUIRED` if they do not, and it has to be after the start. On the four fixed cycles the caller may **not** send one: `400 BILLING_PERIOD_END_NOT_ALLOWED`. |
 | `autoRenew` | Boolean, required | **`true`** unless the request says otherwise. |
-| `contractedPrice` | BigDecimal, `DECIMAL128`, required | **The plan's `listPrice`, or an override** — same rules: `0` or more, at most 2 decimals. This is what makes a private discount possible without a new plan version. |
+| `contractedPrice` | BigDecimal, `DECIMAL128`, required | **The plan's `listPrice`, or an override** — same rules: `0` or more, at most 2 decimals. This is what makes a private discount possible without a new plan. |
 | `currencyCode` | String, required | **The plan's currency, never the caller's.** A subscription priced in a different currency from its plan is a mistake nobody would catch until an invoice went out in the wrong money. |
 | `maxStudentsOverride` | Long, optional | **A number.** #13 always writes one, copying the plan's `maxStudents` when the sale named none, so the subscription answers "what may this school use" on its own. Null means fall back to the plan and is what #14 stores when an override is removed — no longer the ordinary state of a new subscription. |
 | `maxUsersOverride` | Long, optional | **A number**, same as `maxStudentsOverride`: copied from the plan's `maxUsers` on create unless the sale named one. |
@@ -616,7 +645,7 @@ No endpoint in this module writes to either.
 <a id="e1"></a>
 **[#1](#t1) · `POST /platform/plans/drafts`** — built · in web
 
-- [`plan_definitions`](../../models/plans/PlanDefinition.java) — *insert*: `planCode`, `planVersion` = 1, `name`, `description`, `status` = `DRAFT`, `billingCycle`, `listPrice`, `currencyCode`, `maxStudents`, `maxUsers`, `effectiveFrom`, `effectiveUntil`, `publiclyAvailable` = false, `features` = `[]`
+- [`plan_definitions`](../../models/plans/PlanDefinition.java) — *insert*: `planCode`, `name`, `description`, `status` = `DRAFT`, `billingCycle`, `listPrice`, `currencyCode`, `maxStudents`, `maxUsers`, `effectiveFrom`, `effectiveUntil`, `publiclyAvailable` = false, `features` = `[]`
 
 ### Request and response
 
@@ -644,7 +673,6 @@ No endpoint in this module writes to either.
 {
   "planId": "67aa1202dc3f7d0012345678",
   "planCode": "PREMIUM",
-  "planVersion": 1,
   "name": "Premium",
   "description": "Everything.",
   "status": "DRAFT",
@@ -674,7 +702,7 @@ No endpoint in this module writes to either.
 | `currencyCode` | **yes** | ISO 4217, exactly 3, `@NotBlank`. Normalised to upper case, and checked against the real currency list — `XYZ` is `409 CURRENCY_INVALID`. Every subscription sold on this plan inherits it. |
 | `maxStudents` | **yes** | The plan's student ceiling, at least 1 — `0` is `400 LIMIT_TOO_LOW`. #13 copies it onto every subscription sold. |
 | `maxUsers` | **yes** | The same for staff accounts. |
-| `planCode` | no | The family key, max 40. **Absent derives one from the name** — "Premium Plus" becomes `PREMIUM_PLUS` — so a caller does not have to invent a key. Sending one that **already exists is `409 PLAN_CODE_TAKEN`**: this endpoint only ever makes version 1 of a new family. A second version of an existing plan comes from #5, which copies a published version into a fresh draft. |
+| `planCode` | no | The family key, max 40. **Absent derives one from the name** — "Premium Plus" becomes `PREMIUM_PLUS` — so a caller does not have to invent a key. Sending one that **already exists is `409 PLAN_CODE_TAKEN`**, and the refusal says what to do: pick a different code — the name may be the same as another plan's, which is exactly how a plan gets a new price. |
 | `description` | no | Max 500. Absent means null; a school sees no description. |
 | `effectiveFrom` | no | When it may start being sold. Absent means it is settled at publish time (#4), not here — a draft is not on sale at all. |
 | `effectiveUntil` | no | When it stops being sold. Absent means never, until somebody retires it. |
@@ -692,7 +720,7 @@ No endpoint in this module writes to either.
 | 400 | `PRICE_TOO_PRECISE` | `listPrice` has more than two decimal places |
 | 400 | `LIMIT_TOO_LOW` | `maxStudents` or `maxUsers` is below 1 |
 | 400 | `INVALID_SELLING_WINDOW` | `effectiveFrom` is not before `effectiveUntil` |
-| 409 | `PLAN_CODE_TAKEN` | a plan with that code already exists — a second version is #5, not a new plan |
+| 409 | `PLAN_CODE_TAKEN` | a plan with that code already exists — pick a different code; the name may be the same as another plan's |
 
 **`status` is not on the request.** Every plan starts `DRAFT`. Publishing is #4, which checks the
 plan is complete first; a caller who could ask for `ACTIVE` would skip that.
@@ -700,20 +728,20 @@ plan is complete first; a caller who could ask for `ACTIVE` would skip that.
 **Two things came out differently from this plan, both deliberate:**
 
 - **The path is `/platform/plans/drafts`**, not `/platform/plans`, so nobody can read the URL and
-  think they are putting a plan on sale. Everything after #1 addresses the plan by code and
-  version, because from then on draft-ness is a status on a plan that exists.
+  think they are putting a plan on sale. Everything after #1 addresses the plan by code, because
+  from then on draft-ness is a status on a plan that exists.
 - **`planCode` is not sent.** It is derived from `name` — "Premium Plus" becomes `PREMIUM_PLUS` —
   so a create form asks for one thing rather than the same words twice in two shapes. An explicit
   code is still accepted for when the derived one is taken. The field stays on the model because
-  it is the **family key**: the only thing joining v1, v2 and v3 of a plan, which an editable
-  `name` cannot be.
+  it is the plan's **identity**: what every URL and every subscription names, which an editable
+  `name` — shared by two plans whenever a price changes — cannot be.
 - **`features` is not accepted either.** A plan is created with an empty list and #3 sets it, the
   same shape academic years use for holidays: a create that can fail on either a bad price or a
   bad feature leaves the caller working out which, and a part-filled feature list is the "plan
   nobody can price" that #3 exists to prevent.
 
 <a id="e2"></a>
-**[#2](#t2) · `PATCH /platform/plans/{code}/versions/{version}`** — built · in web
+**[#2](#t2) · `PATCH /platform/plans/{code}`** — built · in web
 
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `status` — must be `DRAFT` or the edit is refused
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *updates*: `name`, `description`, `billingCycle`, `listPrice`, `currencyCode`, `maxStudents`, `maxUsers`, `effectiveFrom`, `effectiveUntil`
@@ -749,7 +777,6 @@ plan is complete first; a caller who could ask for `ACTIVE` would skip that.
 {
   "planId": "67aa1202dc3f7d0012345678",
   "planCode": "PREMIUM",
-  "planVersion": 1,
   "name": "Premium Plus",
   "description": null,
   "status": "DRAFT",
@@ -791,8 +818,7 @@ plan is complete first; a caller who could ask for `ACTIVE` would skip that.
 | 400 | `NOTHING_TO_UPDATE` | the body has none of the eight fields — checked before the plan is looked up |
 | 400 | `VALIDATION_FAILED` | `name` over 120, `description` over 500, `currencyCode` over 3 |
 | 400 | `INVALID_VALUE` | `billingCycle` is not one of the five |
-| 400 | `INVALID_PARAMETER` | `{version}` is not a whole number |
-| 404 | `PLAN_NOT_FOUND` | no plan with that code and version |
+| 404 | `PLAN_NOT_FOUND` | no plan with that code |
 | 409 | `PLAN_NOT_EDITABLE` | the plan is not a `DRAFT` |
 | 400 | `PLAN_NAME_REQUIRED` | `name` was sent blank |
 | 400 | `PRICE_NEGATIVE` | `listPrice` is below zero |
@@ -810,7 +836,7 @@ retiring #6, availability #7, features #3 — each a decision with its own rules
 set them all would make "put this on sale" look identical to "fix a typo".
 
 <a id="e3"></a>
-**[#3](#t3) · `PUT /platform/plans/{code}/versions/{version}/features`** — built · in web
+**[#3](#t3) · `PUT /platform/plans/{code}/features`** — built · in web
 
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `status`
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *updates*: `features` — the whole list is replaced
@@ -846,7 +872,6 @@ set them all would make "put this on sale" look identical to "fix a typo".
 
 {
   "planCode": "PREMIUM",
-  "planVersion": 1,
   "status": "DRAFT",
   "featureCount": 2,
   "features": [
@@ -891,8 +916,7 @@ set them all would make "put this on sale" look identical to "fix a typo".
 |---|---|---|
 | 400 | `VALIDATION_FAILED` | no `features` key, or a row with no `featureCode` |
 | 400 | `INVALID_VALUE` | a `featureCode` or `overagePolicy` that is not in its list; the message names the row and the accepted values |
-| 400 | `INVALID_PARAMETER` | `{version}` is not a whole number |
-| 404 | `PLAN_NOT_FOUND` | no plan with that code and version |
+| 404 | `PLAN_NOT_FOUND` | no plan with that code |
 | 409 | `PLAN_NOT_EDITABLE` | the plan is not a `DRAFT` |
 | 400 | `DUPLICATE_FEATURE` | the same `featureCode` appears twice |
 | 400 | `FEATURE_NOT_MEASURABLE` | a `usageLimit` on a feature with nothing to count |
@@ -934,7 +958,7 @@ billing machinery. Every plan includes those and nobody is charged for them sepa
 feature nobody can be sold is not a feature, and listing one invites somebody to switch it off.
 
 **The rule for changing the list: add constants, never rename or remove one.** The name is what
-is stored in every existing plan, and a published version is immutable — a rename would orphan
+is stored in every existing plan, and a published plan is immutable — a rename would orphan
 the feature on every plan already sold, silently, with the rows still looking valid. Adding one
 needs a deploy, which costs nothing: the software has to be able to do the new thing before a
 plan can sell it.
@@ -978,7 +1002,7 @@ an error count; as an object it validates like every other endpoint, and a bad r
 same reason.
 
 <a id="e4"></a>
-**[#4](#t4) · `POST /platform/plans/{code}/versions/{version}/publish`** — built · in web
+**[#4](#t4) · `POST /platform/plans/{code}/publish`** — built · in web
 
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `status`, `features`, `effectiveUntil`
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *updates*: `status` = `ACTIVE`, `effectiveFrom` if it was empty
@@ -1003,7 +1027,6 @@ same reason.
 {
   "planId": "67aa1202dc3f7d0012345678",
   "planCode": "PREMIUM",
-  "planVersion": 1,
   "name": "Premium",
   "status": "ACTIVE",
   "billingCycle": "YEARLY",
@@ -1016,7 +1039,7 @@ same reason.
   "publiclyAvailable": false,
   "featureCount": 2,
   "sellable": false,
-  "nextStep": "Published, and now permanent: this version can never be edited again. It is NOT on the public list yet — it can only be offered privately in a quote until #7 puts it there."
+  "nextStep": "Published, and now permanent: this plan can never be edited again. It is NOT on the public list yet — it can only be offered privately in a quote until that is turned on. To change the price, make a new plan with a new code; the name can stay the same."
 }
 
 409 PLAN_HAS_NO_FEATURES — nothing to sell
@@ -1036,8 +1059,7 @@ same reason.
 
 | Status | Code | When |
 |---|---|---|
-| 400 | `INVALID_PARAMETER` | `{version}` is not a whole number |
-| 404 | `PLAN_NOT_FOUND` | no plan with that code and version |
+| 404 | `PLAN_NOT_FOUND` | no plan with that code |
 | 409 | `PLAN_ALREADY_PUBLISHED` | the plan is already `ACTIVE` |
 | 409 | `PLAN_NOT_EDITABLE` | the plan is `RETIRED` |
 | 409 | `PLAN_HAS_NO_FEATURES` | the feature list is empty |
@@ -1057,7 +1079,8 @@ names the fix rather than the rule: *"Set its features first."*
 This is the endpoint after which nothing can be changed. #2 and #3 both refuse a plan that is not
 a `DRAFT`, and **there is no unpublish** — a school can be on the plan from the moment it goes
 live, and editing what they bought after they bought it is what this whole group is arranged to
-prevent. A new price is #5, a new version, and the schools on this one stay where they are.
+prevent. A new price is a new plan with a new code — the name may stay the same — and the
+schools on this one stay where they are.
 
 Because it cannot be undone, it is **checked rather than trusted**:
 
@@ -1091,78 +1114,19 @@ scheduled launch works: the plan becomes `ACTIVE` immediately and `sellable` onl
 opens. The response's `nextStep` names the date when that is the case.
 
 <a id="e5"></a>
-**[#5](#t5) · `POST /platform/plans/{code}/versions/{version}/new-version`** — deferred
+**[~~#5~~](#t5) · ~~`POST /platform/plans/{code}/versions/{version}/new-version`~~** — removed 2026-12-27
 
-- [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: every field of the `version` being copied
-- [`plan_definitions`](../../models/plans/PlanDefinition.java) — *insert*: `planCode` — the same, `planVersion` — one higher, `status` = `DRAFT`, and `name`, `description`, `billingCycle`, `listPrice`, `currencyCode`, `maxStudents`, `maxUsers`, `features` copied from the old `version`
-
-### Request and response
-
-<table>
-<tr><th align="left">Request</th><th align="left">Response</th></tr>
-<tr valign="top">
-<td><pre>
-Path:    {code}     the plan family
-         {version}  the version to copy
-
-// body not yet designed — the plan names
-// no request fields
-</pre></td>
-<td><pre>
-// not yet designed — the plan names no
-// response shape
-</pre></td>
-</tr>
-</table>
-
-**Every field on the request**
-
-| Field | Required | What it accepts, and what its absence means |
-|---|---|---|
-| `{code}` | **yes**, in the path | The plan family. |
-| `{version}` | **yes**, in the path | The version to copy. The new one is numbered one higher than the **highest** version that exists, not one higher than this. |
-
-**What it refuses**
-
-| Status | Code | When |
-|---|---|---|
-| — | not yet named | a draft of the same plan already exists — only one draft per plan at a time |
-
-Deferred on 2026-09-03, by decision. The design below stands and is what to build from.
-
-**What being without it means.** #1 to #4 make a plan and freeze it. Nothing then reopens it:
-
-- #2 refuses a published plan — *"Make a new version of it instead."*
-- #3 refuses its features — *"Make a new version of it instead."*
-- #4 refuses a second publish — *"To change it, make a new version."*
-- and #4's success message ends *"To change the price, make a new version."*
-
-Four messages point at an endpoint that does not exist. They are left as they are on purpose: they
-describe the design, and softening them to "you cannot change this" would be wrong the moment #5
-is built. But **a published plan is currently permanent in the strongest sense** — the only way to
-sell at a different price is #1, a brand-new plan with its own code, which is not the same thing
-and leaves no link between the old price and the new one.
-
-**What #5 has to do when it is built** — and the hard part is not the copy:
-
-- insert a new document with the **same** `planCode`, `planVersion` one higher, `status` =
-  `DRAFT`, and `name`, `description`, `billingCycle`, `listPrice`, `currencyCode`, `maxStudents`,
-  `maxUsers` and `features` copied from the version being copied
-- `publiclyAvailable` = false and both selling-window dates cleared, because they are decisions
-  about the new version rather than facts inherited from the old one
-- **the version number must be one higher than the highest that exists**, not one higher than the
-  version being copied. Copying v1 when v2 already exists must not try to create a second v2 —
-  the unique index on `{planCode, planVersion}` would refuse it, but with a duplicate-key error
-  rather than anything a caller could act on.
-- **only one draft per plan at a time.** Two open drafts of `PREMIUM` is two answers to "what are
-  we about to sell", and whichever is published second silently wins.
-
-`PlanDefinitionRepository.findByPlanCodeOrderByPlanVersionDesc` already exists for exactly this
-— it was written with #5 and #9 in mind and is currently unused.
-
+Deferred on 2026-09-03 and never built; removed with the plan version. It was going to copy a
+published plan into a draft `version 2` of the same code, numbered one higher than the highest
+that existed, with the selling window cleared and only one draft per code at a time. There is no
+version now, so there is nothing for it to make: **a new price is a new plan with a new code** —
+#1, with the same name if you like — given its features with #3 and published with #4 the
+ordinary way, and the old plan retired with #6 when it stops being sold. The three refusals that
+used to say *"Make a new version of it instead"* now say *"Make a new plan with a new code
+instead; the name can stay the same."*, which is advice that can be followed.
 
 <a id="e6"></a>
-**[#6](#t6) · `POST /platform/plans/{code}/versions/{version}/retire`** — built
+**[#6](#t6) · `POST /platform/plans/{code}/retire`** — built
 
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *updates*: `status` = `RETIRED`, `effectiveUntil`
 
@@ -1174,8 +1138,7 @@ and leaves no link between the old price and the new one.
 <td><pre>
 No body — POST with nothing.
 
-Path:  {code}     the plan family
-       {version}  which version
+Path:  {code}  the plan
 </pre></td>
 <td><pre>
 200 OK
@@ -1183,7 +1146,6 @@ Path:  {code}     the plan family
 {
   "planId": "67aa1202dc3f7d0012345678",
   "planCode": "PREMIUM",
-  "planVersion": 1,
   "name": "Premium",
   "status": "RETIRED",
   "billingCycle": "YEARLY",
@@ -1208,15 +1170,13 @@ Path:  {code}     the plan family
 
 | Field | Required | What it accepts, and what its absence means |
 |---|---|---|
-| `{code}` | **yes**, in the path | The plan family. Normalised the same way it was on create, so `premium-plus` finds `PREMIUM_PLUS`. |
-| `{version}` | **yes**, in the path | The version number. Anything that is not a whole number is `400 INVALID_PARAMETER`. |
+| `{code}` | **yes**, in the path | The plan's code. Normalised the same way it was on create, so `premium-plus` finds `PREMIUM_PLUS`. |
 
 **What it refuses**
 
 | Status | Code | When |
 |---|---|---|
-| 400 | `INVALID_PARAMETER` | `{version}` is not a whole number |
-| 404 | `PLAN_NOT_FOUND` | no plan with that code and version |
+| 404 | `PLAN_NOT_FOUND` | no plan with that code |
 | 409 | `PLAN_ALREADY_RETIRED` | the plan is already `RETIRED`. A `DRAFT` or an `ACTIVE` plan is retired |
 
 **No request fields**, and that is the design: retiring takes a plan off the menu and there is
@@ -1225,9 +1185,9 @@ nothing to configure about it. What it does **not** do is the part worth stating
 - **Schools already on it keep it.** Retiring stops new sales; it does not move anybody. The
   `nextStep` counts how many schools that is, because "can I retire this" usually means "who is
   on it".
-- **It cannot be undone**, and there is no endpoint to un-retire. #5 copies a retired version
-  into a new draft, which is the honest way back: a new version with its own number, rather than
-  a price somebody thought was withdrawn quietly coming back.
+- **It cannot be undone**, and there is no endpoint to un-retire. A new plan with a new code is
+  the honest way back: a plan with its own identity, rather than a price somebody thought was
+  withdrawn quietly coming back.
 - **A `DRAFT` cannot be retired.** Nothing was ever on sale, so there is nothing to withdraw —
   `409 PLAN_NOT_ACTIVE`.
 - **Nothing else.** No subscription, no invoice, no school is touched.
@@ -1269,8 +1229,7 @@ holds — so a mistaken draft can be got out of the way but its code is spent.
 
 There is no un-retire endpoint, in this plan or in the code. Retiring is not a way back to draft.
 
-All three refusals end *"Make a new version of it instead"* — which is #5, and #5 is deferred, so
-that advice cannot be followed today.
+All three refusals end *"Make a new plan with a new code instead; the name can stay the same."*
 
 ### `effectiveUntil`
 
@@ -1284,7 +1243,7 @@ It belongs to #7. Touching it here would make no difference anyway: every list o
 filters on `ACTIVE` first, so a retired plan is off the pricing page whatever that flag says.
 
 <a id="e7"></a>
-**[#7](#t7) · `PATCH /platform/plans/{code}/versions/{version}/availability`** — built
+**[#7](#t7) · `PATCH /platform/plans/{code}/availability`** — built
 
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *updates*: `publiclyAvailable`
 
@@ -1304,7 +1263,6 @@ filters on `ACTIVE` first, so a retired plan is off the pricing page whatever th
 {
   "planId": "67aa1202dc3f7d0012345678",
   "planCode": "PREMIUM",
-  "planVersion": 1,
   "name": "Premium",
   "status": "ACTIVE",
   "billingCycle": "YEARLY",
@@ -1334,8 +1292,7 @@ filters on `ACTIVE` first, so a retired plan is off the pricing page whatever th
 | Status | Code | When |
 |---|---|---|
 | 400 | `VALIDATION_FAILED` | `publiclyAvailable` is missing |
-| 400 | `INVALID_PARAMETER` | `{version}` is not a whole number |
-| 404 | `PLAN_NOT_FOUND` | no plan with that code and version |
+| 404 | `PLAN_NOT_FOUND` | no plan with that code |
 | 409 | `PLAN_RETIRED` | `publiclyAvailable: true` on a `RETIRED` plan. Taking a retired plan off the list is allowed |
 
 **Why it is `@NotNull` rather than a toggle.** A toggle endpoint answers differently depending on
@@ -1401,7 +1358,7 @@ plan. A forgotten field would pull a plan off the pricing page and report succes
 <a id="e8"></a>
 **[#8](#t8) · `GET /platform/plans`** — built · in web
 
-- [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `planCode`, `planVersion`, `name`, `status`, `billingCycle`, `listPrice`, `currencyCode`, `maxStudents`, `maxUsers`, `publiclyAvailable`, `effectiveFrom`, `effectiveUntil`
+- [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `planCode`, `name`, `status`, `billingCycle`, `listPrice`, `currencyCode`, `maxStudents`, `maxUsers`, `publiclyAvailable`, `effectiveFrom`, `effectiveUntil`
 
 ### Request and response
 
@@ -1421,7 +1378,7 @@ parameter, and every one is optional.
 &size=20
 &sort=listPrice,desc
 
-A bare call returns the newest twenty.
+A bare call returns the first twenty, by code.
 </pre></td>
 <td><pre>
 200 OK — a page of PlanSummaryResponse
@@ -1431,7 +1388,6 @@ A bare call returns the newest twenty.
     {
       "planId": "67aa1202dc3f7d0012345678",
       "planCode": "PREMIUM",
-      "planVersion": 1,
       "name": "Premium",
       "status": "ACTIVE",
       "billingCycle": "YEARLY",
@@ -1463,13 +1419,13 @@ A bare call returns the newest twenty.
 | Parameter | Required | What it accepts, and what its absence means |
 |---|---|---|
 | `status` | no | **Repeatable** — `?status=ACTIVE&status=DRAFT` means either. `OR` within the field, because "show me the ones I can sell and the ones I am still writing" is one question. Absent means every status. A misspelling is `400 INVALID_PARAMETER` listing the accepted values. |
-| `planCode` | no | Exact, case-insensitive. Names one family, all its versions. |
+| `planCode` | no | Exact, case-insensitive. Names one plan. |
 | `name` | no | Partial, case-insensitive, on the name alone. |
 | `publiclyAvailable` | no | `true` or `false`. Absent means both — which matters, because private quotes are the ones somebody usually wants to find. |
 | `search` | no | Partial, case-insensitive, across **name and code together**. The term is escaped, so `?search=.*` matches literally and returns nothing rather than everything. |
 | `page` | no | Zero-based. Absent means 0. |
 | `size` | no | Absent means 20. **Between 1 and 100** — `?size=5000` is `400 INVALID_PAGE_SIZE`, so a caller cannot ask for the whole collection in one response. |
-| `sort` | no | `field,direction`, e.g. `listPrice,desc`. Absent means newest first. An unknown field is `400 INVALID_SORT_FIELD` and an unknown direction `400 INVALID_SORT_DIRECTION`, both naming what is allowed. |
+| `sort` | no | `field,direction`, e.g. `listPrice,desc`. Absent means by code, ascending. An unknown field is `400 INVALID_SORT_FIELD` and an unknown direction `400 INVALID_SORT_DIRECTION`, both naming what is allowed. |
 
 **What it refuses**
 
@@ -1495,20 +1451,23 @@ would be a response nobody reads to answer a question nobody asked.
 | `publiclyAvailable` | true or false |
 | `search` | partial, across code **or** name |
 | `page`, `size` | zero-based; 20 by default, 100 maximum |
-| `sort` | `name`, `planCode`, `planVersion`, `status`, `listPrice`, `createdAt`, `updatedAt` |
+| `sort` | `name`, `planCode`, `status`, `listPrice`, `createdAt`, `updatedAt` |
 
 All optional, so a bare call is the first page of the catalogue. AND between them; OR within
 `status`.
 
 **`planCode` is exact and `name` is partial**, deliberately. An exact-code filter is how somebody
-asks for every version of one plan; an exact-name filter would be unusable, because nobody types
-a plan's full display name to find it. `search` covers both partially for the one box on a screen.
+asks for one plan; an exact-name filter would be unusable, because nobody types a plan's full
+display name to find it — and two plans may share one. `search` covers both partially for the
+one box on a screen.
 
-### One row per plan *version*
+### One row per plan, and a name is not a key
 
-`PREMIUM` v1 and v2 are two documents with two prices, and a school is on exactly one of them, so
-a list that collapsed them would hide what somebody opened it to see. **The default order groups
-them** — code ascending, version descending — which reads as a menu rather than as a change log.
+`PREMIUM` and `PREMIUM_2027` are two documents with two prices and, very likely, the same name,
+and a school is on exactly one of them, so a list that collapsed them by name would hide what
+somebody opened it to see. **The default order is by code**, which reads as a menu rather than
+as a change log; `?name=premium` puts the two side by side when the question is how the price
+moved.
 
 ### The same four decisions the school list made
 
@@ -1517,7 +1476,7 @@ Built on the same parts, for the same reasons:
 - **It runs in the database.** [`PlanDefinitionRepositoryImpl`](../../repositories/plans/plandefinition/PlanDefinitionRepositoryImpl.java) builds one query; one page of documents is read however large the catalogue grows.
 - **Bad paging is refused, not clamped.** `size=5000` is a `400`. A clamped page looks like a complete result.
 - **`sort` is an allow-list.** An arbitrary field means an unindexed collection scan per request — and the *order* of a field can leak it even when the value is never returned.
-- **Every sort ends with the plan's identity**, `planCode` asc + `planVersion` desc. That pair is unique, so paging is deterministic; without a tiebreaker, paging equal sort keys can show one row twice and miss another.
+- **Every sort ends with the plan's identity**, `planCode` asc. The code is unique, so paging is deterministic; without a tiebreaker, paging equal sort keys can show one row twice and miss another.
 
 ### Two things this endpoint made shared
 
@@ -1536,143 +1495,24 @@ one that quietly does not. `?search=.*` returns nothing, because the term is mat
 `totalElements: 0`, not a `404`. "No plan matches" is a successful answer.
 
 <a id="e9"></a>
-**[#9](#t9) · `GET /platform/plans/{code}/versions`** — built · in web
+**[~~#9~~](#t9) · ~~`GET /platform/plans/{code}/versions`~~** — removed 2026-12-27
 
-- [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `planCode`, `planVersion`, `status`, `listPrice`, `effectiveFrom`, `effectiveUntil`, `createdAt`
-
-- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *counts*: how many point at each version
-
-### Request and response
-
-<table>
-<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
-<tr valign="top">
-<td><pre>
-No body — GET.
-
-Path:  {code}  the plan family
-
-Every version of it, newest first. No
-paging: a family has versions, not
-thousands of them.
-</pre></td>
-<td><pre>
-200 OK — PlanVersionHistoryResponse
-
-{
-  "planCode": "PREMIUM",
-  "name": "Premium",
-  "versionCount": 3,
-  "versions": [
-    {
-      "planVersion": 3,
-      "name": "Premium",
-      "status": "DRAFT",
-      "listPrice": 54999.00,
-      "currencyCode": "INR",
-      "priceChangeFromPrevious": 5000.00,
-      "publiclyAvailable": false,
-      "sellable": false,
-      "featureCount": 3,
-      "schoolsOnThisVersion": 0,
-      "effectiveFrom": null,
-      "effectiveUntil": null
-    },
-    {
-      "planVersion": 2,
-      "status": "ACTIVE",
-      "listPrice": 49999.00,
-      "priceChangeFromPrevious": 5000.00,
-      "publiclyAvailable": true,
-      "sellable": true,
-      "featureCount": 2,
-      "schoolsOnThisVersion": 12,
-      "effectiveFrom": "2026-04-01T00:00:00Z",
-      "effectiveUntil": null
-    }
-  ],
-  "note": "Version 2 is the one being sold. 12 schools are on it."
-}
-</pre></td>
-</tr>
-</table>
-
-**Every field on the request**
-
-| Field | Required | What it accepts, and what its absence means |
-|---|---|---|
-| `{code}` | **yes**, in the path | The plan family. Normalised the same way it was on create, so `premium-plus` finds `PREMIUM_PLUS`. |
-
-**What it refuses**
-
-| Status | Code | When |
-|---|---|---|
-| 404 | `PLAN_NOT_FOUND` | no version of that code exists |
-
-**No request fields.** The only input is `{code}` in the path. Two computed fields are the reason
-this endpoint exists rather than a filtered #8:
-
-| Field | What it answers |
-|---|---|
-| `priceChangeFromPrevious` | What this version did to the price. Null on version 1, which had nothing before it. The question "when did we put the price up" is otherwise a subtraction done by hand down a list. |
-| `schoolsOnThisVersion` | How many schools are on each one — **including cancelled and expired subscriptions**, on purpose. "Nobody is on it now" and "nobody was ever on it" are different facts, and the second is the one that says a version can be dropped without explaining anything to anybody. This is the query the `subscription_plan_version_idx` index exists for. |
-
-### It answers two questions #8 cannot
-
-**How did the price move**, and **can the old versions be forgotten**. The first needs the
-versions next to each other in order; the second needs to know who is still on each one. Neither
-falls out of a filtered list.
-
-So each row carries `priceChangeFromPrevious` — the subtraction done for the reader rather than
-by eye down a column — and `schoolsOnThisVersion`.
-
-### Not paged, unlike #8
-
-A price does not change fifty times. A history read in pages is not a history.
-
-### `priceChangeFromPrevious` is null in two places
-
-On the **oldest** version, which has nothing before it — and **across a currency change**, because
-49999 INR to 699 USD is not a difference of −49300. A number there would be arithmetic on two
-different currencies, which is worse than saying nothing.
-
-### The subscription count needed an index
-
-The endpoint's own description says it shows "which version each school is on", which the spec's
-field list did not cover. Counting it meant asking `school_subscriptions` a question none of its
-indexes answered — `planDefinitionDocsId` was unindexed, so the count was a scan of every
-subscription on the platform, on a collection that eventually holds one row per school.
-
-So [`SchoolSubscription`](../../models/plans/SchoolSubscription.java) gained
-`subscription_plan_version_idx`. It is the only index there that is **not** school-scoped, which
-is right: the question is about a plan, and a plan belongs to no school.
-
-The count includes **cancelled and expired** subscriptions on purpose. "Nobody is on it now" and
-"nobody ever was" are different answers to "can this version be forgotten", and only the second
-one means it can.
-
-### The counts are all 0 today, and the response says so
-
-Nothing creates subscriptions — that is #13, not built. A column of zeroes would read as "this
-plan has no customers", so the response carries a `note` saying to read them as *unknown*. Same
-approach #3 in `core` takes with its subscription gap.
-
-### A missing code is a `404`, not an empty list
-
-You asked about one specific plan. Contrast #8, where no matches is a `200` and `[]` — there the
-question was "which plans match this", and "none" is an answer.
-
-### Testing it needs a hand-inserted version
-
-#5 is deferred, so nothing in the API creates a second version and every plan has exactly one.
-The `note` and the null price change are the only parts visible without inserting a v2 directly.
+Built on 2026-09-03 and in the web app until 2026-12-27, when the plan version was removed. It
+listed every version of one code, newest first, each row carrying `priceChangeFromPrevious` and
+`schoolsOnThisVersion`, and it was the reason `subscription_plan_version_idx` existed. A plan
+has no versions now — one code is one document — so there is nothing to list, and the web opens a
+plan with #10 directly. What it answered went two ways: **#10 carries the subscription count** as
+`schoolsOnThisPlan`, counting cancelled and expired subscriptions the way this endpoint did, on
+the index that replaced it; and "how did the price move" is two rows of #8 with the same name and
+different codes, read side by side. `PlanVersionHistoryResponse` and
+`findByPlanCodeOrderByPlanVersionDesc` went with it.
 
 <a id="e10"></a>
-**[#10](#t10) · `GET /platform/plans/{code}/versions/{version}`** — built · in web
+**[#10](#t10) · `GET /platform/plans/{code}`** — built · in web
 
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: every field, `features` included
 
-- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *counts*: how many are on this version
+- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *counts*: how many subscriptions have ever pointed at this plan
 
 ### Request and response
 
@@ -1682,10 +1522,9 @@ The `note` and the null price change are the only parts visible without insertin
 <td><pre>
 No body — GET.
 
-Path:  {code}     the plan family
-       {version}  which version
+Path:  {code}  the plan
 
-One version in full, with its features.
+One plan in full, with its features.
 </pre></td>
 <td><pre>
 200 OK — PlanDetailResponse
@@ -1693,7 +1532,6 @@ One version in full, with its features.
 {
   "planId": "67aa1202dc3f7d0012345678",
   "planCode": "PREMIUM",
-  "planVersion": 1,
   "name": "Premium",
   "description": "Everything, for a school that has outgrown Starter.",
   "status": "ACTIVE",
@@ -1727,10 +1565,10 @@ One version in full, with its features.
       "overagePolicy": "BLOCK"
     }
   ],
-  "schoolsOnThisVersion": 12,
+  "schoolsOnThisPlan": 12,
   "createdAt": "2026-03-02T09:14:00Z",
   "updatedAt": "2026-04-01T00:00:00Z",
-  "note": null
+  "note": "12 subscription(s) point at this plan, counting closed ones."
 }
 </pre></td>
 </tr>
@@ -1740,18 +1578,16 @@ One version in full, with its features.
 
 | Field | Required | What it accepts, and what its absence means |
 |---|---|---|
-| `{code}` | **yes**, in the path | The plan family. Normalised the same way it was on create, so `premium-plus` finds `PREMIUM_PLUS`. |
-| `{version}` | **yes**, in the path | The version number. Anything that is not a whole number is `400 INVALID_PARAMETER`. |
+| `{code}` | **yes**, in the path | The plan's code. Normalised the same way it was on create, so `premium-plus` finds `PREMIUM_PLUS`. |
 
 **What it refuses**
 
 | Status | Code | When |
 |---|---|---|
-| 400 | `INVALID_PARAMETER` | `{version}` is not a whole number |
-| 404 | `PLAN_NOT_FOUND` | no plan with that code and version |
+| 404 | `PLAN_NOT_FOUND` | no plan with that code |
 
-**No request fields.** `{code}` and `{version}` in the path, and the response is the whole
-version — the one place `features` comes back with its labels and descriptions filled in from
+**No request fields.** `{code}` in the path, and the response is the whole plan — the one
+place `features` comes back with its labels and descriptions filled in from
 each feature's own definition, so a screen showing a plan needs no second call.
 
 | Field | Worth knowing |
@@ -1759,12 +1595,12 @@ each feature's own definition, so a screen showing a plan needs no second call.
 | `sellable` | The plan is `ACTIVE` **and** inside its selling window. It does **not** include `publiclyAvailable`: a private quote is not on the public list and is still sellable, which is what #13 relies on. A screen that reads `sellable` to decide whether to offer a plan is right; one that reads it to explain *why* needs `status` and the two dates as well. |
 | `features[].enabled` | `false` is a feature the plan deliberately switched off, which is different from one it never mentioned — the second is simply absent from the list. |
 | `usageMetric` | Comes from the feature's definition, not the plan. The plan says how many; the feature says of what. |
-| `schoolsOnThisVersion` | As on #9, counting cancelled and expired ones too. |
+| `schoolsOnThisPlan` | Every subscription that has ever pointed at this plan, cancelled and expired ones too — see below. The `note` says it in words. |
 | `createdAt`, `updatedAt` | Set by Spring Data on every write. `updatedAt` moving on a published plan means an availability change (#7) or a retirement (#6) — nothing else can touch one. |
 
 ### Where the features are
 
-#8 and #9 report a feature **count**, because a page of rows carrying twenty feature access each is
+#8 reports a feature **count**, because a page of rows carrying twenty feature access each is
 not a page anybody can read. This is the endpoint that returns them, so it is what a screen opens
 after somebody picks a row.
 
@@ -1790,17 +1626,24 @@ Building this made two endpoints return features, so the row moved into its own 
 identical shape, so a client that can read one can read the other, and there is one place to
 change if a field is ever added.
 
-### `schoolsOnThisVersion`
+### `schoolsOnThisPlan`
 
-Not in the field list above, and included for the same reason #9 has it: somebody looking at one
-version is usually asking whether it can be retired. It costs one indexed count. Zero everywhere
-until #13 exists, and the `note` says to read it as *unknown* rather than *nobody*.
+Not in the field list above, and included because somebody looking at one plan is usually asking
+whether it can be retired. It costs one indexed count on `subscription_plan_idx` — the only
+index on `school_subscriptions` that is **not** school-scoped, which is right: the question is
+about a plan, and a plan belongs to no school.
+
+The count includes **cancelled and expired** subscriptions on purpose. "Nobody is on it now" and
+"nobody ever was" are different answers to "can this plan be forgotten", and only the second one
+means it can. The `note` says which: *"No school has ever been on this plan."* at zero, otherwise
+*"N subscription(s) point at this plan, counting closed ones."* Until 2026-12-27 this lived on #9
+as `schoolsOnThisVersion`, one per version; with one document per code it is one number here.
 
 <a id="e11"></a>
 **[#11](#t11) · `GET /schools/current/plans`** — planned
 
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `status`, `publiclyAvailable`, `effectiveFrom`, `effectiveUntil` — the filter; then `name`, `description`, `billingCycle`, `listPrice`, `currencyCode`, `maxStudents`, `maxUsers`, `features`
-- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: `planDefinitionDocsId`, `planVersion` — to mark the plan the school is already on
+- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: `planDefinitionDocsId` — to mark the plan the school is already on
 
 ### Request and response
 
@@ -1823,10 +1666,10 @@ Tenant:  the idtoken cookie — the school never
 **What it refuses** — none designed yet; the plan names no refusals.
 
 <a id="e12"></a>
-**[#12](#t12) · `GET /schools/current/plans/{code}/versions/{version}/comparison`** — planned
+**[#12](#t12) · `GET /schools/current/plans/{code}/comparison`** — planned
 
-- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: `planDefinitionDocsId`, `planVersion`, `contractedPrice`, `maxStudentsOverride`, `maxUsersOverride`
-- [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `listPrice`, `currencyCode`, `maxStudents`, `maxUsers`, `features` — of both the `current` and the target `version`
+- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: `planDefinitionDocsId`, `contractedPrice`, `maxStudentsOverride`, `maxUsersOverride`
+- [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `listPrice`, `currencyCode`, `maxStudents`, `maxUsers`, `features` — of both the `current` plan and the target
 
 ### Request and response
 
@@ -1838,8 +1681,7 @@ No body — GET.
 
 Tenant:  the idtoken cookie — the school never
          names itself in the path
-Path:    {code}     the plan to compare against
-         {version}  its version
+Path:    {code}  the plan to compare against
 </pre></td>
 <td><pre>
 // not yet designed — the plan names no
@@ -1853,7 +1695,6 @@ Path:    {code}     the plan to compare against
 | Field | Required | What it accepts, and what its absence means |
 |---|---|---|
 | `{code}` | **yes**, in the path | The plan the school might move to. |
-| `{version}` | **yes**, in the path | Its version. |
 
 **What it refuses** — none designed yet; the plan names no refusals.
 
@@ -1863,7 +1704,7 @@ Path:    {code}     the plan to compare against
 **[#13](#t13) · `POST /platform/schools/{id}/subscriptions`** — built
 
 - [`number_sequences`](../../models/institution/NumberSequence.java) — *updates*: `counters.$.nextValue` — to get the `subscriptionNo`, through the positional operator
-- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *insert*: `schoolId`, `subscriptionNo`, `planDefinitionDocsId`, `planVersion`, `status` = `TRIAL` or `ACTIVE`, `billingCycle`, `currentPeriodStart` = midnight today in the school's zone unless sent, `currentPeriodEnd` = start plus the cycle's days, `autoRenew`, `contractedPrice`, `currencyCode`, `maxStudentsOverride` and `maxUsersOverride` = **the plan's limits unless the caller named others**, `current` = true
+- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *insert*: `schoolId`, `subscriptionNo`, `planDefinitionDocsId`, `status` = `TRIAL` or `ACTIVE`, `billingCycle`, `currentPeriodStart` = midnight today in the school's zone unless sent, `currentPeriodEnd` = start plus the cycle's days, `autoRenew`, `contractedPrice`, `currencyCode`, `maxStudentsOverride` and `maxUsersOverride` = **the plan's limits unless the caller named others**, `current` = true
 - [`subscription_history`](../../models/plans/SubscriptionHistory.java) — *insert*: `schoolSubscriptionDocsId`, `eventType` = `CREATED` or `TRIAL_STARTED`, `previousStatus` = null, `newStatus`, `source`, `reason`, `performedByDocsId`, `effectiveAt`
 - [`schools`](../../models/core/School.java) — *updates*: `status` = `ACTIVE`, `activatedAt` — **only** when the school was `PROVISIONING` and its setup is otherwise complete
 
@@ -1875,7 +1716,6 @@ Path:    {code}     the plan to compare against
 <td><pre>
 {
   "planCode": "PREMIUM",              // REQUIRED, max 40
-  "planVersion": 1,                   // REQUIRED
 
   "currentPeriodStart": "2026-09-08T00:00:00Z",   // REQUIRED, today or later
 
@@ -1900,7 +1740,6 @@ Location: /platform/schools/{id}/subscriptions/SUB/2026/09/000001
   "schoolId": "6a9e598382db56ca8afb6086",
   "planDefinitionDocsId": "67aa1202dc3f7d0012345678",
   "planCode": "PREMIUM",
-  "planVersion": 1,
   "planName": "Premium",
   "status": "ACTIVE",
   "billingCycle": "YEARLY",
@@ -1924,8 +1763,7 @@ Location: /platform/schools/{id}/subscriptions/SUB/2026/09/000001
 
 | Field | Required | What it accepts, and what its absence means |
 |---|---|---|
-| `planCode` | **yes** | The plan's family key, max 40 — `PREMIUM`, not a Mongo id. With `planVersion` it names one immutable version. |
-| `planVersion` | **yes** | Which version of that plan. Named rather than looked up, so a caller never has to read an id out of another response. |
+| `planCode` | **yes** | The plan's code, max 40 — `PREMIUM`, not a Mongo id. It names one immutable plan, and it is named rather than looked up so a caller never has to read an id out of another response. |
 | `trial` | no | `true` opens the subscription at `TRIAL` instead of `ACTIVE`. Nothing else differs — a trial has the same plan, price and limits. Absent or `false` means a paying subscription. **This is the only place the choice is made**; #15, which used to convert one, was withdrawn. |
 | `billingCycle` | no | **Absent means the plan's own cadence**, which is the ordinary sale. Send one to sell the same plan on different terms — a school paying quarterly for a plan listed yearly buys the same feature access on a different cadence. It is stored on the **subscription**, so the plan itself is unchanged. **It is this cycle, not the plan's, that decides the period** and therefore whether `currentPeriodEnd` is required. |
 | `currentPeriodStart` | **yes** | An instant, **today or later** — a past one is `400 PERIOD_START_IN_PAST`. **Required on every cycle**; it used to default to today and no longer does, because it is the anchor the end is measured from and on a yearly sale it fixes which day the school is billed on for as long as it stays. Midnight in the school's own day is the ordinary value — a billing period is a pair of dates somebody reads, so "your year runs from the 7th" rather than "from 12:47 on the 7th". |
@@ -1941,12 +1779,12 @@ Location: /platform/schools/{id}/subscriptions/SUB/2026/09/000001
 
 | Status | Code | When |
 |---|---|---|
-| 400 | `VALIDATION_FAILED` | `planCode`, `planVersion` or `currentPeriodStart` is missing; `planCode` over 40, `billingCustomerReference` over 120, `reason` over 500 |
+| 400 | `VALIDATION_FAILED` | `planCode` or `currentPeriodStart` is missing; `planCode` over 40, `billingCustomerReference` over 120, `reason` over 500 |
 | 400 | `INVALID_VALUE` | `billingCycle` is not one of the five |
 | 404 | `SCHOOL_NOT_FOUND` | no school with that id |
 | 409 | `SCHOOL_NOT_SUBSCRIBABLE` | the school is `DELETED`, `DELETION_PENDING` or `CLOSED` |
 | 409 | `SUBSCRIPTION_ALREADY_EXISTS` | the school already has a current subscription |
-| 404 | `PLAN_NOT_FOUND` | no plan with that `planCode` and `planVersion` |
+| 404 | `PLAN_NOT_FOUND` | no plan with that `planCode` |
 | 409 | `PLAN_NOT_SELLABLE` | the plan is not `ACTIVE`, its `effectiveUntil` has passed, or its `effectiveFrom` has not come yet |
 | 400 | `PERIOD_START_IN_PAST` | `currentPeriodStart` is before the start of today in the school's time zone |
 | 400 | `BILLING_PERIOD_END_REQUIRED` | the cycle is `CUSTOM` and no `currentPeriodEnd` was sent |
@@ -2018,11 +1856,11 @@ catch until an invoice went out in the wrong money. Changing it later is #25.
 
 ### Two fields is the ordinary request
 
-`planCode` and `planVersion`. The plan already knows the price, the currency, the billing cycle
+`planCode` and `currentPeriodStart`. The plan already knows the price, the currency, the billing cycle
 and therefore when the first period ends, so everything else on the request exists for the deal
 that is **not** ordinary — a discount, a raised limit, a trial, a custom period.
 
-The plan is named by code and version rather than by id, the same way every plan URL names one.
+The plan is named by code rather than by id, the same way every plan URL names one.
 Asking for a Mongo id would mean reading it out of another response first.
 
 ### Three documents, one transaction
@@ -2064,7 +1902,7 @@ when they gave any, the plan's otherwise. Two reasons:
 
 - **The subscription answers "what may this school use" on its own.** Reading it no longer means
   fetching the plan behind it to find out whether a null meant 500 or 5000.
-- **A school keeps what it bought.** When the plan's next version raises its ceiling, schools
+- **A school keeps what it bought.** When the plan that replaces this one raises its ceiling, schools
   already sold are unaffected, because their number is theirs rather than a pointer at whatever
   the plan currently says.
 
@@ -2165,7 +2003,7 @@ resubscribes keeps the date it originally went live.
 <a id="e14"></a>
 **[#14](#t14) · `PATCH /platform/schools/{id}/subscriptions/current`** — built
 
-- [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `planCode`, `planVersion`, `billingCycle`, `maxStudents`, `maxUsers`, `features` — once, at the end, to build the response
+- [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `planCode`, `billingCycle`, `maxStudents`, `maxUsers`, `features` — once, at the end, to build the response
 - [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *updates*: any of `status`, `billingCycle`, `currentPeriodStart`, `currentPeriodEnd`, `autoRenew`, `maxStudentsOverride`, `maxUsersOverride` — **and `reasonForChanges` on every edit**, from the request's `reason`, which is **required**
 - [`subscription_history`](../../models/plans/SubscriptionHistory.java) — *insert*: `eventType` (see below), `previousStatus`, `newStatus`, `newPlanDefinitionDocsId`, `source`, `reason` = the fields that moved plus the caller's words, `performedByDocsId`, `effectiveAt` — **and nothing at all when nothing changed**
 
@@ -2204,7 +2042,6 @@ resubscribes keeps the date it originally went live.
   "schoolId": "6a9e598382db56ca8afb6086",
   "planDefinitionDocsId": "67aa1202dc3f7d0012345678",
   "planCode": "PREMIUM",
-  "planVersion": 1,
   "planName": "Premium",
   "planStatus": "ACTIVE",
   "planRetired": false,
@@ -2436,7 +2273,7 @@ route expects one segment and the number supplies four, so nothing matches and i
 Percent-encoding does not rescue it either:
 
 ```
-GET /platform/plans/AB%2FCD/versions/1
+GET /platform/plans/AB%2FCD
 -> 400  Invalid URI: [The encoded slash character is not allowed]   (Tomcat, before Spring)
 ```
 
@@ -2519,7 +2356,7 @@ than it tidies.
 
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: the plan being **left**, for its price and limits, so the response can name what it moved from and tell a negotiated ceiling from a plan-standard one; and the plan being **moved to**, for `status`, `effectiveFrom`, `effectiveUntil`, `listPrice`, `currencyCode`, `billingCycle`, `maxStudents`, `maxUsers`
 - [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *updates* the row being **left**: `current` = false, `currentPeriodEnd` = the day of the change, `reasonForChanges`
-- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *insert*: a new row for the plan being moved **onto** — `subscriptionNo` (its own, from the sequence), `planDefinitionDocsId`, `planVersion`, `status` and `billingCustomerReference` carried over, `billingCycle`, `currentPeriodStart`, `currentPeriodEnd`, `autoRenew`, `contractedPrice`, `currencyCode`, `maxStudentsOverride`, `maxUsersOverride`, `reasonForChanges`, `current` = true
+- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *insert*: a new row for the plan being moved **onto** — `subscriptionNo` (its own, from the sequence), `planDefinitionDocsId`, `status` and `billingCustomerReference` carried over, `billingCycle`, `currentPeriodStart`, `currentPeriodEnd`, `autoRenew`, `contractedPrice`, `currencyCode`, `maxStudentsOverride`, `maxUsersOverride`, `reasonForChanges`, `current` = true
 - [`number_sequences`](../../models/institution/NumberSequence.java) — *updates*: `counters.$.nextValue` — the new row needs a `subscriptionNo` of its own, because a unique index forbids two rows of one school sharing one
 - [`subscription_history`](../../models/plans/SubscriptionHistory.java) — *insert*: one row against the **new** subscription — `eventType` = `PLAN_CHANGED`, `previousPlanDefinitionDocsId`, `newPlanDefinitionDocsId`, `previousStatus` and `newStatus` = the status, unchanged, `source`, `reason` = both plans, both subscription numbers and the caller's words, `performedByDocsId`, `effectiveAt`
 - [`schools`](../../models/core/School.java) — *reads* `status`, `schoolName`, `defaultTimeZone`; *updates* `status` = `ACTIVE` and `activatedAt` (first time only). See [the school's own status](#e16-school-status) — this is the one write outside `school_subscriptions`
@@ -2533,7 +2370,6 @@ than it tidies.
 <td><pre>
 {
   "planCode": "PREMIUM",              // REQUIRED, max 40
-  "planVersion": 1,                   // REQUIRED
   "reason": "Outgrew Starter's 500.", // REQUIRED, max 500
   "currentPeriodStart": "2026-10-01T00:00:00Z",   // REQUIRED, today or later
 
@@ -2558,7 +2394,6 @@ than it tidies.
 {
   "subscriptionNo": "SUB/2026/09/000001",
   "planCode": "PREMIUM",
-  "planVersion": 1,
   "planName": "Premium",
   "status": "ACTIVE",
   "billingCycle": "YEARLY",
@@ -2574,10 +2409,10 @@ than it tidies.
   "maxUsersOverride": 250,
   "hasLimitOverrides": false,
   "reasonForChanges": "Outgrew Starter's 500.",
-  "note": "Upgraded from 'STARTER_PLAN' version 1 to 'PREMIUM' version 1. The period restarts today and runs to Tuesday 7 September 2027 12:00AM on the new plan's YEARLY cycle. NO money has moved for the period the school had already paid for: nothing raises invoices yet, so nothing was charged, credited or refunded. What should happen to it is still an open question."
+  "note": "Upgraded from 'STARTER_PLAN' to 'PREMIUM'. The period restarts today and runs to Tuesday 7 September 2027 12:00AM on the new plan's YEARLY cycle. NO money has moved for the period the school had already paid for: nothing raises invoices yet, so nothing was charged, credited or refunded. What should happen to it is still an open question."
 }
 
-409 PLAN_UNCHANGED               — already on that version
+409 PLAN_UNCHANGED               — already on that plan
 409 PLAN_NOT_SELLABLE            — a draft or retired target
 409 SCHOOL_NOT_PLAN_CHANGEABLE   — the school is being wound down
 400 PERIOD_START_IN_PAST         — a start already past
@@ -2594,8 +2429,7 @@ than it tidies.
 
 | Field | Required | What it accepts, and what its absence means |
 |---|---|---|
-| `planCode` | **yes** | The family to move to, max 40. May be the plan the school is already on — that is how it moves to a newer version — but not the same code **and** version, which is `409 PLAN_UNCHANGED`. |
-| `planVersion` | **yes** | Which version. The target must be sellable today: a draft's price is not settled and a retired plan is off the menu, both `409 PLAN_NOT_SELLABLE`. A published plan that is not publicly available is fine — that is a private quote. |
+| `planCode` | **yes** | The plan to move to, max 40. The target must be sellable today: a draft's price is not settled and a retired plan is off the menu, both `409 PLAN_NOT_SELLABLE`. A published plan that is not publicly available is fine — that is a private quote. The plan the school is already on is `409 PLAN_UNCHANGED` — its terms are #14's business, not a plan change. |
 | `reason` | **yes** | Max 500, `@NotBlank`. Stored as `reasonForChanges` and on the history row. A plan change moves what a school is entitled to and what it pays — an unexplained one is the hardest record to answer questions about later. |
 | `currentPeriodStart` | **yes** | An instant, **today or later** (`400 PERIOD_START_IN_PAST`). It used to be derived as "today" and is now stated, because it decides **two** dates rather than one: the anchor the new period's end is measured from, and the instant the row being left stops serving. A future date does **not** delay the plan change — only the period — and the closed row's end moves to meet it, so the school is never on neither. |
 | `billingCycle` | no | **Absent means the new plan's own cadence**, which is the ordinary move. Send one to put the school on the new plan at a different cadence — the same negotiation #13 allows, stored on the **subscription** rather than the plan. **It is this cadence that decides the new period** and therefore whether `currentPeriodEnd` is required. |
@@ -2609,13 +2443,13 @@ than it tidies.
 
 | Status | Code | When |
 |---|---|---|
-| 400 | `VALIDATION_FAILED` | `planCode`, `planVersion`, `currentPeriodStart` or `reason` is missing or blank; `planCode` over 40, `reason` over 500 |
+| 400 | `VALIDATION_FAILED` | `planCode`, `currentPeriodStart` or `reason` is missing or blank; `planCode` over 40, `reason` over 500 |
 | 400 | `INVALID_VALUE` | `billingCycle` is not one of the five |
 | 404 | `SCHOOL_NOT_FOUND` | no school with that id |
 | 409 | `SCHOOL_NOT_PLAN_CHANGEABLE` | the school is not `PROVISIONING`, `ACTIVE` or `SUSPENDED` |
 | 404 | `SUBSCRIPTION_NOT_FOUND` | the school has no subscription matching `{no}` — no current one for `current`, or no row with that id or number **in this school** |
 | 404 | `PLAN_NOT_FOUND` | the plan the subscription points at no longer exists |
-| 404 | `PLAN_NOT_FOUND` | no plan with the `planCode` and `planVersion` sent |
+| 404 | `PLAN_NOT_FOUND` | no plan with the `planCode` sent |
 | 409 | `PLAN_NOT_SELLABLE` | the new plan is not `ACTIVE`, or is outside its selling window |
 | 409 | `PLAN_UNCHANGED` | the plan sent is the one the school is already on |
 | 400 | `PRICE_NEGATIVE` | `contractedPrice` is below zero |
@@ -2859,7 +2693,7 @@ apply a term agreed for one plan to a different one.
 - [`schools`](../../models/core/School.java) — *reads* `status` and `schoolName`. **No write** — a renewal continues an arrangement rather than starting one, so unlike [#16](#e16) it does not take the school `ACTIVE` or lift a suspension
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads* the plan the subscription is already on, for its `status`, `effectiveFrom` and `effectiveUntil`, and to name it in the response. **The plan has to still be current**, or `409 PLAN_NOT_RENEWABLE` — see [the plan's own state](#e17-plan-state)
 - [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *updates* the row whose period **ended**: `current` = false, `reasonForChanges`. Its **dates are left alone** — it ran its full course, which is what distinguishes this from #16, where the closed row's end is trimmed to the day of the change
-- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *insert*: the next period — `subscriptionNo` (its own, from the sequence), `currentPeriodStart` = the old `currentPeriodEnd`, `currentPeriodEnd` = that plus the cycle, `status` = `ACTIVE`, `current` = true, and `planDefinitionDocsId`, `planVersion`, `billingCycle`, `autoRenew`, `contractedPrice`, `currencyCode`, `maxStudentsOverride`, `maxUsersOverride`, `billingCustomerReference` all **copied unchanged**
+- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *insert*: the next period — `subscriptionNo` (its own, from the sequence), `currentPeriodStart` = the old `currentPeriodEnd`, `currentPeriodEnd` = that plus the cycle, `status` = `ACTIVE`, `current` = true, and `planDefinitionDocsId`, `billingCycle`, `autoRenew`, `contractedPrice`, `currencyCode`, `maxStudentsOverride`, `maxUsersOverride`, `billingCustomerReference` all **copied unchanged**
 - [`number_sequences`](../../models/institution/NumberSequence.java) — *updates*: `counters.$.nextValue` — the new row needs a `subscriptionNo` of its own, because a unique index forbids two rows of one school sharing one
 - [`subscription_history`](../../models/plans/SubscriptionHistory.java) — *insert*: one row against the **new** subscription — `eventType` = `RENEWED`, `previousStatus`, `newStatus` = `ACTIVE`, `previousPlanDefinitionDocsId` and `newPlanDefinitionDocsId` = the same plan (written rather than left null, because that sameness is what tells a renewal from a plan change in a list of history rows), `source`, `reason`, `effectiveAt` = the new period's start
 - **No invoice.** `subscription_invoices` is not touched — see [the money](#e17-money) below
@@ -2895,7 +2729,6 @@ apply a term agreed for one plan to a different one.
 {
   "subscriptionNo": "SUB/2026/09/000002",
   "planCode": "PREMIUM",
-  "planVersion": 1,
   "status": "ACTIVE",
   "billingCycle": "MONTHLY",
   "currentPeriodStart": "2026-08-01T00:00:00Z",
@@ -2907,7 +2740,7 @@ apply a term agreed for one plan to a different one.
   "maxUsers": 42,
   "hasLimitOverrides": true,
   "reasonForChanges": "Renewed from SUB/2026/09/000001 on the same terms.",
-  "note": "Renewed on the same terms: 'PREMIUM' version 1 at 4242.50 INR. SUB/2026/09/000001 is closed and kept as history; this school is now on SUB/2026/09/000002, running from Saturday 1 August 2026 5:30AM to Monday 31 August 2026 5:30AM on its MONTHLY cycle. NO invoice was raised and no money was taken: nothing writes subscription_invoices yet, so this moved the billing period and recorded the renewal without charging for it."
+  "note": "Renewed on the same terms: 'PREMIUM' at 4242.50 INR. SUB/2026/09/000001 is closed and kept as history; this school is now on SUB/2026/09/000002, running from Saturday 1 August 2026 5:30AM to Monday 31 August 2026 5:30AM on its MONTHLY cycle. NO invoice was raised and no money was taken: nothing writes subscription_invoices yet, so this moved the billing period and recorded the renewal without charging for it."
 }
 
 409 PLAN_NOT_RENEWABLE           — the plan is no longer current
@@ -3030,7 +2863,7 @@ be one a school can still be put on:
 plan has gone; the question is not which plan to sell but whether to run this one for another
 period, and the answer is to move the school onto a plan that is still current:
 
-> 'STARTER_PLAN' version 1 has been retired, so SUB/2026/09/000001 cannot be renewed onto it for
+> 'STARTER_PLAN' has been retired, so SUB/2026/09/000001 cannot be renewed onto it for
 > another period. Move this school to a current plan with the change-plan endpoint instead.
 
 **Not the same check `loadSellablePlan` does**, though it looks it. That one is for *choosing* a
@@ -3634,7 +3467,6 @@ index makes sure of it.
   "schoolId": "6a9e598382db56ca8afb6086",
   "planDefinitionDocsId": "67aa1202dc3f7d0012345678",
   "planCode": "PREMIUM",
-  "planVersion": 1,
   "planName": "Premium",
   "planStatus": "ACTIVE",
   "planRetired": false,
@@ -3749,7 +3581,7 @@ read costs nothing on the path that succeeds.
 <a id="e28"></a>
 **[#28](#t28) · `GET /platform/schools/{id}/subscriptions`** — built
 
-- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: `subscriptionNo`, `status`, `planDefinitionDocsId`, `planVersion`, `billingCycle`, `currentPeriodStart`, `currentPeriodEnd`, `autoRenew`, `contractedPrice`, `currencyCode`, `current`, `reasonForChanges`, `createdAt`, `updatedAt`
+- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: `subscriptionNo`, `status`, `planDefinitionDocsId`, `billingCycle`, `currentPeriodStart`, `currentPeriodEnd`, `autoRenew`, `contractedPrice`, `currencyCode`, `current`, `reasonForChanges`, `createdAt`, `updatedAt`
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `planCode`, `name`. **One query for the whole page**, not one per row — see [performance](#e28-performance)
 
 ### Request and response
@@ -3765,7 +3597,7 @@ Path:  {id}  the school's id
 
 ?status=CANCELLED&status=EXPIRED
 &billingCycle=YEARLY
-&planCode=PREMIUM&planVersion=1
+&planCode=PREMIUM
 &autoRenew=false
 &current=false
 &startDateFrom=2026-04-01T00:00:00Z
@@ -3783,7 +3615,6 @@ Path:  {id}  the school's id
       "subscriptionId": "6a9ffe1d7feee1a04ace4b7d",
       "subscriptionNo": "SUB/2026/09/000004",
       "planCode": "PREMIUM",
-      "planVersion": 1,
       "planName": "Premium",
       "status": "CANCELLED",
       "billingCycle": "HALF_YEARLY",
@@ -3833,7 +3664,6 @@ and expired rows would hide the thing somebody opened it to find.
 | `status` | no | Repeat for several — `?status=CANCELLED&status=EXPIRED`. ORs within itself. **This is also how you ask for trials**: `?status=TRIAL`. |
 | `billingCycle` | no | Repeat for several. ORs within itself. |
 | `planCode` | no | Exact, case-insensitive, normalised on the way in — `?planCode=premium-plus` finds `PREMIUM_PLUS`. A code matching no plan gives an **empty page**, not an error. |
-| `planVersion` | no | One version. Only meaningful beside `planCode`. |
 | `autoRenew` | no | `true` or `false`. |
 | `current` | no | `true` is at most one row — the one [#27](#e27) returns. `false` is the history without it. |
 | `startDateFrom`, `startDateTo` | no | Instants, **inclusive** both ends. Filters `currentPeriodStart`. |
@@ -3846,9 +3676,9 @@ The filters combine with **AND**; only `status` and `billingCycle` OR within the
 and it lands on `status`; nothing keeps it as a field of its own. A boolean here would be a second
 way to ask one question, and two ways to ask one question eventually disagree.
 
-**`planCode` is not on the document either.** A subscription links to a plan *version* by
+**`planCode` is not on the document either.** A subscription links to a plan by
 `planDefinitionDocsId`; the code lives on `plan_definitions`. So the filter resolves the code to
-version ids first — one extra query, still in the database, never by reading subscriptions and
+the plan's id first — one extra query, still in the database, never by reading subscriptions and
 sifting them in memory.
 
 ### Response
@@ -3863,7 +3693,6 @@ fields every list endpoint returns, wrapping `SubscriptionSummaryResponse` rows.
       "subscriptionId": "6a9ffe1d7feee1a04ace4b7d",
       "subscriptionNo": "SUB/2026/09/000004",
       "planCode": "PREMIUM",          // from plan_definitions, so the row is readable
-      "planVersion": 1,
       "planName": "Premium",
       "status": "CANCELLED",
       "billingCycle": "HALF_YEARLY",
@@ -3893,7 +3722,7 @@ disagree about it.
 
 | Withheld | Why |
 |---|---|
-| `planDefinitionDocsId` | An internal document id with no meaning to a caller. Everything it was needed for — which plan, which version — is spelled out beside it. |
+| `planDefinitionDocsId` | An internal document id with no meaning to a caller. Everything it was needed for — which plan — is spelled out beside it. |
 | `schoolId` | It is in the URL. |
 | `billingCustomerReference` | A payment-gateway customer id. A list is the wrong place to spray it across twenty rows; it belongs in [#27](#e27), where somebody is actually working on billing. |
 | the plan's features | A list is read to find a period, not to work on one. [#27](#e27) returns them in full. |
@@ -3934,7 +3763,7 @@ round trip — and a `404` is then only ever the answer to an otherwise valid as
 **The plan lookup is the N+1 that was avoided.** Each row needs its plan's code and name, and the
 obvious way to get them — a lookup per row — makes a twenty-row page cost twenty-one queries.
 Typically it is **two** plan ids for twenty rows anyway: a history is mostly repeated renewals of
-the same version, each pointing at the same document.
+the same plan, each pointing at the same document.
 
 **No new index was added, and that was checked rather than assumed.**
 `school_subscription_status_period_idx` is `{schoolId: 1, status: 1, currentPeriodEnd: 1}`. Mongo
@@ -3986,7 +3815,7 @@ school's rows.
 
 - [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: `subscriptionNo` — and it is how the subscription in the path is resolved and checked against the school
 - [`subscription_history`](../../models/plans/SubscriptionHistory.java) — *reads*: every field — `eventType`, `previousStatus`, `newStatus`, `previousPlanDefinitionDocsId`, `newPlanDefinitionDocsId`, `source`, `sourceEventId`, `reason`, `performedByDocsId`, `effectiveAt`, `createdAt`
-- [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `planCode`, `planVersion`, `name`, for both plans a row names
+- [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `planCode`, `name`, for both plans a row names
 
 ### Request and response
 
@@ -4026,10 +3855,8 @@ SubscriptionHistoryEntryResponse
       "previousStatus": "ACTIVE",
       "newStatus": "SUSPENDED",
       "previousPlanCode": "PREMIUM",
-      "previousPlanVersion": 1,
       "previousPlanName": "Premium",
       "newPlanCode": "PREMIUM",
-      "newPlanVersion": 1,
       "newPlanName": "Premium",
       "reason": "Non-payment of the September invoice.",
       "source": "ADMIN_PORTAL",
@@ -4135,8 +3962,8 @@ One page of [`SubscriptionHistoryEntryResponse`](../../dto/plans/subscription/re
 in the same envelope as #28.
 
 **Both plans are named, not just linked.** A pair of Mongo ids cannot answer the question the row
-exists for — nobody can tell from them whether a school moved from Premium v1 to Standard v3. So
-each side carries `planCode`, `planVersion` and `planName`.
+exists for — nobody can tell from them whether a school moved from Premium to Standard. So each
+side carries `planCode` and `planName`.
 
 **A gap is left as a gap.** An audit trail is read to settle what actually happened, so a field the
 endpoint cannot answer is `null` rather than filled in with something reasonable:
@@ -4264,9 +4091,9 @@ apply either way. Splitting one was mutation-tested and changed no result. Keepi
 <a id="e30"></a>
 **[#30](#t30) · `GET /platform/subscriptions`** — built
 
-- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: `schoolId`, `subscriptionNo`, `status`, `billingCycle`, `planDefinitionDocsId`, `planVersion`, `currentPeriodStart`, `currentPeriodEnd`, `contractedPrice`, `currencyCode`, `autoRenew`, `current`
+- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: `schoolId`, `subscriptionNo`, `status`, `billingCycle`, `planDefinitionDocsId`, `currentPeriodStart`, `currentPeriodEnd`, `contractedPrice`, `currencyCode`, `autoRenew`, `current`
 - [`schools`](../../models/core/School.java) — *reads*: `schoolName`, `subdomain`, `status`, for every school on the page
-- [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `planCode`, `planVersion`, `name`
+- [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `planCode`, `name`
 
 ### Request and response
 
@@ -4279,7 +4106,7 @@ every query parameter is optional.
 
 ?status=SUSPENDED&status=PAST_DUE
 &billingCycle=YEARLY
-&planCode=PREMIUM&planVersion=2
+&planCode=PREMIUM
 &autoRenew=false
 &current=true
 &startDateFrom=...&startDateTo=...
@@ -4302,7 +4129,6 @@ PlatformSubscriptionRowResponse
       "subdomain": "springfield-high",
       "schoolStatus": "ACTIVE",
       "planCode": "PREMIUM",
-      "planVersion": 2,
       "planName": "Premium",
       "status": "SUSPENDED",
       "billingCycle": "YEARLY",
@@ -4335,7 +4161,6 @@ PlatformSubscriptionRowResponse
 | `status` | no | Repeat for several — `?status=CANCELLED&status=EXPIRED`. ORs within itself. **This is also how you ask for trials**: `?status=TRIAL`. A value that is not a status is `400 INVALID_PARAMETER`. |
 | `billingCycle` | no | Repeat for several. ORs within itself. |
 | `planCode` | no | Exact, case-insensitive, normalised on the way in — `?planCode=premium-plus` finds `PREMIUM_PLUS`. A code matching no plan gives an **empty page**, not an error. |
-| `planVersion` | no | One version. Only meaningful beside `planCode`. |
 | `autoRenew` | no | `true` or `false`. |
 | `current` | no | `true` is one row per school — the period each school is on now. Absent means every period. |
 | `startDateFrom`, `startDateTo` | no | Instants, **inclusive** both ends. Filter `currentPeriodStart`. `from` after `to` is `400 INVALID_DATE_RANGE`. |
@@ -4372,7 +4197,7 @@ a total that does not match what it returned.
 ?status=SUSPENDED&status=PAST_DUE    who needs chasing
 ?status=TRIAL                        trials — there is no `trial` field to filter on
 ?current=true                        one row per school
-?planCode=PREMIUM&planVersion=2      who is on this plan version
+?planCode=PREMIUM                    who is on this plan
 ?billingCycle=YEARLY                 by cadence
 ?autoRenew=false&current=true        live, and nobody has agreed a renewal
 ?endDateFrom=2026-10-01T00:00:00Z    periods ending from October
@@ -4593,7 +4418,7 @@ No body — GET.
 <a id="e33"></a>
 **[#33](#t33) · `GET /schools/current/subscription`** — built
 
-- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: `subscriptionNo`, `status`, `planVersion`, `billingCycle`, `currentPeriodStart`, `currentPeriodEnd`, `autoRenew`, `contractedPrice`, `currencyCode`. **Not** `billingCustomerReference` or `reasonForChanges` — a payment-gateway id and an operator's internal note are both ours, not theirs
+- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: `subscriptionNo`, `status`, `billingCycle`, `currentPeriodStart`, `currentPeriodEnd`, `autoRenew`, `contractedPrice`, `currencyCode`. **Not** `billingCustomerReference` or `reasonForChanges` — a payment-gateway id and an operator's internal note are both ours, not theirs
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `name`, `description`
 
 ### Request and response
@@ -4612,14 +4437,13 @@ The tenant comes from the header, so no
 school can ask for another's subscription.
 </pre></td>
 <td><pre>
-200 OK — MySubscriptionResponse: 14 fields, not the platform's 32
+200 OK — MySubscriptionResponse: 13 fields, not the platform's 30
 
 {
   "subscriptionNo": "SUB/2026/09/000001",
   "status": "ACTIVE",
   "planName": "Premium",
   "planDescription": "Everything, for a school that has outgrown Starter.",
-  "planVersion": 1,
   "billingCycle": "YEARLY",
   "price": 39999.50,
   "currencyCode": "INR",
@@ -4706,7 +4530,7 @@ another school's bill would otherwise be a matter of editing a URL.
 <a id="e34"></a>
 **[#34](#t34) · `GET /schools/current/subscription/feature-access`** — built
 
-- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: `status`, `subscriptionNo`, `planDefinitionDocsId`, `planVersion`, `maxStudentsOverride`, `maxUsersOverride`, `currentPeriodEnd`
+- [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: `status`, `subscriptionNo`, `planDefinitionDocsId`, `maxStudentsOverride`, `maxUsersOverride`, `currentPeriodEnd`
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *reads*: `name`, `maxStudents`, `maxUsers`, `features` — each feature's `featureCode`, `enabled`, `usageLimit`, `usageMetric` and `overagePolicy`
 
 ### Request and response
@@ -4733,7 +4557,6 @@ of it".
   "subscriptionNo": "SUB/2026/09/000001",
   "status": "ACTIVE",
   "planName": "Premium",
-  "planVersion": 1,
   "currentPeriodEnd": "2027-03-31T23:59:59Z",
   "maxStudents": 2500,
   "maxUsers": 250,

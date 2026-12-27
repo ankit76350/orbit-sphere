@@ -53,7 +53,7 @@ each endpoint **in web** in their tables.
 | School: set up your school, the school profile, change password and sign out at the bottom of the profile | identity #8, core G4, identity #11, #6 |
 | Platform: the access key, then platform sign-in | identity #23, #18 |
 | Platform: schools, and one school's record with the history the school never sees | core G1, G2 |
-| Platform: plans, and one plan's versions with how the price moved | plans #8, #9 |
+| Platform: plans, one plan in full, a new draft, and editing, setting the features of and publishing a draft | plans #8, #10, #1, #2, #3, #4 |
 
 **No call is made twice for the same question.** The list and detail slices keep every answer for
 five minutes, keyed by the exact query. Opening a page again, turning back a page, putting a filter

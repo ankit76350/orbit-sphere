@@ -9,17 +9,16 @@ import { api } from '../../lib/api.js'
  * backend nothing. Only a query nobody has asked in the last FRESH_FOR, or the Refresh button,
  * costs a call.
  *
- * One plan's versions (plans #9): GET /platform/plans/{code}/versions, kept by code under the
- * same rules.
- *
  * A new draft (plans #1): POST /platform/plans/drafts. A success forgets every kept list, so the
  * next look at the list asks again and shows it.
  *
- * One version in full (plans #10): GET /platform/plans/{code}/versions/{version}, kept by
- * "code/version". The three draft actions — edit (#2), set features (#3), publish (#4) — write
- * their answer straight into that kept copy, and forget the kept list and the plan's kept
- * versions, so the next look at either asks again. One state slot, `act`, serves all three:
- * only one box is open at a time.
+ * One plan in full (plans #10): GET /platform/plans/{code}, kept by code. The three draft
+ * actions — edit (#2), set features (#3), publish (#4) — write their answer straight into that
+ * kept copy and forget the kept list, so the next look at the list asks again. One state slot,
+ * `act`, serves all three: only one box is open at a time.
+ *
+ * A plan is its code: there is no version. A new price means a new plan with a new code, which
+ * may carry the same name.
  *
  * status:  'idle'     nothing asked yet
  *          'loading'  a request is in flight (the last page, if any, stays on screen meanwhile)
@@ -30,7 +29,7 @@ import { api } from '../../lib/api.js'
 const FRESH_FOR = 5 * 60 * 1000 // how long a kept answer is trusted
 const KEEP_AT_MOST = 20 // kept answers; the oldest goes when a new one arrives
 
-// sort '' is the backend's own order: plan code A to Z, newest version first, which reads as a menu.
+// sort '' is the backend's own order: plan code A to Z, which reads as a menu.
 export const defaultFilters = { search: '', status: '', publiclyAvailable: '', sort: '', page: 0, size: 20 }
 
 function toQuery(filters) {
@@ -71,26 +70,6 @@ export const loadPlans = createAsyncThunk(
   },
 )
 
-/** Asks for every version of one plan. Free when a fresh answer is kept or the same code is in flight. */
-export const loadVersions = createAsyncThunk(
-  'platformPlans/loadVersions',
-  async ({ code }, { rejectWithValue }) => {
-    try {
-      return { code, data: await api.get(`/platform/plans/${encodeURIComponent(code)}/versions`) }
-    } catch (err) {
-      return rejectWithValue({ code: err.code, message: err.message })
-    }
-  },
-  {
-    condition: ({ code, force }, { getState }) => {
-      const s = getState().plans
-      if (s.history.status === 'loading' && s.history.code === code) return false
-      if (!force && isFresh(s.keptVersions[code])) return false
-      return true
-    },
-  },
-)
-
 // Which box a refusal belongs under, when the backend answers with a code rather than fieldErrors.
 const FIELD_OF_CODE = {
   PLAN_CODE_TAKEN: 'planCode', PLAN_CODE_INVALID: 'planCode', PLAN_CODE_REQUIRED: 'planCode',
@@ -113,49 +92,48 @@ export const createPlan = createAsyncThunk('platformPlans/create', async (body, 
   }
 })
 
-const oneKey = (code, version) => `${code}/${version}`
 const idleAct = { busy: false, error: null, fieldErrors: {}, done: false }
+const planUrl = (code) => `/platform/plans/${encodeURIComponent(code)}`
 
-/** Asks for one version with its features. Free when a fresh answer is kept or the same one is in flight. */
-export const loadVersion = createAsyncThunk(
-  'platformPlans/loadVersion',
-  async ({ code, version }, { rejectWithValue }) => {
+/** Asks for one plan with its features. Free when a fresh answer is kept or the same one is in flight. */
+export const loadPlan = createAsyncThunk(
+  'platformPlans/loadPlan',
+  async ({ code }, { rejectWithValue }) => {
     try {
-      return { key: oneKey(code, version), data: await api.get(`/platform/plans/${encodeURIComponent(code)}/versions/${encodeURIComponent(version)}`) }
+      return { key: code, data: await api.get(planUrl(code)) }
     } catch (err) {
       return rejectWithValue({ code: err.code, message: err.message })
     }
   },
   {
-    condition: ({ code, version, force }, { getState }) => {
+    condition: ({ code, force }, { getState }) => {
       const s = getState().plans
-      const key = oneKey(code, version)
-      if (s.one.status === 'loading' && s.one.key === key) return false
-      if (!force && isFresh(s.keptOne[key])) return false
+      if (s.one.status === 'loading' && s.one.key === code) return false
+      if (!force && isFresh(s.keptOne[code])) return false
       return true
     },
   },
 )
 
-export const updateDraft = createAsyncThunk('platformPlans/updateDraft', async ({ code, version, body }, { rejectWithValue }) => {
+export const updateDraft = createAsyncThunk('platformPlans/updateDraft', async ({ code, body }, { rejectWithValue }) => {
   try {
-    return { key: oneKey(code, version), data: await api.patch(`/platform/plans/${encodeURIComponent(code)}/versions/${encodeURIComponent(version)}`, body) }
+    return { key: code, data: await api.patch(planUrl(code), body) }
   } catch (err) {
     return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
   }
 })
 
-export const setFeatures = createAsyncThunk('platformPlans/setFeatures', async ({ code, version, features }, { rejectWithValue }) => {
+export const setFeatures = createAsyncThunk('platformPlans/setFeatures', async ({ code, features }, { rejectWithValue }) => {
   try {
-    return { key: oneKey(code, version), data: await api.put(`/platform/plans/${encodeURIComponent(code)}/versions/${encodeURIComponent(version)}/features`, { features }) }
+    return { key: code, data: await api.put(`${planUrl(code)}/features`, { features }) }
   } catch (err) {
     return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
   }
 })
 
-export const publishPlan = createAsyncThunk('platformPlans/publish', async ({ code, version, body }, { rejectWithValue }) => {
+export const publishPlan = createAsyncThunk('platformPlans/publish', async ({ code, body }, { rejectWithValue }) => {
   try {
-    return { key: oneKey(code, version), data: await api.post(`/platform/plans/${encodeURIComponent(code)}/versions/${encodeURIComponent(version)}/publish`, body) }
+    return { key: code, data: await api.post(`${planUrl(code)}/publish`, body) }
   } catch (err) {
     return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
   }
@@ -165,7 +143,6 @@ const plansSlice = createSlice({
   name: 'platformPlans',
   initialState: {
     filters: defaultFilters, page: null, status: 'idle', error: null, loadingKey: null, latest: null, kept: {},
-    history: { code: null, status: 'idle', error: null, errorCode: null }, keptVersions: {},
     create: { busy: false, error: null, fieldErrors: {}, created: null },
     one: { key: null, status: 'idle', error: null, errorCode: null }, keptOne: {},
     act: idleAct,
@@ -218,35 +195,18 @@ const plansSlice = createSlice({
         state.error = action.payload?.message || action.error?.message || 'Could not load the plans.'
       })
 
-      .addCase(loadVersions.pending, (state, action) => {
-        state.history = { code: action.meta.arg.code, status: 'loading', error: null, errorCode: null }
+      .addCase(loadPlan.pending, (state, action) => {
+        state.one = { key: action.meta.arg.code, status: 'loading', error: null, errorCode: null }
       })
-      .addCase(loadVersions.fulfilled, (state, action) => {
-        const { code, data } = action.payload
-        state.keptVersions[code] = { data, at: Date.now() }
-        const codes = Object.keys(state.keptVersions)
-        if (codes.length > KEEP_AT_MOST) delete state.keptVersions[codes[0]]
-        if (state.history.code === code) state.history.status = 'ready'
-      })
-      .addCase(loadVersions.rejected, (state, action) => {
-        if (state.history.code !== action.meta.arg.code) return
-        state.history.status = 'failed'
-        state.history.errorCode = action.payload?.code ?? null
-        state.history.error = action.payload?.message || action.error?.message || 'Could not load the plan.'
-      })
-
-      .addCase(loadVersion.pending, (state, action) => {
-        state.one = { key: oneKey(action.meta.arg.code, action.meta.arg.version), status: 'loading', error: null, errorCode: null }
-      })
-      .addCase(loadVersion.fulfilled, (state, action) => {
+      .addCase(loadPlan.fulfilled, (state, action) => {
         const { key, data } = action.payload
         state.keptOne[key] = { data, at: Date.now() }
         const keys = Object.keys(state.keptOne)
         if (keys.length > KEEP_AT_MOST) delete state.keptOne[keys[0]]
         if (state.one.key === key) state.one.status = 'ready'
       })
-      .addCase(loadVersion.rejected, (state, action) => {
-        if (state.one.key !== oneKey(action.meta.arg.code, action.meta.arg.version)) return
+      .addCase(loadPlan.rejected, (state, action) => {
+        if (state.one.key !== action.meta.arg.code) return
         state.one.status = 'failed'
         state.one.errorCode = action.payload?.code ?? null
         state.one.error = action.payload?.message || action.error?.message || 'Could not load the plan.'
@@ -286,7 +246,6 @@ const plansSlice = createSlice({
           kept.data = merged
           kept.at = Date.now()
         }
-        delete state.keptVersions[key.split('/')[0]]
         state.kept = {}
         state.act = { ...idleAct, done: true }
       })
@@ -311,11 +270,9 @@ export const selectPlanPage = (state) => state.plans.page
 export const selectPlansStatus = (state) => state.plans.status
 export const selectPlansError = (state) => state.plans.error
 
-export const selectPlanHistory = (state) => state.plans.history
 export const selectPlanCreate = (state) => state.plans.create
 export const selectPlanOne = (state) => state.plans.one
-export const selectPlanVersion = (code, version) => (state) => state.plans.keptOne[oneKey(code, version)]?.data ?? null
+export const selectPlan = (code) => (state) => state.plans.keptOne[code]?.data ?? null
 export const selectPlanAct = (state) => state.plans.act
-export const selectPlanVersions = (code) => (state) => state.plans.keptVersions[code]?.data ?? null
 
 export default plansSlice.reducer

@@ -26,23 +26,26 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 /**
- * Platform-level, versioned definition of one SaaS subscription plan.
+ * Platform-level definition of one SaaS subscription plan.
  *
  * <p>This document is not school-owned and therefore extends AuditedDocument
- * directly. The immutable business identity is {@code planCode + planVersion}.
- * A published version should not be rewritten; material feature access or pricing
- * changes create a new version.
+ * directly. The immutable business identity is {@code planCode} alone — one code,
+ * one document. A published plan is never rewritten; to change its price or
+ * features, make a new plan with a new code (the name may be the same). There is
+ * no version number: that was dropped on 2026-12-27, because every lookup, URL
+ * and request was carrying two keys where one already identified the plan.
  *
- * <p>SchoolSubscription links to this document through
- * {@code planDefinitionDocsId} and stores the selected {@code planVersion}.
- * {@code effectiveFrom/effectiveUntil} control when this plan version may be
- * sold, not the billing period of an existing subscription.
+ * <p>SchoolSubscription links to this document through {@code planDefinitionDocsId}.
+ * {@code effectiveFrom/effectiveUntil} control when this plan may be sold, not the
+ * billing period of an existing subscription.
  */
 @Document(collection = "plan_definitions")
 @CompoundIndexes({
+        // One code, one plan. Replaced plan_code_version_uniq on {planCode, planVersion} on
+        // 2026-12-27; the old index has to be dropped by hand, auto-index-creation is off.
         @CompoundIndex(
-                name = "plan_code_version_uniq",
-                def = "{'planCode': 1, 'planVersion': 1}",
+                name = "plan_code_uniq",
+                def = "{'planCode': 1}",
                 unique = true),
         @CompoundIndex(
                 name = "plan_status_effective_idx",
@@ -58,11 +61,6 @@ public class PlanDefinition extends AuditedDocument {
     // Example: "PREMIUM"
     @NotBlank
     private String planCode;
-
-    // Example: 1
-    @NotNull
-    @Builder.Default
-    private Integer planVersion = 1;
 
     // Example: "Premium"
     @NotBlank

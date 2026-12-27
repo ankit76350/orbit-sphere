@@ -9,39 +9,38 @@ import PublishPlanDialog from '../components/PublishPlanDialog.jsx'
 import { num, price, shortDate } from '../lib/format.js'
 import { metricWord, overageLabel } from '../lib/planFeatures.js'
 import { base } from '../nav.js'
-import { loadVersion, selectPlanOne, selectPlanVersion } from '../redux/plans/plansSlice.js'
+import { loadPlan, selectPlan, selectPlanOne } from '../redux/plans/plansSlice.js'
 
 const statusLabel = { DRAFT: 'Draft', ACTIVE: 'On sale', RETIRED: 'Retired' }
 const statusTone = { DRAFT: 'neutral', ACTIVE: 'good', RETIRED: 'warn' }
 const cycleWord = { MONTHLY: 'month', QUARTERLY: 'quarter', HALF_YEARLY: 'half year', YEARLY: 'year', CUSTOM: 'custom period' }
 
 /**
- * One plan version in full (plans #10), and the three things that can be done to it while it is
- * a draft: edit its details (#2), set its features (#3), publish it (#4). Once published nothing
- * here can change, and the buttons go away rather than offer a refusal.
+ * One plan in full (plans #10), and the three things that can be done to it while it is a
+ * draft: edit its details (#2), set its features (#3), publish it (#4). Once published nothing
+ * here can change, and the buttons are greyed out with the reason rather than hidden.
  */
-export default function PlanVersion() {
-  const { code, version } = useParams()
+export default function PlanDetail() {
+  const { code } = useParams()
   const dispatch = useDispatch()
   const one = useSelector(selectPlanOne)
-  const plan = useSelector(selectPlanVersion(code, version))
+  const plan = useSelector(selectPlan(code))
   const [doing, setDoing] = useState(null) // 'edit' | 'features' | 'publish'
 
-  useEffect(() => { dispatch(loadVersion({ code, version })) }, [dispatch, code, version])
+  useEffect(() => { dispatch(loadPlan({ code })) }, [dispatch, code])
 
-  const key = `${code}/${version}`
-  const mine = one.key === key
+  const mine = one.key === code
   const loading = mine && one.status === 'loading'
 
   if (!plan && mine && one.status === 'failed') {
     const missing = one.errorCode === 'PLAN_NOT_FOUND'
     return (
       <div className="flex flex-col gap-5">
-        <BackLink code={code} />
+        <BackLink />
         <Card>
           <div className="flex flex-col items-center gap-3 px-8 py-12 text-center">
-            <p className="text-sm text-gray-600">{missing ? 'There is no such version of this plan.' : <span className="text-red-700">{one.error}</span>}</p>
-            {!missing && <Button variant="secondary" icon={RefreshCw} onClick={() => dispatch(loadVersion({ code, version, force: true }))}>Try again</Button>}
+            <p className="text-sm text-gray-600">{missing ? `There is no plan with the code ${code}.` : <span className="text-red-700">{one.error}</span>}</p>
+            {!missing && <Button variant="secondary" icon={RefreshCw} onClick={() => dispatch(loadPlan({ code, force: true }))}>Try again</Button>}
           </div>
         </Card>
       </div>
@@ -50,7 +49,7 @@ export default function PlanVersion() {
   if (!plan) {
     return (
       <div className="flex flex-col gap-5">
-        <BackLink code={code} />
+        <BackLink />
         <p className="py-16 text-center text-sm text-gray-400">Loading the plan…</p>
       </div>
     )
@@ -60,16 +59,16 @@ export default function PlanVersion() {
   const features = plan.features ?? []
   // Why the three buttons are greyed out, said next to them rather than hidden with them.
   const locked = draft ? null
-    : plan.status === 'ACTIVE' ? 'This version is published, so it is fixed: nothing on it can change, and it is already on sale. A new price or new features means a new version.'
-    : 'This version is retired, so it cannot change and cannot be sold again. Schools already on it keep it.'
+    : plan.status === 'ACTIVE' ? 'This plan is published, so it is fixed: nothing on it can change, and it is already on sale. A new price or new features means a new plan with a new code; the name can stay the same.'
+    : 'This plan is retired, so it cannot change and cannot be sold again. Schools already on it keep it.'
   const noFeatures = features.length === 0
 
   return (
     <div className={`flex flex-col gap-5 transition-opacity ${loading ? 'opacity-60' : ''}`}>
       <div className="flex items-center justify-between">
-        <BackLink code={code} />
+        <BackLink />
         <Button variant="secondary" icon={RefreshCw} disabled={loading} className="disabled:opacity-40"
-          onClick={() => dispatch(loadVersion({ code, version, force: true }))}>Refresh</Button>
+          onClick={() => dispatch(loadPlan({ code, force: true }))}>Refresh</Button>
       </div>
 
       <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-gray-200 bg-white px-6 py-5">
@@ -80,7 +79,7 @@ export default function PlanVersion() {
             <Chip tone={statusTone[plan.status] ?? 'neutral'}>{statusLabel[plan.status] ?? plan.status}</Chip>
             {plan.status === 'ACTIVE' && (plan.publiclyAvailable ? <Chip tone="info">On the public list</Chip> : <Chip>Private quote</Chip>)}
           </div>
-          <div className="mt-0.5 text-sm text-gray-600">{plan.planCode} · version {plan.planVersion}</div>
+          <div className="mt-0.5 text-sm text-gray-600">{plan.planCode}</div>
           {plan.description && <p className="mt-2 max-w-2xl text-sm text-gray-600">{plan.description}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -137,7 +136,7 @@ export default function PlanVersion() {
 
       <Card title="History">
         <Rows>
-          <Row label="Schools on this version" value={num(plan.schoolsOnThisVersion ?? 0)} />
+          <Row label="Schools ever on this plan" value={num(plan.schoolsOnThisPlan ?? 0)} />
           <Row label="Created" value={shortDate(plan.createdAt)} />
           <Row label="Last changed" value={shortDate(plan.updatedAt)} />
         </Rows>
@@ -150,10 +149,10 @@ export default function PlanVersion() {
   )
 }
 
-function BackLink({ code }) {
+function BackLink() {
   return (
-    <Link to={`${base}/plans/${code}`} className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900">
-      <ArrowLeft size={16} /> All versions of {code}
+    <Link to={`${base}/plans`} className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900">
+      <ArrowLeft size={16} /> All plans
     </Link>
   )
 }

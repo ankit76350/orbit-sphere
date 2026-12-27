@@ -31,7 +31,7 @@ export default function PublishPlanDialog({ plan, onClose }) {
     const body = {}
     if (from) body.effectiveFrom = `${from}T00:00:00Z`
     if (until) body.effectiveUntil = `${until}T23:59:59Z`
-    dispatch(publishPlan({ code: plan.planCode, version: plan.planVersion, body: Object.keys(body).length ? body : null }))
+    dispatch(publishPlan({ code: plan.planCode, body: Object.keys(body).length ? body : null }))
   }
 
   return (
@@ -41,7 +41,7 @@ export default function PublishPlanDialog({ plan, onClose }) {
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-orange-50 text-orange-700"><Rocket size={18} /></span>
           <div className="min-w-0 flex-1">
             <h2 id="publish-plan-title" className="text-lg font-semibold">Publish {plan.name}?</h2>
-            <p className="text-sm text-gray-600">Version {plan.planVersion} becomes a real plan schools can be sold. <span className="font-medium text-gray-900">This cannot be undone, and the version can never be edited again.</span> A new price later means a new version.</p>
+            <p className="text-sm text-gray-600">{plan.planCode} becomes a real plan schools can be sold. <span className="font-medium text-gray-900">This cannot be undone, and the plan can never be edited again.</span> A new price later means a new plan with a new code; the name can stay the same.</p>
           </div>
           <button type="button" onClick={onClose} className="grid size-8 place-items-center rounded-lg text-gray-400 hover:bg-gray-50 hover:text-gray-900" aria-label="Close"><X size={18} /></button>
         </div>
