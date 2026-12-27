@@ -17,8 +17,10 @@ import { changePlan, resetAct, selectSubscriptionAct } from '../redux/subscripti
  * instruction as it is. A discount or a negotiated limit on the old plan is not carried over
  * unless it is restated here.
  *
- * The menu of plans on sale is the catalogue (#8) asked once and kept; it is not asked again
- * while the kept answer is fresh.
+ * The menu is the catalogue (#8) asked once and kept; it is not asked again while the kept
+ * answer is fresh. Every plan is listed: a draft or a retired plan is greyed out with the reason,
+ * and the plan the school is already on is left out. A plan on sale but not on the public list
+ * is a private quote and may be chosen.
  */
 const cycles = [
   ['MONTHLY', 'Monthly'], ['QUARTERLY', 'Quarterly'], ['HALF_YEARLY', 'Every six months'],
@@ -38,8 +40,9 @@ export default function ChangePlanDialog({ schoolId, subscription: sub, onClose,
   })
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
-  // Only plans that can be sold today, and never the one the school is already on.
-  const choices = (menu ?? []).filter((p) => p.sellable && p.planCode !== sub.planCode)
+  // Every plan but the one the school is already on; only one on sale can be chosen.
+  const choices = (menu ?? []).filter((p) => p.planCode !== sub.planCode)
+  const why = (p) => (p.status === 'DRAFT' ? 'draft, not on sale yet' : p.status === 'RETIRED' ? 'retired' : p.publiclyAvailable === false ? 'private' : '')
   const target = choices.find((p) => p.planCode === form.planCode) ?? null
   // The cadence that decides the period: the one chosen here, else the new plan's own.
   const cycleAfter = form.billingCycle || target?.billingCycle || ''
@@ -86,22 +89,21 @@ export default function ChangePlanDialog({ schoolId, subscription: sub, onClose,
         <form className="mt-5 flex flex-col gap-4" onSubmit={submit} noValidate>
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="sm:col-span-2">
-              <Field label="New plan" hint={target ? `${price(target.listPrice, target.currencyCode)} ${cycleLabel[target.billingCycle]?.toLowerCase() ?? ''}, ${limit(target.maxStudents)} students, ${limit(target.maxUsers)} staff` : menuState.status === 'failed' ? menuState.error : 'Only plans on sale today'} error={fieldErrors.planCode}>
+              <Field label="New plan" hint={target ? `${price(target.listPrice, target.currencyCode)} ${cycleLabel[target.billingCycle]?.toLowerCase() ?? ''}, ${limit(target.maxStudents)} students, ${limit(target.maxUsers)} staff` : menuState.status === 'failed' ? menuState.error : 'A draft or retired plan cannot be chosen'} error={fieldErrors.planCode}>
                 <select className={`${inputClass} ${invalid('planCode')}`} value={form.planCode} onChange={set('planCode')} disabled={menuLoading} autoFocus>
-                  <option value="">{menuLoading ? 'Loading…' : choices.length ? 'Choose a plan' : 'No other plan is on sale'}</option>
-                  {choices.map((p) => <option key={p.planCode} value={p.planCode}>{p.name} ({p.planCode}){p.publiclyAvailable === false ? ' · private' : ''}</option>)}
+                  <option value="">{menuLoading ? 'Loading…' : choices.length ? 'Choose a plan' : 'There is no other plan'}</option>
+                  {choices.map((p) => <option key={p.planCode} value={p.planCode} disabled={p.status !== 'ACTIVE'}>{p.name} ({p.planCode}){why(p) ? ` · ${why(p)}` : ''}</option>)}
                 </select>
               </Field>
             </div>
-            <Field label="New period starts" hint="Today or later" error={fieldErrors.currentPeriodStart}>
-              <input className={`${inputClass} ${invalid('currentPeriodStart')}`} value={form.currentPeriodStart} onChange={set('currentPeriodStart')} type="date" min={today()} />
-            </Field>
-
             <Field label="Billed" hint="Blank: the plan's own" error={fieldErrors.billingCycle}>
               <select className={`${inputClass} ${invalid('billingCycle')}`} value={form.billingCycle} onChange={set('billingCycle')}>
                 <option value="">{target ? `As the plan: ${cycleLabel[target.billingCycle] ?? target.billingCycle}` : 'As the plan'}</option>
                 {cycles.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
               </select>
+            </Field>
+            <Field label="New period starts" hint="Today or later" error={fieldErrors.currentPeriodStart}>
+              <input className={`${inputClass} ${invalid('currentPeriodStart')}`} value={form.currentPeriodStart} onChange={set('currentPeriodStart')} type="date" min={today()} />
             </Field>
             <Field label="Period ends" hint={custom ? 'Needed for a custom period' : 'Set by the cycle'} error={fieldErrors.currentPeriodEnd}>
               <input className={`${inputClass} ${invalid('currentPeriodEnd')} disabled:bg-gray-50 disabled:text-gray-400`} value={form.currentPeriodEnd} onChange={set('currentPeriodEnd')} type="date" disabled={!custom} min={form.currentPeriodStart || undefined} />

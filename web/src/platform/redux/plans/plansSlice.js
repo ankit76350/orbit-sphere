@@ -17,7 +17,7 @@ import { api } from '../../lib/api.js'
  * their answer straight into that kept copy and forget the kept list, so the next look at the
  * list asks again. One state slot, `act`, serves all five: only one box is open at a time.
  *
- * The plan menu (#8 again, status ACTIVE, one page of 100): what the change-plan box offers.
+ * The plan menu (#8 again, every plan, one page of 100): what the change-plan box offers.
  * Kept under its own query key in the same `kept` map, so it is forgotten whenever a list is.
  *
  * A plan is its code: there is no version. A new price means a new plan with a new code, which
@@ -118,8 +118,9 @@ export const loadPlan = createAsyncThunk(
   },
 )
 
-// Every plan that can be sold, one page: the menu a school may be moved onto (#16).
-const MENU_KEY = 'status=ACTIVE&page=0&size=100'
+// Every plan, one page: the menu a school may be moved onto (#16). Drafts and retired plans are
+// listed too, greyed out, so the menu says why a plan cannot be chosen rather than hiding it.
+const MENU_KEY = 'page=0&size=100'
 
 export const loadPlanMenu = createAsyncThunk(
   'platformPlans/loadMenu',
