@@ -58,6 +58,11 @@ export default function PlanVersion() {
 
   const draft = plan.status === 'DRAFT'
   const features = plan.features ?? []
+  // Why the three buttons are greyed out, said next to them rather than hidden with them.
+  const locked = draft ? null
+    : plan.status === 'ACTIVE' ? 'This version is published, so it is fixed: nothing on it can change, and it is already on sale. A new price or new features means a new version.'
+    : 'This version is retired, so it cannot change and cannot be sold again. Schools already on it keep it.'
+  const noFeatures = features.length === 0
 
   return (
     <div className={`flex flex-col gap-5 transition-opacity ${loading ? 'opacity-60' : ''}`}>
@@ -78,23 +83,21 @@ export default function PlanVersion() {
           <div className="mt-0.5 text-sm text-gray-600">{plan.planCode} · version {plan.planVersion}</div>
           {plan.description && <p className="mt-2 max-w-2xl text-sm text-gray-600">{plan.description}</p>}
         </div>
-        {draft && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" icon={Pencil} onClick={() => setDoing('edit')}>Edit details</Button>
-            <Button variant="secondary" icon={ListChecks} onClick={() => setDoing('features')}>Set features</Button>
-            <Button icon={Rocket} onClick={() => setDoing('publish')}>Publish</Button>
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" icon={Pencil} disabled={!draft} title={locked ?? 'Change the name, price, cycle or limits'} className="disabled:cursor-not-allowed disabled:opacity-40"
+            onClick={() => setDoing('edit')}>Edit details</Button>
+          <Button variant="secondary" icon={ListChecks} disabled={!draft} title={locked ?? 'Choose what this plan includes'} className="disabled:cursor-not-allowed disabled:opacity-40"
+            onClick={() => setDoing('features')}>Set features</Button>
+          <Button icon={Rocket} disabled={!draft || noFeatures} className="disabled:cursor-not-allowed disabled:opacity-40"
+            title={locked ?? (noFeatures ? 'Set its features first: a plan with none cannot be published' : 'Put it on sale. This cannot be undone')}
+            onClick={() => setDoing('publish')}>Publish</Button>
+        </div>
       </div>
 
-      {draft ? (
+      {draft && (
         <div className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Still a draft: nobody can buy it. {features.length === 0 ? 'Set its features, then publish it.' : 'Publish it when the details and features are right.'}
+          Still a draft: nobody can buy it. {noFeatures ? 'Publish is greyed out until it has features: set them first.' : 'Publish it when the details and features are right.'}
         </div>
-      ) : plan.note ? (
-        <div className="rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600">{plan.note}</div>
-      ) : (
-        <div className="rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600">Published, so this version is fixed. A new price or new features means a new version.</div>
       )}
 
       <Card title="Price and limits">
