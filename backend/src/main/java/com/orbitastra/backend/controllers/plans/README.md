@@ -156,7 +156,7 @@ Numbered straight through, 1 to 71. Grouped only so the list is readable.
 | **deferred** | Planned, not started, and not next. |
 | **optional** | A convenience nobody is waiting on. |
 | **not being built** | Decided against, struck through, and the reason is in its own section. |
-| **in web** | The web app (`web/`) calls it from a real screen. 6 of them: the platform plans page reads #8, opens a plan with #10, makes a draft with #1, and edits, sets the features of and publishes a draft with #2, #3 and #4. |
+| **in web** | The web app (`web/`) calls it from a real screen. 8 of them: the platform plans page reads #8, opens a plan with #10, makes a draft with #1, edits, sets the features of and publishes a draft with #2, #3 and #4, and retires a plan or puts it on or off the public list with #6 and #7. |
 
 Anything unmarked does not exist yet, and a request to it returns a 404. #15 is marked
 **removed** (built, then withdrawn), #5 and #9 **removed** too (they went with the plan version on
@@ -176,8 +176,8 @@ same.
 | <a id="t3"></a>#3 — **built** · **in web** | [`PUT /platform/plans/{code}/features`](#e3) | Set the whole feature list of a draft plan in one go. Replacing the list is safer than editing one feature at a time, because a half-edited feature list is a plan nobody can price. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t4"></a>#4 — **built** · **in web** | [`POST /platform/plans/{code}/publish`](#e4) | Turn a draft into a real plan schools can buy. From here the plan can never be edited again. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 | <a id="t5"></a>[~~#5~~](#e5) **removed** | ~~`POST /platform/plans/{code}/versions/{version}/new-version`~~ | Copy a published plan into a new draft version, so we can change the price. **Removed 2026-12-27** with the plan version — a plan has no versions, so a new price is a new plan with a new code (#1), and the name may be the same. | — |
-| <a id="t6"></a>#6 — **built** | [`POST /platform/plans/{code}/retire`](#e6) | Stop selling a plan. Schools already on it keep it and keep working; new schools just cannot pick it. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
-| <a id="t7"></a>#7 — **built** | [`PATCH /platform/plans/{code}/availability`](#e7) | Say whether a plan shows on the public list or is only offered privately in a quote. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
+| <a id="t6"></a>#6 — **built** · **in web** | [`POST /platform/plans/{code}/retire`](#e6) | Stop selling a plan. Schools already on it keep it and keep working; new schools just cannot pick it. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
+| <a id="t7"></a>#7 — **built** · **in web** | [`PATCH /platform/plans/{code}/availability`](#e7) | Say whether a plan shows on the public list or is only offered privately in a quote. | [`plan_definitions`](../../models/plans/PlanDefinition.java) |
 
 ## 2. The plan catalogue — reads · [Build order ↓](#build-order)
 
@@ -1126,7 +1126,7 @@ used to say *"Make a new version of it instead"* now say *"Make a new plan with 
 instead; the name can stay the same."*, which is advice that can be followed.
 
 <a id="e6"></a>
-**[#6](#t6) · `POST /platform/plans/{code}/retire`** — built
+**[#6](#t6) · `POST /platform/plans/{code}/retire`** — built · in web
 
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *updates*: `status` = `RETIRED`, `effectiveUntil`
 
@@ -1243,7 +1243,7 @@ It belongs to #7. Touching it here would make no difference anyway: every list o
 filters on `ACTIVE` first, so a retired plan is off the pricing page whatever that flag says.
 
 <a id="e7"></a>
-**[#7](#t7) · `PATCH /platform/plans/{code}/availability`** — built
+**[#7](#t7) · `PATCH /platform/plans/{code}/availability`** — built · in web
 
 - [`plan_definitions`](../../models/plans/PlanDefinition.java) — *updates*: `publiclyAvailable`
 

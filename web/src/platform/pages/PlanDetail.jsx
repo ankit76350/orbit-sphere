@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, ListChecks, Package, Pencil, RefreshCw, Rocket } from 'lucide-react'
+import { Archive, ArrowLeft, Eye, EyeOff, ListChecks, Package, Pencil, RefreshCw, Rocket } from 'lucide-react'
 import { Button, Card, Chip, Table } from '../components/ui.jsx'
 import EditPlanDialog from '../components/EditPlanDialog.jsx'
 import PlanFeaturesDialog from '../components/PlanFeaturesDialog.jsx'
 import PublishPlanDialog from '../components/PublishPlanDialog.jsx'
+import RetirePlanDialog from '../components/RetirePlanDialog.jsx'
+import PlanAvailabilityDialog from '../components/PlanAvailabilityDialog.jsx'
 import { num, price, shortDate } from '../lib/format.js'
 import { metricWord, overageLabel } from '../lib/planFeatures.js'
 import { base } from '../nav.js'
@@ -16,16 +18,17 @@ const statusTone = { DRAFT: 'neutral', ACTIVE: 'good', RETIRED: 'warn' }
 const cycleWord = { MONTHLY: 'month', QUARTERLY: 'quarter', HALF_YEARLY: 'half year', YEARLY: 'year', CUSTOM: 'custom period' }
 
 /**
- * One plan in full (plans #10), and the three things that can be done to it while it is a
- * draft: edit its details (#2), set its features (#3), publish it (#4). Once published nothing
- * here can change, and the buttons are greyed out with the reason rather than hidden.
+ * One plan in full (plans #10), and everything that can be done to it: while it is a draft, edit
+ * its details (#2), set its features (#3), publish it (#4); at any time, put it on or take it off
+ * the public list (#7) and retire it (#6). Once published or retired the draft buttons are greyed
+ * out with the reason rather than hidden.
  */
 export default function PlanDetail() {
   const { code } = useParams()
   const dispatch = useDispatch()
   const one = useSelector(selectPlanOne)
   const plan = useSelector(selectPlan(code))
-  const [doing, setDoing] = useState(null) // 'edit' | 'features' | 'publish'
+  const [doing, setDoing] = useState(null) // 'edit' | 'features' | 'publish' | 'retire' | 'availability'
 
   useEffect(() => { dispatch(loadPlan({ code })) }, [dispatch, code])
 
@@ -62,6 +65,10 @@ export default function PlanDetail() {
     : plan.status === 'ACTIVE' ? 'This plan is published, so it is fixed: nothing on it can change, and it is already on sale. A new price or new features means a new plan with a new code; the name can stay the same.'
     : 'This plan is retired, so it cannot change and cannot be sold again. Schools already on it keep it.'
   const noFeatures = features.length === 0
+  const retired = plan.status === 'RETIRED'
+  const listed = Boolean(plan.publiclyAvailable)
+  // A retired plan cannot be put on the list (nobody could buy it), but it can be taken off.
+  const cannotList = retired && !listed ? 'This plan is retired, so it cannot go on the public list: nobody can buy it.' : null
 
   return (
     <div className={`flex flex-col gap-5 transition-opacity ${loading ? 'opacity-60' : ''}`}>
@@ -90,6 +97,12 @@ export default function PlanDetail() {
           <Button icon={Rocket} disabled={!draft || noFeatures} className="disabled:cursor-not-allowed disabled:opacity-40"
             title={locked ?? (noFeatures ? 'Set its features first: a plan with none cannot be published' : 'Put it on sale. This cannot be undone')}
             onClick={() => setDoing('publish')}>Publish</Button>
+          <Button variant="secondary" icon={listed ? EyeOff : Eye} disabled={Boolean(cannotList)} className="disabled:cursor-not-allowed disabled:opacity-40"
+            title={cannotList ?? (listed ? 'Take it off the pricing page. It can still be sold privately' : 'Show it on the pricing page so schools can pick it')}
+            onClick={() => setDoing('availability')}>{listed ? 'Take off public list' : 'Put on public list'}</Button>
+          <Button variant="secondary" icon={Archive} disabled={retired} className="disabled:cursor-not-allowed disabled:opacity-40"
+            title={retired ? 'Already retired' : (draft ? 'Withdraw this draft for good. Its code stays taken' : 'Stop selling it. Schools already on it keep it. This cannot be undone')}
+            onClick={() => setDoing('retire')}>{draft ? 'Withdraw' : 'Retire'}</Button>
         </div>
       </div>
 
@@ -145,6 +158,8 @@ export default function PlanDetail() {
       {doing === 'edit' && <EditPlanDialog plan={plan} onClose={() => setDoing(null)} />}
       {doing === 'features' && <PlanFeaturesDialog plan={plan} onClose={() => setDoing(null)} />}
       {doing === 'publish' && <PublishPlanDialog plan={plan} onClose={() => setDoing(null)} />}
+      {doing === 'retire' && <RetirePlanDialog plan={plan} onClose={() => setDoing(null)} />}
+      {doing === 'availability' && <PlanAvailabilityDialog plan={plan} onClose={() => setDoing(null)} />}
     </div>
   )
 }

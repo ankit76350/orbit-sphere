@@ -12,10 +12,10 @@ import { api } from '../../lib/api.js'
  * A new draft (plans #1): POST /platform/plans/drafts. A success forgets every kept list, so the
  * next look at the list asks again and shows it.
  *
- * One plan in full (plans #10): GET /platform/plans/{code}, kept by code. The three draft
- * actions — edit (#2), set features (#3), publish (#4) — write their answer straight into that
- * kept copy and forget the kept list, so the next look at the list asks again. One state slot,
- * `act`, serves all three: only one box is open at a time.
+ * One plan in full (plans #10): GET /platform/plans/{code}, kept by code. The five actions —
+ * edit (#2), set features (#3), publish (#4), retire (#6), list it publicly or not (#7) — write
+ * their answer straight into that kept copy and forget the kept list, so the next look at the
+ * list asks again. One state slot, `act`, serves all five: only one box is open at a time.
  *
  * A plan is its code: there is no version. A new price means a new plan with a new code, which
  * may carry the same name.
@@ -139,6 +139,25 @@ export const publishPlan = createAsyncThunk('platformPlans/publish', async ({ co
   }
 })
 
+export const retirePlan = createAsyncThunk('platformPlans/retire', async ({ code }, { rejectWithValue }) => {
+  try {
+    return { key: code, data: await api.post(`${planUrl(code)}/retire`) }
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
+export const setAvailability = createAsyncThunk('platformPlans/setAvailability', async ({ code, publiclyAvailable }, { rejectWithValue }) => {
+  try {
+    return { key: code, data: await api.patch(`${planUrl(code)}/availability`, { publiclyAvailable }) }
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
+// The actions that share the `act` slot and land their answer the same way.
+const acts = [updateDraft, setFeatures, publishPlan, retirePlan, setAvailability]
+
 const plansSlice = createSlice({
   name: 'platformPlans',
   initialState: {
@@ -231,15 +250,15 @@ const plansSlice = createSlice({
           state.create.error = refusal?.fieldErrors ? null : (refusal?.message || action.error?.message || 'Could not save the plan.')
         }
       })
-      // The three draft actions share one slot and one way of landing their answer.
-      .addMatcher((a) => [updateDraft.pending.type, setFeatures.pending.type, publishPlan.pending.type].includes(a.type), (state) => {
+      // The five actions share one slot and one way of landing their answer.
+      .addMatcher((a) => acts.some((t) => t.pending.type === a.type), (state) => {
         state.act = { ...idleAct, busy: true }
       })
-      .addMatcher((a) => [updateDraft.fulfilled.type, setFeatures.fulfilled.type, publishPlan.fulfilled.type].includes(a.type), (state, action) => {
+      .addMatcher((a) => acts.some((t) => t.fulfilled.type === a.type), (state, action) => {
         const { key, data } = action.payload
         const kept = state.keptOne[key]
         if (kept) {
-          // #2 and #4 answer with the plan minus its features; #3 answers with the features only.
+          // #2, #4, #6 and #7 answer with the plan minus its features; #3 answers with the features only.
           const merged = { ...kept.data, ...data }
           if (!('features' in data)) merged.features = kept.data.features
           if (!('note' in data)) merged.note = null
@@ -249,7 +268,7 @@ const plansSlice = createSlice({
         state.kept = {}
         state.act = { ...idleAct, done: true }
       })
-      .addMatcher((a) => [updateDraft.rejected.type, setFeatures.rejected.type, publishPlan.rejected.type].includes(a.type), (state, action) => {
+      .addMatcher((a) => acts.some((t) => t.rejected.type === a.type), (state, action) => {
         const refusal = action.payload
         state.act.busy = false
         state.act.fieldErrors = firstMessagePerField(refusal?.fieldErrors)
