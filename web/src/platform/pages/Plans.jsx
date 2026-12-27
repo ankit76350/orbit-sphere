@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom'
+import AllSchoolSubscriptions from '../components/AllSchoolSubscriptions.jsx'
 import PlanCatalogue from '../components/PlanCatalogue.jsx'
 import SchoolsList from '../components/SchoolsList.jsx'
 import { base } from '../nav.js'
@@ -6,17 +7,20 @@ import { base } from '../nav.js'
 const tabs = [
   ['catalogue', 'Plan catalogue', 'What we sell and what each plan includes'],
   ['schools', 'Schools', 'Every school on the platform, and what each is on'],
+  ['subscriptions', 'All School Subscriptions', "Every school's subscription in one table"],
 ]
 
 /**
- * The Plans page, in two tabs: the plan catalogue (plans #8, #1) and every school (core G1),
- * where a row opens the school's subscription (plans #27). The tab lives in the address
- * (?tab=schools) so a refresh or a shared link lands on the same one. Both tabs read the kept
- * answers in their slices, so switching back and forth asks nothing.
+ * The Plans page, in three tabs: the plan catalogue (plans #8, #1), every school (core G1),
+ * where a row opens the school's subscription (plans #27), and every school's subscription in one
+ * table (plans #30). The tab lives in the address (?tab=schools) so a refresh or a shared link
+ * lands on the same one. Every tab reads the kept answers in its slice, so switching back and
+ * forth asks nothing.
  */
 export default function Plans() {
   const [params] = useSearchParams()
-  const tab = params.get('tab') === 'schools' ? 'schools' : 'catalogue'
+  const wanted = params.get('tab')
+  const tab = tabs.some(([key]) => key === wanted && key !== 'catalogue') ? wanted : 'catalogue'
 
   return (
     <div className="flex flex-col gap-6">
@@ -39,7 +43,9 @@ export default function Plans() {
         </nav>
       </div>
 
-      {tab === 'schools' ? <SchoolsList rowLink={(r) => `${base}/plans/schools/${r.schoolId}`} /> : <PlanCatalogue />}
+      {tab === 'schools' ? <SchoolsList rowLink={(r) => `${base}/plans/schools/${r.schoolId}`} />
+        : tab === 'subscriptions' ? <AllSchoolSubscriptions />
+        : <PlanCatalogue />}
     </div>
   )
 }

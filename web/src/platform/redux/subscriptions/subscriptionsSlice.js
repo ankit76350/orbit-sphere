@@ -11,6 +11,10 @@ import { api } from '../../lib/api.js'
  * the school's subscriptions (plans #29): GET .../subscriptions/{no}/history, `no` being `all` for
  * every subscription in one trail, `current`, or a subscription id from #28, kept the same way.
  *
+ * Every school's subscription in one list (plans #30): GET /platform/subscriptions, no school in
+ * the URL, each row naming its own school. Filtered, sorted and paged in the database, kept by
+ * the exact query. The Subscriptions page in the sidebar.
+ *
  * The actions, all answering the whole subscription as #27 does, so the kept copy is replaced and
  * nothing is read back; each also forgets every kept list and trail, since both just grew a row:
  *   edit the terms   (plans #14)  PATCH .../subscriptions/current             only what changed, plus a reason
@@ -93,6 +97,46 @@ export const loadSubscriptions = createAsyncThunk(
   },
 )
 
+// ---- every school's subscription in one list (#30) ----
+
+// Opens on one row per school, the period each is on now: that is what a "who is on what" screen
+// is for. "Current and past" shows every period, so a school on its fourth plan shows four rows.
+export const defaultPlatformFilters = { status: '', billingCycle: '', planCode: '', autoRenew: '', current: 'true', sort: 'currentPeriodEnd,asc', page: 0, size: 20 }
+
+function platformQuery(filters) {
+  const q = new URLSearchParams()
+  if (filters.status) q.set('status', filters.status)
+  if (filters.billingCycle) q.set('billingCycle', filters.billingCycle)
+  if (filters.planCode) q.set('planCode', filters.planCode)
+  if (filters.autoRenew) q.set('autoRenew', filters.autoRenew)
+  if (filters.current) q.set('current', filters.current)
+  if (filters.sort) q.set('sort', filters.sort)
+  q.set('page', filters.page)
+  q.set('size', filters.size)
+  return q.toString()
+}
+
+export const loadPlatformSubscriptions = createAsyncThunk(
+  'platformSubscriptions/loadPlatform',
+  async (_, { getState, rejectWithValue }) => {
+    const key = platformQuery(getState().subscriptions.platform.filters)
+    try {
+      return { key, data: await api.get(`/platform/subscriptions?${key}`) }
+    } catch (err) {
+      return rejectWithValue({ code: err.code, message: err.message })
+    }
+  },
+  {
+    condition: (arg, { getState }) => {
+      const s = getState().subscriptions.platform
+      const key = platformQuery(s.filters)
+      if (s.status === 'loading' && s.loadingKey === key) return false
+      if (!arg?.force && isFresh(getState().subscriptions.keptPlatform[key])) return false
+      return true
+    },
+  },
+)
+
 // ---- the trail of one subscription (#29) ----
 
 export const defaultHistoryFilters = { no: 'all', eventType: '', reason: '', sort: 'effectiveAt,desc', page: 0, size: 20 }
@@ -168,6 +212,7 @@ function firstMessagePerField(fieldErrors) {
 const idleAct = { busy: false, error: null, fieldErrors: {}, done: false }
 const idleList = { schoolId: null, filters: defaultListFilters, status: 'idle', error: null, loadingKey: null, latest: null }
 const idleHistory = { schoolId: null, filters: defaultHistoryFilters, status: 'idle', error: null, errorCode: null, loadingKey: null, latest: null }
+const idlePlatform = { filters: defaultPlatformFilters, status: 'idle', error: null, loadingKey: null, latest: null }
 
 const subscriptionsSlice = createSlice({
   name: 'platformSubscriptions',
@@ -176,6 +221,7 @@ const subscriptionsSlice = createSlice({
     keptOne: {},
     list: idleList, keptList: {},
     history: idleHistory, keptHistory: {},
+    platform: idlePlatform, keptPlatform: {},
     act: idleAct,
   },
   reducers: {
@@ -199,6 +245,11 @@ const subscriptionsSlice = createSlice({
       const next = { ...state.history.filters, ...action.payload }
       if (!('page' in action.payload)) next.page = 0
       state.history.filters = next
+    },
+    setPlatformFilters(state, action) {
+      const next = { ...state.platform.filters, ...action.payload }
+      if (!('page' in action.payload)) next.page = 0
+      state.platform.filters = next
     },
   },
   extraReducers: (builder) => {
@@ -266,6 +317,27 @@ const subscriptionsSlice = createSlice({
         state.history.error = action.payload?.message || action.error?.message || 'Could not load the history.'
       })
 
+      .addCase(loadPlatformSubscriptions.pending, (state, action) => {
+        state.platform.status = 'loading'
+        state.platform.error = null
+        state.platform.loadingKey = platformQuery(state.platform.filters)
+        state.platform.latest = action.meta.requestId
+      })
+      .addCase(loadPlatformSubscriptions.fulfilled, (state, action) => {
+        const { key, data } = action.payload
+        state.keptPlatform[key] = { data, at: Date.now() }
+        trim(state.keptPlatform)
+        if (action.meta.requestId !== state.platform.latest) return
+        state.platform.status = 'ready'
+        state.platform.loadingKey = null
+      })
+      .addCase(loadPlatformSubscriptions.rejected, (state, action) => {
+        if (action.meta.requestId !== state.platform.latest) return
+        state.platform.status = 'failed'
+        state.platform.loadingKey = null
+        state.platform.error = action.payload?.message || action.error?.message || 'Could not load the subscriptions.'
+      })
+
       .addMatcher(isType('pending'), (state) => {
         state.act = { ...idleAct, busy: true }
       })
@@ -276,6 +348,7 @@ const subscriptionsSlice = createSlice({
         state.keptOne[schoolId] = { data, at: Date.now() }
         state.keptList = {}
         state.keptHistory = {}
+        state.keptPlatform = {}
         state.act = { ...idleAct, done: true }
       })
       .addMatcher(isType('rejected'), (state, action) => {
@@ -292,7 +365,7 @@ const subscriptionsSlice = createSlice({
   },
 })
 
-export const { resetAct, beginList, setListFilters, beginHistory, setHistoryFilters } = subscriptionsSlice.actions
+export const { resetAct, beginList, setListFilters, beginHistory, setHistoryFilters, setPlatformFilters } = subscriptionsSlice.actions
 
 export const selectSubscriptionOne = (state) => state.subscriptions.one
 export const selectSubscription = (schoolId) => (state) => state.subscriptions.keptOne[schoolId]?.data ?? null
@@ -311,6 +384,10 @@ export const selectSubscriptionsSeen = (schoolId) => (state) => {
   }
   return [...seen.values()].sort((a, b) => (b.currentPeriodStart ?? '').localeCompare(a.currentPeriodStart ?? ''))
 }
+
+export const selectPlatformList = (state) => state.subscriptions.platform
+export const selectPlatformPage = (state) =>
+  state.subscriptions.keptPlatform[platformQuery(state.subscriptions.platform.filters)]?.data ?? null
 
 export const selectSubscriptionHistory = (state) => state.subscriptions.history
 export const selectHistoryPage = (schoolId) => (state) =>
