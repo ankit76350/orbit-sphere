@@ -5,7 +5,7 @@ import { Field, inputClass, submitClass } from './form.jsx'
 import { publishPlan, resetAct, selectPlanAct } from '../redux/plans/plansSlice.js'
 
 /**
- * Publish a draft (plans #4). A one-way door: after this the version can never be edited, so
+ * Publish a draft (plans #4). A one-way door: after this the plan can never be edited, so
  * the box says so and asks for the selling window on purpose rather than defaulting it quietly.
  * No dates means on sale now, for ever. The backend refuses a plan with no features.
  */

@@ -52,7 +52,7 @@ each endpoint **in web** in their tables.
 | Every area: the sign-in is renewed quietly about every 14 minutes, and a call is retried once after a stale cookie | identity #7 |
 | School: set up your school, the school profile, change password and sign out at the bottom of the profile | identity #8, core G4, identity #11, #6 |
 | Platform: the access key, then platform sign-in | identity #23, #18 |
-| Platform: schools, and one school's record with the history the school never sees | core G1, G2 |
+| Platform: schools (also the Schools tab of the Plans page), and one school's record with the history the school never sees | core G1, G2 |
 | Platform: plans, one plan in full, a new draft, editing, setting the features of and publishing a draft, retiring a plan, and putting it on or off the public list | plans #8, #10, #1, #2, #3, #4, #6, #7 |
 
 **No call is made twice for the same question.** The list and detail slices keep every answer for

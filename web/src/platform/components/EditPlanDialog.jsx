@@ -90,7 +90,7 @@ export default function EditPlanDialog({ plan, onClose }) {
                 <input className={`${inputClass} ${invalid('name')}`} value={form.name} onChange={set('name')} autoFocus />
               </Field>
             </div>
-            <Field label="Plan code" hint="Fixed for every version.">
+            <Field label="Plan code" hint="Fixed: it is the plan's identity.">
               <input className={`${inputClass} font-mono bg-gray-50 text-gray-500`} value={plan.planCode} readOnly />
             </Field>
 
