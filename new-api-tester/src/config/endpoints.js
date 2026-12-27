@@ -5782,21 +5782,22 @@ What makes a school a paying customer, and the piece \`core\` has been complaini
 settled for a soft check that announces the gap in every response. Create one first and
 \`subscriptionStatus\` reports \`ACTIVE\` instead of \`NONE\`.
 
-### The period, and the capacity, come from the plan
+### The period length, and the capacity, come from the plan
 
-The period starts at **midnight today in the school's own zone** and runs for a **fixed count of
-days** taken from the plan's cycle — 30, 90, 180, 365. \`CUSTOM\` has no length, so the caller must
-send \`currentPeriodEnd\` there.
+The period starts on the \`currentPeriodStart\` sent — midnight in the school's own zone is the usual
+choice — and runs for a **fixed count of days** taken from the plan's cycle — 30, 90, 180, 365.
+\`CUSTOM\` has no length, so the caller must send \`currentPeriodEnd\` there.
 
 \`maxStudentsOverride\` and \`maxUsersOverride\` are **written on every sale**, copied from the plan
 when the caller named no figures. So the subscription says what the school may use without
 anybody reading the plan behind it, and a school already sold keeps what it bought when the
 plan that succeeds it moves its ceiling.
 
-### The plan code is the ordinary request
+### The plan code and the start date are the ordinary request
 
-The plan already knows the price, the currency, the cycle and therefore when the first period
-ends. Everything else exists for a negotiated deal — a discount, a raised limit, a trial.
+The plan already knows the price, the currency and the cycle, so with a start date it knows when
+the first period ends. Everything else exists for a negotiated deal — a discount, a raised limit, a
+trial.
 
 ### Three writes, one transaction
 
@@ -5840,9 +5841,11 @@ A second is a \`409\` telling you to change the plan on the existing one.
  skipped: no SCHOOL_ADMIN role or missing number sequences leaves the
  school PROVISIONING, and the subscription is still created.
 
- THE PLAN CODE IS THE ORDINARY REQUEST. The plan already knows the price, the
- currency, the billing cycle and therefore when the first period ends. The
- rest of the fields exist for a negotiated deal.
+ THE PLAN CODE AND currentPeriodStart ARE THE ORDINARY REQUEST. The plan already
+ knows the price, the currency and the billing cycle, so with a start date it
+ knows when the first period ends. The rest of the fields exist for a
+ negotiated deal. currentPeriodStart is REQUIRED on every cycle and has to be
+ today or later in the school's own zone.
 
  THE PLAN IS NAMED BY CODE, not by a Mongo id — the same way
  every plan URL names one.
@@ -5852,8 +5855,8 @@ A second is a \`409\` telling you to change the plan on the existing one.
  subscriptionNo from. A subscription with no history row is a customer
  nobody can explain; a number handed out with no subscription attached is a
  permanent gap in the numbering that looks like a deleted record.`,
-      requiredFields: ["planCode"],
-      optionalFields: ["trial", "currentPeriodStart", "currentPeriodEnd", "autoRenew", "contractedPrice", "maxStudentsOverride", "maxUsersOverride", "billingCustomerReference", "reason"],
+      requiredFields: ["planCode", "currentPeriodStart"],
+      optionalFields: ["trial", "currentPeriodEnd", "autoRenew", "contractedPrice", "maxStudentsOverride", "maxUsersOverride", "billingCustomerReference", "reason"],
       pathParams: [
         { name: "id", value: "{{schoolId}}", description: "The school's MongoDB id. Create School fills this in." },
       ],
@@ -5863,7 +5866,8 @@ A second is a \`409\` telling you to change the plan on the existing one.
       ],
       bodyAllowed: true,
       body: `{
-  "planCode": "{{planCode}}"
+  "planCode": "{{planCode}}",
+  "currentPeriodStart": "2026-04-01T00:00:00Z"
 }`,
       successStatus: 201,
       responseFields: ["subscriptionId", "subscriptionNo", "schoolId", "planCode", "planName", "status", "billingCycle", "currentPeriodStart", "currentPeriodEnd", "autoRenew", "contractedPrice", "planListPrice", "currencyCode", "maxStudents", "maxUsers", "hasLimitOverrides", "current", "nextStep"],
@@ -5871,6 +5875,7 @@ A second is a \`409\` telling you to change the plan on the existing one.
         { variable: "subscriptionNo", from: "subscriptionNo" },
       ],
       errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "currentPeriodStart is missing — it is required on every cycle" },
         { status: 400, code: "PERIOD_START_IN_PAST", when: "currentPeriodStart is before today in the school's zone" },
         { status: 400, code: "BILLING_PERIOD_END_REQUIRED", when: "A custom billing cycle" },
         { status: 400, code: "BILLING_PERIOD_END_NOT_ALLOWED", when: "An end date on a fixed cycle" },
@@ -5891,8 +5896,8 @@ A second is a \`409\` telling you to change the plan on the existing one.
          contractedPrice = the plan's listPrice
          currencyCode    = the plan's currency (never the caller's)
          billingCycle    = the plan's cycle, unless the request named one
-         currentPeriodStart = MIDNIGHT TODAY in the school's own zone, not
-                              the moment the request arrived
+         currentPeriodStart = the one sent, which must be today or later
+                              in the school's own zone
          currentPeriodEnd   = start + the cycle's days (30/90/180/365),
                               and it may NOT be sent on those four cycles
          maxStudentsOverride / maxUsersOverride = COPIED FROM THE PLAN,
@@ -5912,6 +5917,7 @@ A second is a \`409\` telling you to change the plan on the existing one.
     not the raw override, so no caller has to work out which applies.`,
           body: `{
   "planCode": "{{planCode}}",
+  "currentPeriodStart": "2026-04-01T00:00:00Z",
   "trial": true,
   "contractedPrice": 39999.50,
   "maxStudentsOverride": 2500,
@@ -5971,6 +5977,7 @@ A second is a \`409\` telling you to change the plan on the existing one.
       { "billingCycle": "WEEKLY" } -> 400`,
           body: `{
   "planCode": "PREMIUM",
+  "currentPeriodStart": "2026-04-01T00:00:00Z",
   "billingCycle": "QUARTERLY"
 }`,
         },
@@ -6001,9 +6008,10 @@ A second is a \`409\` telling you to change the plan on the existing one.
     different length and lands the end on a different day of the month
     depending on where it started. Evenness was chosen.
 
-    SEND NOTHING and the period starts at MIDNIGHT TODAY in the school's
-    own zone — 06:00 in Kolkata is still yesterday in UTC, so the zone is
-    what decides which day "today" is.`,
+    THE START IS ALWAYS SENT, and it has to be today or later in the
+    school's own zone — 06:00 in Kolkata is still yesterday in UTC, so the
+    zone is what decides which day "today" is. Leaving it out is 400
+    VALIDATION_FAILED naming the field.`,
           body: `{
   "planCode": "{{planCode}}",
   "currentPeriodStart": "2026-04-01T00:00:00Z"
