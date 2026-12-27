@@ -23,8 +23,7 @@ import {
  * Filtered, sorted and paged in the database; every answer is kept, so turning back a page or
  * putting a filter back asks nothing. The plan menu is the catalogue, asked once and kept.
  *
- * Shown on the Subscriptions page in the sidebar and on the All School Subscriptions tab of the
- * Plans page; both read the same kept answers, so opening one after the other asks nothing.
+ * The All School Subscriptions tab of the Plans page.
  */
 const statuses = [
   ['TRIAL', 'On trial', 'info'], ['ACTIVE', 'Active', 'good'], ['PAST_DUE', 'Payment overdue', 'warn'],

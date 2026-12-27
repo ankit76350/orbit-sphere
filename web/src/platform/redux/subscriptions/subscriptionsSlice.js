@@ -13,7 +13,7 @@ import { api } from '../../lib/api.js'
  *
  * Every school's subscription in one list (plans #30): GET /platform/subscriptions, no school in
  * the URL, each row naming its own school. Filtered, sorted and paged in the database, kept by
- * the exact query. The Subscriptions page in the sidebar.
+ * the exact query. The All School Subscriptions tab of the Plans page.
  *
  * The actions, all answering the whole subscription as #27 does, so the kept copy is replaced and
  * nothing is read back; each also forgets every kept list and trail, since both just grew a row:
