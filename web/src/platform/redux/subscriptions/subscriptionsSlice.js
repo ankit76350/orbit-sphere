@@ -10,6 +10,10 @@ import { api } from '../../lib/api.js'
  * only the fields that changed plus a reason. The answer is the whole subscription again, so it
  * replaces the kept copy and nothing is read back.
  *
+ * Changing its plan (plans #16): POST .../subscriptions/current/change-plan. The row is closed
+ * and a new one opens on the new plan; the answer is the new subscription, so it replaces the
+ * kept copy. Both actions share one `act` slot: only one box is open at a time.
+ *
  * A school with no subscription is a 404 SUBSCRIPTION_NOT_FOUND, kept as `errorCode` so the page
  * can say "no subscription yet" rather than show an error.
  */
@@ -47,11 +51,24 @@ export const updateSubscription = createAsyncThunk('platformSubscriptions/update
   }
 })
 
+export const changePlan = createAsyncThunk('platformSubscriptions/changePlan', async ({ schoolId, body }, { rejectWithValue }) => {
+  try {
+    return { schoolId, data: await api.post(`${subscriptionUrl(schoolId)}s/current/change-plan`, body) }
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
+const acts = [updateSubscription, changePlan]
+const isType = (phase) => (action) => acts.some((t) => t[phase].type === action.type)
+
 // Which box a refusal belongs under, when the backend answers with a code rather than fieldErrors.
 const FIELD_OF_CODE = {
   PERIOD_START_REQUIRED: 'currentPeriodStart', PERIOD_START_IN_PAST: 'currentPeriodStart',
   BILLING_PERIOD_END_REQUIRED: 'currentPeriodEnd', BILLING_PERIOD_END_NOT_ALLOWED: 'currentPeriodEnd',
   INVALID_BILLING_PERIOD: 'currentPeriodEnd', LIMIT_TOO_LOW: 'maxStudentsOverride', INVALID_VALUE: 'status',
+  PLAN_NOT_FOUND: 'planCode', PLAN_NOT_SELLABLE: 'planCode', PLAN_UNCHANGED: 'planCode',
+  PRICE_NEGATIVE: 'contractedPrice', PRICE_TOO_PRECISE: 'contractedPrice',
 }
 
 function firstMessagePerField(fieldErrors) {
@@ -93,16 +110,16 @@ const subscriptionsSlice = createSlice({
         state.one.error = action.payload?.message || action.error?.message || 'Could not load the subscription.'
       })
 
-      .addCase(updateSubscription.pending, (state) => {
+      .addMatcher(isType('pending'), (state) => {
         state.act = { ...idleAct, busy: true }
       })
-      .addCase(updateSubscription.fulfilled, (state, action) => {
+      .addMatcher(isType('fulfilled'), (state, action) => {
         const { schoolId, data } = action.payload
-        // The answer is the whole subscription, so it is the kept copy now.
+        // The answer is the whole subscription (the new one, after a plan change), so it is the kept copy now.
         state.keptOne[schoolId] = { data, at: Date.now() }
         state.act = { ...idleAct, done: true }
       })
-      .addCase(updateSubscription.rejected, (state, action) => {
+      .addMatcher(isType('rejected'), (state, action) => {
         const refusal = action.payload
         state.act.busy = false
         state.act.fieldErrors = firstMessagePerField(refusal?.fieldErrors)

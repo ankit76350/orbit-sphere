@@ -87,6 +87,15 @@ const schoolsSlice = createSlice({
     detail: { id: null, status: 'idle', error: null, code: null }, keptOne: {},
   },
   reducers: {
+    // A plan change (plans #16) can take the school active. Its kept record and every kept list
+    // page it sits on are forgotten, so the next look at either asks again.
+    forgetSchool(state, action) {
+      const id = action.payload
+      delete state.keptOne[id]
+      for (const key of Object.keys(state.kept)) {
+        if (state.kept[key].data.content.some((r) => r.schoolId === id)) delete state.kept[key]
+      }
+    },
     // Any change other than turning the page starts again from the first page. If the answer
     // for the new filters is already kept and fresh, it is shown at once and nothing is asked.
     setFilters(state, action) {
@@ -147,7 +156,7 @@ const schoolsSlice = createSlice({
   },
 })
 
-export const { setFilters } = schoolsSlice.actions
+export const { setFilters, forgetSchool } = schoolsSlice.actions
 
 export const selectSchoolFilters = (state) => state.schools.filters
 export const selectSchoolPage = (state) => state.schools.page

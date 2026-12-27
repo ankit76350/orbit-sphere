@@ -17,6 +17,9 @@ import { api } from '../../lib/api.js'
  * their answer straight into that kept copy and forget the kept list, so the next look at the
  * list asks again. One state slot, `act`, serves all five: only one box is open at a time.
  *
+ * The plan menu (#8 again, status ACTIVE, one page of 100): what the change-plan box offers.
+ * Kept under its own query key in the same `kept` map, so it is forgotten whenever a list is.
+ *
  * A plan is its code: there is no version. A new price means a new plan with a new code, which
  * may carry the same name.
  *
@@ -115,6 +118,28 @@ export const loadPlan = createAsyncThunk(
   },
 )
 
+// Every plan that can be sold, one page: the menu a school may be moved onto (#16).
+const MENU_KEY = 'status=ACTIVE&page=0&size=100'
+
+export const loadPlanMenu = createAsyncThunk(
+  'platformPlans/loadMenu',
+  async (_, { rejectWithValue }) => {
+    try {
+      return { key: MENU_KEY, data: await api.get(`/platform/plans?${MENU_KEY}`) }
+    } catch (err) {
+      return rejectWithValue({ code: err.code, message: err.message })
+    }
+  },
+  {
+    condition: (arg, { getState }) => {
+      const s = getState().plans
+      if (s.menu.status === 'loading') return false
+      if (!arg?.force && isFresh(s.kept[MENU_KEY])) return false
+      return true
+    },
+  },
+)
+
 export const updateDraft = createAsyncThunk('platformPlans/updateDraft', async ({ code, body }, { rejectWithValue }) => {
   try {
     return { key: code, data: await api.patch(planUrl(code), body) }
@@ -164,6 +189,7 @@ const plansSlice = createSlice({
     filters: defaultFilters, page: null, status: 'idle', error: null, loadingKey: null, latest: null, kept: {},
     create: { busy: false, error: null, fieldErrors: {}, created: null },
     one: { key: null, status: 'idle', error: null, errorCode: null }, keptOne: {},
+    menu: { status: 'idle', error: null },
     act: idleAct,
   },
   reducers: {
@@ -234,6 +260,17 @@ const plansSlice = createSlice({
       .addCase(createPlan.pending, (state) => {
         state.create = { busy: true, error: null, fieldErrors: {}, created: null }
       })
+      .addCase(loadPlanMenu.pending, (state) => {
+        state.menu = { status: 'loading', error: null }
+      })
+      .addCase(loadPlanMenu.fulfilled, (state, action) => {
+        state.kept[action.payload.key] = { data: action.payload.data, at: Date.now() }
+        state.menu = { status: 'ready', error: null }
+      })
+      .addCase(loadPlanMenu.rejected, (state, action) => {
+        state.menu = { status: 'failed', error: action.payload?.message || action.error?.message || 'Could not load the plans.' }
+      })
+
       .addCase(createPlan.fulfilled, (state, action) => {
         state.create = { busy: false, error: null, fieldErrors: {}, created: action.payload }
         // Every kept list is now one plan short, so forget them: the next look asks again.
@@ -293,5 +330,7 @@ export const selectPlanCreate = (state) => state.plans.create
 export const selectPlanOne = (state) => state.plans.one
 export const selectPlan = (code) => (state) => state.plans.keptOne[code]?.data ?? null
 export const selectPlanAct = (state) => state.plans.act
+export const selectPlanMenu = (state) => state.plans.kept[MENU_KEY]?.data?.content ?? null
+export const selectPlanMenuState = (state) => state.plans.menu
 
 export default plansSlice.reducer
