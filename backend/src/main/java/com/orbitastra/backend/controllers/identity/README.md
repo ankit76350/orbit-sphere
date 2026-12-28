@@ -1441,7 +1441,8 @@ Needs the idtoken cookie.
   "userAccountDocsId": "6765a1f0c2b3d4e5f6a7b8c9",
   "fullName": "Sunita Rao",
   "emailAddress": "sunita@gmail.com",
-  "platformUserSince": "2026-12-23T06:20:00Z"
+  "platformUserSince": "2026-12-23T06:20:00Z",
+  "mustChangePassword": false
 }
 
 401 NOT_SIGNED_IN
@@ -1477,6 +1478,15 @@ db.user_accounts.updateOne(
 
 **A platform user sees no school's data.** `/schools/current/...` still needs a membership. Running
 the platform and working in a school stay separate.
+
+**`mustChangePassword` is in the answer too** (added 2026-12-28), and in #23's. A platform user added
+with [#19](#e19) starts with the password the admin emailed, so it is true until they change it with
+[#11](#e11). The web app's platform area shows a change-password box that cannot be closed while it is
+true; its only other way out is signing out.
+
+**After sign-in or verify, the web app sends a platform user with no school to `/platform`**, not to
+"Set up your school" (`web/src/public/lib/home.js`). Who am I says `needsSchoolSetup: true` for them,
+because they belong to no school.
 
 **Who am I ([#5](#e5)) also returns `platformUser`**, so the app knows to show the platform menu.
 
@@ -1666,7 +1676,8 @@ No cookie needed.
   "userAccountDocsId": "6765a1f0c2b3d4e5f6a7b8c9",
   "fullName": "Sunita Rao",
   "emailAddress": "sunita@gmail.com",
-  "platformUserSince": "2026-12-23T06:20:00Z"
+  "platformUserSince": "2026-12-23T06:20:00Z",
+  "mustChangePassword": false
 }
 
 403 PLATFORM_KEY_INVALID    checked first, before any read

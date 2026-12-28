@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Provider, useDispatch, useSelector } from 'react-redux'
 import { Navigate, Outlet, Route } from 'react-router-dom'
 import AppShell from './layout/AppShell.jsx'
@@ -11,6 +11,7 @@ import PlanDetail from './pages/PlanDetail.jsx'
 import SchoolSubscription from './pages/SchoolSubscription.jsx'
 import PlatformUsers from './pages/PlatformUsers.jsx'
 import SignIn from './pages/SignIn.jsx'
+import ChangePasswordDialog from './components/ChangePasswordDialog.jsx'
 import { store } from './redux/store.js'
 import { checkMe, selectAuthStatus, selectMe, signOut } from './redux/auth/authSlice.js'
 import { useKeepSignedIn } from './lib/keepSignedIn.js'
@@ -58,6 +59,13 @@ function PlatformShell() {
   const dispatch = useDispatch()
   const me = useSelector(selectMe)
   const status = useSelector(selectAuthStatus)
+  // null, 'own' (opened from the top bar) or 'forced' (mustChangePassword). 'forced' stays after the
+  // change until they press Continue, so they see that it worked.
+  const [passwordBox, setPasswordBox] = useState(null)
+  const mustChange = Boolean(me?.mustChangePassword)
+  useEffect(() => {
+    if (mustChange) setPasswordBox('forced')
+  }, [mustChange])
 
   if (status !== 'ready') {
     return <div className="grid min-h-full place-items-center text-sm text-gray-400">Checking who you are…</div>
@@ -67,15 +75,28 @@ function PlatformShell() {
   }
 
   const initials = me.fullName.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
+  // A platform user added with #19 still has the password the admin emailed: they choose their own
+  // before anything else, in a box that cannot be closed.
+  const box = mustChange ? 'forced' : passwordBox
   return (
-    <AppShell
-      brand={{ name: 'Orbit Sphere', sub: 'Platform' }}
-      nav={nav}
-      bottomNav={bottomNav}
-      user={{ name: me.fullName, role: 'Platform user', initials }}
-      searchHint="Search a school"
-      onSignOut={() => dispatch(signOut())}
-    />
+    <>
+      <AppShell
+        brand={{ name: 'Orbit Sphere', sub: 'Platform' }}
+        nav={nav}
+        bottomNav={bottomNav}
+        user={{ name: me.fullName, role: 'Platform user', initials }}
+        searchHint="Search a school"
+        onSignOut={() => dispatch(signOut())}
+        onChangePassword={() => setPasswordBox('own')}
+      />
+      {box && (
+        <ChangePasswordDialog
+          forced={box === 'forced'}
+          onClose={() => setPasswordBox(null)}
+          onSignOut={() => dispatch(signOut())}
+        />
+      )}
+    </>
   )
 }
 

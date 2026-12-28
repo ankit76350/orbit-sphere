@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { Bell, Search, ChevronDown, Orbit, LogOut } from 'lucide-react'
+import { Bell, Search, ChevronDown, Orbit, LogOut, KeyRound } from 'lucide-react'
 import SignOutDialog from '../components/SignOutDialog.jsx'
 
 /**
@@ -13,8 +13,10 @@ import SignOutDialog from '../components/SignOutDialog.jsx'
  * user:       { name, role, initials }
  * context:    optional text for the switcher pill in the top bar (e.g. academic year)
  * searchHint: placeholder for the search box, or null to hide it
+ * onSignOut:  optional; shows the sign-out button
+ * onChangePassword: optional; shows the change-password button
  */
-export default function AppShell({ brand, nav, bottomNav = [], user, context, searchHint, onSignOut }) {
+export default function AppShell({ brand, nav, bottomNav = [], user, context, searchHint, onSignOut, onChangePassword }) {
   const { pathname } = useLocation()
   const all = [...nav, ...bottomNav]
   const current = all.find((n) => n.to === pathname) ?? all.find((n) => pathname.startsWith(n.to + '/')) ?? nav[0]
@@ -23,7 +25,7 @@ export default function AppShell({ brand, nav, bottomNav = [], user, context, se
     <div className="flex h-full">
       <Sidebar brand={brand} nav={nav} bottomNav={bottomNav} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar title={current.label} hint={current.hint} user={user} context={context} searchHint={searchHint} onSignOut={onSignOut} />
+        <Topbar title={current.label} hint={current.hint} user={user} context={context} searchHint={searchHint} onSignOut={onSignOut} onChangePassword={onChangePassword} />
         <main className="flex-1 overflow-y-auto px-6 py-6 lg:px-8">
           <div className="mx-auto max-w-[1280px]">
             <Outlet />
@@ -77,7 +79,7 @@ function SideLink({ to, label, icon: Icon, end }) {
   )
 }
 
-function Topbar({ title, hint, user, context, searchHint, onSignOut }) {
+function Topbar({ title, hint, user, context, searchHint, onSignOut, onChangePassword }) {
   const [askingOut, setAskingOut] = useState(false)
   return (
     <header className="flex h-[68px] shrink-0 items-center gap-4 border-b border-gray-200 bg-white px-6 lg:px-8">
@@ -115,6 +117,11 @@ function Topbar({ title, hint, user, context, searchHint, onSignOut }) {
         </div>
       </div>
 
+      {onChangePassword && (
+        <button onClick={onChangePassword} className="grid size-10 place-items-center rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50" aria-label="Change password" title="Change password">
+          <KeyRound size={18} />
+        </button>
+      )}
       {onSignOut && (
         <button onClick={() => setAskingOut(true)} className="grid size-10 place-items-center rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50" aria-label="Sign out" title="Sign out">
           <LogOut size={18} />

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { Field, inputClass, submitClass } from './AuthCard.jsx'
 import { resendCode, selectResend, selectVerify, verifyEmail } from '../redux/auth/authSlice.js'
+import { homeFor } from '../lib/home.js'
 
 /**
  * The 6-digit code box, for POST /auth/verify-email.
@@ -26,8 +27,9 @@ export default function VerifyEmailForm({ emailAddress = '', onChangeEmail, init
     e.preventDefault()
     const result = await dispatch(verifyEmail(form))
     if (verifyEmail.fulfilled.match(result)) {
-      // No school yet means the owner sets one up next; otherwise they are in.
-      navigate('/school', { replace: true })
+      // A platform user with no school goes to the platform. Otherwise no school yet means the
+      // owner sets one up next, and with one they are in.
+      navigate(homeFor(result.payload), { replace: true })
     }
   }
 

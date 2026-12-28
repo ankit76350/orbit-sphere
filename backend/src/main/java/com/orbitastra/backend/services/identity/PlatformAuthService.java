@@ -111,7 +111,7 @@ public class PlatformAuthService {
         }
 
         return new PlatformMeResponse(account.getId(), account.getFullName(), account.getNormalizedEmail(),
-                account.getPlatformUserSince());
+                account.getPlatformUserSince(), Boolean.TRUE.equals(account.getMustChangePassword()));
     }
 
 
@@ -169,7 +169,8 @@ public class PlatformAuthService {
 
         log.info("[platformSignIn] Step 3: Platform user {} signed in", account.getId());
         PlatformMeResponse me = new PlatformMeResponse(account.getId(), account.getFullName(),
-                account.getNormalizedEmail(), account.getPlatformUserSince());
+                account.getNormalizedEmail(), account.getPlatformUserSince(),
+                Boolean.TRUE.equals(account.getMustChangePassword()));
         return new PlatformSignedIn(me, signedIn);
     }
 

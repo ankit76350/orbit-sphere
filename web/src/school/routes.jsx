@@ -64,6 +64,8 @@ function SignedIn({ needsSetup = false, children }) {
     return <div className="grid min-h-full place-items-center text-sm text-gray-400">Checking who you are…</div>
   }
   if (!me) return <Navigate to="/sign-in" replace />
+  // A platform user with no school runs the platform; there is no school for them to set up.
+  if (me.platformUser && me.needsSchoolSetup) return <Navigate to="/platform" replace />
   if (me.needsSchoolSetup && !needsSetup) return <Navigate to={`${base}/setup`} replace />
   if (!me.needsSchoolSetup && needsSetup) return <Navigate to={base} replace />
   return children

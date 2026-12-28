@@ -5,6 +5,7 @@ import { Orbit, ArrowRight, LogOut } from 'lucide-react'
 import { links } from '../nav.js'
 import SignOutDialog from '../components/SignOutDialog.jsx'
 import { checkMe, selectMe, selectMeStatus, signOut } from '../redux/auth/authSlice.js'
+import { homeFor, homeLabel } from '../lib/home.js'
 
 /**
  * Top bar and footer for the public pages. The top bar asks /auth/me once: a person who is
@@ -36,8 +37,8 @@ export default function PublicShell() {
               <>
                 <span className="hidden text-sm text-gray-600 sm:block">{me.fullName}</span>
                 {/* A new tab: the school app is a separate workspace, and the marketing page stays open. */}
-                <a href="/school" target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-orange-700">
-                  Go to your school <ArrowRight size={15} />
+                <a href={homeFor(me)} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-orange-700">
+                  {homeLabel(me)} <ArrowRight size={15} />
                 </a>
                 <button onClick={() => setAskingOut(true)} className="grid size-9 place-items-center rounded-xl text-gray-600 hover:bg-gray-50 hover:text-gray-900" aria-label="Sign out" title="Sign out">
                   <LogOut size={17} />

@@ -19692,7 +19692,7 @@ The guard is always on; there is no setting to switch it off.
       body: null,
       successStatus: 200,
       successNote: "Who the platform user is.",
-      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "platformUserSince"],
+      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "platformUserSince", "mustChangePassword"],
       captures: [],
       errors: [
         { status: 401, code: "NOT_SIGNED_IN", when: "No idtoken, or the sign-in has ended." },
@@ -19742,7 +19742,7 @@ A platform user can still use Sign in (#4); this is the one the platform web app
       body: { login: "sunita@gmail.com", password: "Welcome#2027", accessKey: "orbit-platform-dev-key" },
       successStatus: 200,
       successNote: "Who the platform user is. The cookies are set.",
-      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "platformUserSince"],
+      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "platformUserSince", "mustChangePassword"],
       captures: [],
       errors: [
         { status: 403, code: "PLATFORM_KEY_INVALID", when: "The access key is wrong. Checked before anything else." },

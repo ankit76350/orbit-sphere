@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { AuthCard, Field, inputClass, submitClass } from '../components/AuthCard.jsx'
 import { selectSignIn, signIn } from '../redux/auth/authSlice.js'
+import { homeFor } from '../lib/home.js'
 
 /**
  * POST /auth/sign-in with { login, password }. A 200 sets the cookies and opens the school area,
@@ -21,7 +22,7 @@ export default function SignIn() {
   async function submit(e) {
     e.preventDefault()
     const result = await dispatch(signIn(form))
-    if (signIn.fulfilled.match(result)) navigate('/school', { replace: true })
+    if (signIn.fulfilled.match(result)) navigate(homeFor(result.payload), { replace: true })
   }
 
   const notVerified = code === 'EMAIL_NOT_VERIFIED'

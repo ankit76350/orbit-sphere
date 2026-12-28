@@ -6,6 +6,7 @@ import {
   forgotPassword, resetPassword, resendCode, resetForgot,
   selectForgot, selectReset, selectResend,
 } from '../redux/auth/authSlice.js'
+import { homeFor } from '../lib/home.js'
 
 /**
  * Two steps on one page.
@@ -61,7 +62,7 @@ function ChooseNewPassword({ emailAddress }) {
   async function submit(e) {
     e.preventDefault()
     const result = await dispatch(resetPassword({ login: emailAddress, ...form }))
-    if (resetPassword.fulfilled.match(result)) navigate('/school', { replace: true })
+    if (resetPassword.fulfilled.match(result)) navigate(homeFor(result.payload), { replace: true })
   }
 
   return (
