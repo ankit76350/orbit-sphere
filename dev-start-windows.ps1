@@ -1,8 +1,10 @@
 # Starts the whole project for development: backend, api tester and web app, each in its own
 # window so the logs stay readable and closing one does not stop the others.
 #
-#   .\dev.ps1            start all three
-#   .\dev.ps1 -NoBrowser start all three without opening the web app in the browser
+#   .\dev-start-windows.ps1            start all three
+#   .\dev-start-windows.ps1 -NoBrowser start all three without opening the web app in the browser
+#
+# On a Mac use dev-start-mac.command instead.
 #
 # Backend     http://localhost:3456   (Spring Boot, mvn spring-boot:run)
 # API tester  http://localhost:1400   (Vite)

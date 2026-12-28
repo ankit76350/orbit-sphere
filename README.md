@@ -98,7 +98,8 @@ Orbit-Sphere/
 ├── new-api-tester/             # React app for exercising every endpoint by hand, port 1400
 ├── postman/                    # The same endpoints as a Postman collection
 ├── frontend/                   # An earlier prototype, kept for reference; not the app
-├── dev.ps1 · dev.cmd           # Start the backend, the API tester and the web app together
+├── dev-start-windows.cmd · .ps1  # Windows: start the backend, the API tester and the web app together
+├── dev-start-mac.command       # Mac: the same, each in its own Terminal window
 ├── .gitignore
 └── README.md                   # Project overview
 ```
@@ -148,7 +149,10 @@ Orbit-Sphere/
    The app runs at `http://localhost:1500` and proxies `/api/*` to the backend. Put the platform
    access key in `web/.env` as `VITE_PLATFORM_ACCESS_KEY` before opening `/platform`.
 
-   Or start everything at once from the repository root with `.\dev.ps1` (or `dev.cmd`).
+   Or start everything at once from the repository root:
+   - **Windows:** `.\dev-start-windows.ps1` (or double-click `dev-start-windows.cmd`).
+   - **Mac:** `./dev-start-mac.command` (or double-click it in Finder). Add `--no-browser` to skip
+     opening the web app. A part whose port is already in use is not started again.
 
 ### Flutter App Setup (Planned)
 
