@@ -18,4 +18,8 @@ public interface OneTimeCodeRepository extends MongoRepository<OneTimeCode, Stri
      */
     Optional<OneTimeCode> findByUserAccountDocsIdAndPurpose(
             String userAccountDocsId, OneTimeCodePurpose purpose);
+
+    /** The waiting invite code of one account for one membership: an account can have one per school. */
+    Optional<OneTimeCode> findByUserAccountDocsIdAndPurposeAndSchoolMembershipDocsId(
+            String userAccountDocsId, OneTimeCodePurpose purpose, String schoolMembershipDocsId);
 }

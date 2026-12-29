@@ -151,6 +151,13 @@ public class AuthService {
         log.info("[signUp] Step 2: Making sure the email and phone are not already used");
         // TODO: read user account
         UserAccount unfinished = accounts.findByNormalizedEmail(email).orElse(null);
+        //! A school invited this email (#12) and the invite is waiting. The person joins with the
+        //! code from that email, which makes the login, so signing up over it is refused.
+        if (unfinished != null && unfinished.getStatus() == UserAccountStatus.INVITED) {
+            throw ApiException.conflict("LOGIN_TAKEN",
+                    "A school has invited this email. Use 'Accept invite' with the code from the invite "
+                            + "email, and choose your password there.");
+        }
         if (unfinished != null && unfinished.getStatus() != UserAccountStatus.PENDING_VERIFICATION) {
             throw ApiException.conflict("LOGIN_TAKEN",
                     "There is already an account with this email. Sign in, or use 'Forgot password'.");

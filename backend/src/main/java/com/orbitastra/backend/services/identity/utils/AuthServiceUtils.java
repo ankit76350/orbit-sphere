@@ -144,6 +144,7 @@ public class AuthServiceUtils {
      * It also stops somebody filling another person's inbox.
      *
      * Used by:
+     * - inviteStaff()
      * - reinvitePlatformUser()
      * - resendCode()
      * - signUp()
@@ -172,6 +173,7 @@ public class AuthServiceUtils {
      *
      * Used by:
      * - addPlatformUser()
+     * - inviteStaff()
      * - reinvitePlatformUser()
      * - resendCode()
      * - signUp()
@@ -195,6 +197,7 @@ public class AuthServiceUtils {
      *
      * Used by:
      * - addPlatformUser()
+     * - inviteStaff()
      * - reinvitePlatformUser()
      * - resendCode()
      * - signUp()

@@ -652,6 +652,54 @@
        "response": []
       }
      ]
+    },
+    {
+     "name": "Staff access",
+     "item": [
+      {
+       "name": "Invite Staff",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "pm.test('waiting for them to accept', () => pm.expect(pm.response.json().status).to.eql('INVITED'));",
+           "if (pm.response.code === 200) pm.collectionVariables.set('schoolMembershipDocsId', pm.response.json().schoolMembershipDocsId);"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"roleKeys\": [\"TEACHER\"]\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /schools/current/staff/{staffId}/user-account\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//\n//  Run Sign In first as the school's admin (the account that ran School\n//  Setup), and Create Staff or List Staff so {{staffDocsId}} is set. The\n//  email and phone come from the staff record. With email switched off the\n//  6-digit code is in the server log.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n// 01  A STAFF MEMBER WITH NO LOGIN                     -> 200 OK\n//     status INVITED, hadLoginAlready false, sentAgain false. A new login,\n//     INVITED, with no password. inviteExpiresAt is 7 days away.\n//\n// ---------------------------------------------------------------------------\n// 02  THE SAME PERSON AGAIN, AT ONCE                   -> 429 CODE_REQUESTED_TOO_OFTEN\n//     Wait a minute and it is 200 with sentAgain true: a new code, and the\n//     roles below replace the old ones.\n// {\n//   \"roleKeys\": [\"SCHOOL_ADMIN\", \"TEACHER\"]\n// }\n//\n// ---------------------------------------------------------------------------\n// 03  A ROLE THE SCHOOL DOES NOT HAVE                  -> 400 ROLE_NOT_FOUND\n//     The message lists the school's roles.\n// {\n//   \"roleKeys\": [\"PRINCIPAL\"]\n// }\n//\n// ---------------------------------------------------------------------------\n// 04  NO ROLES                                         -> 400 VALIDATION_FAILED\n// {\n//   \"roleKeys\": []\n// }\n//\n// ---------------------------------------------------------------------------\n// 05  YOUR OWN STAFF RECORD                            -> 409 ALREADY_HAS_LOGIN\n//     Anybody who already joined: ACTIVE, SUSPENDED or ENDED.\n//\n// ---------------------------------------------------------------------------\n// 06  A STAFF MEMBER WHOSE EMAIL ALREADY HAS A LOGIN   -> 200 OK\n//     hadLoginAlready true: the invite joins that login, and they accept\n//     with their own password.\n//\n// ---------------------------------------------------------------------------\n// 07  AN ID THAT IS NOT YOUR STAFF                     -> 404 STAFF_NOT_FOUND\n//     Put 000000000000000000000000 in the address.\n//\n// ---------------------------------------------------------------------------\n// 08  SIGNED IN AS SOMEBODY WITHOUT SCHOOL_ADMIN       -> 403 NOT_ALLOWED\n//\n// ---------------------------------------------------------------------------\n// 09  NOT SIGNED IN, OR NO SCHOOL OPEN                 -> 400 TENANT_NOT_RESOLVED\n//     Run Sign Out first.\n//"
+        },
+        "url": {
+         "raw": "{{baseUrl}}/schools/current/staff/{{staffDocsId}}/user-account",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "schools",
+          "current",
+          "staff",
+          "{{staffDocsId}}",
+          "user-account"
+         ]
+        },
+        "description": "Identity #12 — invite a staff member to use the school, with their roles. A 6-digit code that works for 7 days goes to their email. Only a SCHOOL_ADMIN of the open school."
+       }
+      }
+     ]
     }
    ]
   },
@@ -12560,6 +12608,11 @@
    "key": "platformUserDocsId",
    "value": "",
    "description": "Saved by List Platform Users (the newest one); used by Reinvite and Remove Platform User."
+  },
+  {
+   "key": "schoolMembershipDocsId",
+   "value": "",
+   "description": "Saved by Invite Staff; for Accept Invite (#13) and the staff access requests that come after it."
   }
  ]
 }

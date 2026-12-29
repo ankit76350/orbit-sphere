@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**Seventeen of twenty-three are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10), [change password](#e11) — [#18 am I a platform user](#e18), with the guard on `/platform/**`, [#19 add](#e19), [#20 list](#e20), [#21 remove](#e21), [#22 reinvite a platform user](#e22) and [#23 platform sign-in with the access key](#e23).** The rest are planned and are built one at a time, in
+**Eighteen of twenty-three are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10), [change password](#e11) — [#12 invite a staff member](#e12), [#18 am I a platform user](#e18), with the guard on `/platform/**`, [#19 add](#e19), [#20 list](#e20), [#21 remove](#e21), [#22 reinvite a platform user](#e22) and [#23 platform sign-in with the access key](#e23).** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -63,10 +63,10 @@ by who it is for.
 |---|---|
 | Global › Identity › Sign up | #1 to #11. Everybody signs in here, platform users and staff too |
 | Platform › Identity › Platform users | #18 to #22 |
-| School › Identity › Staff access | #12 to #17, planned: a page that lists them and calls nothing yet |
+| School › Identity › Staff access | #12 invite a staff member (2026-12-28). #13 to #17 are planned and listed there |
 
-In Postman the same split is two folders: `Identity / Sign in` (#1 to #11) and
-`Identity / Platform users` (#18 to #22).
+In Postman the same split is three folders: `Identity / Sign in` (#1 to #11),
+`Identity / Platform users` (#18 to #22) and `Identity / Staff access` (#12).
 
 ---
 
@@ -123,7 +123,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
-| <a id="t12"></a>#12 — planned | [`POST /schools/current/staff/{staffId}/user-account`](#e12) | **Invite a staff member** and choose their roles. A code that works for 7 days goes to their email. | [`staff`](../../models/people/staff/Staff.java), [`roles`](../../models/identity/Role.java), [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
+| <a id="t12"></a>#12 — **built** | [`POST /schools/current/staff/{staffId}/user-account`](#e12) | **Invite a staff member** and choose their roles. A code that works for 7 days goes to their email. Sent again for somebody still invited. | [`staff`](../../models/people/staff/Staff.java), [`roles`](../../models/identity/Role.java), [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t13"></a>#13 — planned | [`POST /auth/accept-invite`](#e13) | **Accept an invite** with the code. A new person chooses a password; somebody who already has a login uses their own. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t14"></a>#14 — planned | [`POST /schools/current/memberships/{membershipId}/password-code`](#e14) | **A reset code for somebody with no email**, shown once to the admin to pass on. They use it with [#10](#e10). | [`school_memberships`](../../models/identity/SchoolMembership.java), [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t15"></a>#15 — planned | [`GET /schools/current/memberships?status=&roleKey=`](#e15) | **Who can use this school**, with their roles and status. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`user_accounts`](../../models/identity/UserAccount.java) |
@@ -151,7 +151,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1–#7 built | done |
 | **2** | The owner sets up their school, starts a trial and has full access | #8 built | done |
 | **3** | Forgot and change password | #9, #10, #11 built | done |
-| **4** | Staff join by invite, and the admin manages access | #12–#17 | |
+| **4** | Staff join by invite, and the admin manages access | #12–#17 | #12 built 2026-12-28 |
 | **5** | Every school endpoint needs a sign-in | no new endpoint: the school endpoints start checking the session the way [#5](#e5) does. The development door `/local-user` was deleted on 2026-12-27, so the sign-in cookie is already the only way to a school | |
 | **6** | Platform users, and `/platform/**` guarded | #18 to #22 built (done early, 2026-12-23) | done |
 
@@ -400,18 +400,25 @@ they are built.
 | 403 | `ACCOUNT_NOT_ACTIVE` | The account is `SUSPENDED` or `DISABLED`. |
 | 403 | `MEMBERSHIP_NOT_ACTIVE` | [#17](#e17) to a school where they are not `ACTIVE`. |
 | 403 | `NOT_ALLOWED` | [#12](#e12) and [#14](#e14) to [#16](#e16) by somebody without `SCHOOL_ADMIN`. |
+| 400 | `ROLE_NOT_FOUND` | [#12](#e12) with a role key that is not an active role of the school. |
+| 400 | `STAFF_HAS_NO_EMAIL_OR_PHONE` | [#12](#e12) for a staff record with neither. |
+| 404 | `STAFF_NOT_FOUND` | [#12](#e12) with a staff id that is not in this school. |
 | 409 | `LOGIN_TAKEN` | Sign-up with an email or phone a finished account has. |
 | 409 | `CONCURRENT_MODIFICATION` | Two changes at the same moment. Try again. |
 | 409 | `ACCOUNT_LOCKED` | Five wrong passwords. The message says when it opens again. |
 | 409 | `SCHOOL_ALREADY_SET_UP` | [#8](#e8) by an account that already belongs to a school. |
 | 409 | `SUBDOMAIN_TAKEN` | [#8](#e8) with a subdomain another school has. |
 | 409 | `TRIAL_PLAN_NOT_SET` | [#8](#e8) while the server has no trial plan. |
-| 409 | `ALREADY_HAS_LOGIN` | [#12](#e12) for somebody who already has one here. |
+| 409 | `ALREADY_HAS_LOGIN` | [#12](#e12) for somebody who already joined here (`ACTIVE`, `SUSPENDED` or `ENDED`). |
+| 409 | `EMAIL_AND_PHONE_ON_TWO_LOGINS` | [#12](#e12): the staff record's email and phone belong to two different logins. |
+| 409 | `LOGIN_USED_BY_OTHER_STAFF` | [#12](#e12): that login is already another staff member of this school. |
+| 409 | `LOGIN_NOT_ACTIVE` | [#12](#e12): their login was turned off by the platform. |
+| 409 | `NO_WAY_TO_SEND_CODE` | [#12](#e12): no email, and the login is used by another school, so the code cannot be shown. |
 | 409 | `CODE_GOES_TO_EMAIL` | [#14](#e14) for somebody who has an email. |
 | 409 | `BELONGS_TO_ANOTHER_SCHOOL` | [#14](#e14) for somebody with another school. |
 | 409 | `LAST_ADMIN` | [#16](#e16) on the only person who can manage access. |
 | 409 | `ACCOUNT_OWNER_PROTECTED` | [#16](#e16), a role change or a staff delete on the school's account owner. |
-| 429 | `CODE_REQUESTED_TOO_OFTEN` | [#1](#e1), [#3](#e3): a new code within a minute of the last, or a sixth in an hour. The message says how long to wait. |
+| 429 | `CODE_REQUESTED_TOO_OFTEN` | [#1](#e1), [#3](#e3), [#12](#e12) sent again: a new code within a minute of the last, or a sixth in an hour. The message says how long to wait. |
 | 400 | `PURPOSE_NOT_ALLOWED` | [#3](#e3) asked for an `INVITE` code. |
 
 ## Sign up and sign in  ·  #1–#7
@@ -1183,13 +1190,15 @@ account. There are no automated tests.
 ## Staff access  ·  #12–#17
 
 <a id="e12"></a>
-**[#12](#t12) · `POST /schools/current/staff/{staffId}/user-account`** — planned
+**[#12](#t12) · `POST /schools/current/staff/{staffId}/user-account`** — built 2026-12-28
 
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *reads*: the caller's session, open, and the membership it has open
+- [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: the caller's, which must be `ACTIVE` with `SCHOOL_ADMIN`; the staff member's, if they have one; every school of the login the invite joins
 - [`staff`](../../models/people/staff/Staff.java) — *reads*: `fullName`, `emailAddress`, `phoneNumber`
 - [`roles`](../../models/identity/Role.java) — *reads*: every `roleKey` must be an active role of this school
-- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: does this email or phone already have a login; *insert*: one with `status` = `INVITED` when it does not
-- [`school_memberships`](../../models/identity/SchoolMembership.java) — *insert*: `personType` = `STAFF`, `personDocsId`, `roleKeys`, `status` = `INVITED`
-- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *insert*: `purpose` = `INVITE`, `schoolMembershipDocsId`, `codeHash`, `expiresAt`
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: does this email or phone already have a login; *insert*: one with `status` = `INVITED` and no password when it does not
+- [`school_memberships`](../../models/identity/SchoolMembership.java) — *insert*: `personType` = `STAFF`, `personDocsId`, `roleKeys`, `status` = `INVITED`; *update* `roleKeys` when sent again
+- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *insert*: `purpose` = `INVITE`, `schoolMembershipDocsId`, `codeHash`, `expiresAt`; *update* with a new code when sent again
 
 ### Request and response
 
@@ -1200,7 +1209,7 @@ account. There are no automated tests.
 Path:  {staffId}
 
 {
-  "roleKeys": ["TEACHER"]   // REQUIRED
+  "roleKeys": ["TEACHER"]   // REQUIRED, at least one
 }
 </pre></td>
 <td><pre>
@@ -1208,14 +1217,18 @@ Path:  {staffId}
 
 {
   "schoolMembershipDocsId": "67b11223dc3f7d0099887766",
+  "userAccountDocsId": "67b11223dc3f7d0011223344",
+  "staffDocsId": "67aa15d9dc3f7d0044444444",
+  "fullName": "Priya Nair",
   "status": "INVITED",
-  "inviteExpiresAt": "2026-12-24T11:06:56Z",
+  "roleKeys": ["TEACHER"],
+  "hadLoginAlready": false,
+  "sentAgain": false,
+  "inviteExpiresAt": "2027-01-04T13:28:16Z",
   "emailed": true,
-  "inviteCode": null
+  "inviteCode": null,
+  "nextStep": "We emailed priya@school.in a 6-digit code..."
 }
-
-409 ALREADY_HAS_LOGIN — this person already has one
-403 NOT_ALLOWED       — not a SCHOOL_ADMIN
 </pre></td>
 </tr>
 </table>
@@ -1224,9 +1237,36 @@ Path:  {staffId}
 
 | Field | Required | What it accepts, and what its absence means |
 |---|---|---|
-| `roleKeys` | **yes** | What they may do in this school. The email and phone are not asked: they come from the Staff record. |
+| `roleKeys` | **yes** | What they may do in this school, at least one. Each must be an active role of this school (a new school has `SCHOOL_ADMIN`, `TEACHER` and `GUARDIAN`). Repeats are dropped. The email and phone are not asked: they come from the Staff record. |
 
-**`inviteCode` is filled in only when there is no email and no other school.** In every other case the admin never sees the code.
+**What it checks, in order**
+
+1. **The school is live and paying**, the same two gates as every staff write (in the controller).
+2. **An open sign-in**, checked against the saved session as [#5](#e5) does → `401 NOT_SIGNED_IN`.
+3. **The caller is an active `SCHOOL_ADMIN` of this school**, read from the membership the session has open → `403 NOT_ALLOWED`.
+4. **The staff member is in this school** → `404 STAFF_NOT_FOUND`. **The roles are active roles here** → `400 ROLE_NOT_FOUND`, and the message lists the school's roles.
+5. **They have not joined already.** A membership that is `ACTIVE`, `SUSPENDED` or `ENDED` → `409 ALREADY_HAS_LOGIN`. That covers inviting yourself. One that is still `INVITED` is **sent again**: a new code, the roles replaced, `sentAgain` = true. Within a minute of the last code, or a sixth in an hour → `429 CODE_REQUESTED_TOO_OFTEN`.
+6. **Which login the invite joins.** The staff record's email or phone may already have an Orbit Sphere login (a teacher at two schools, or a parent here). Then the invite joins it, `hadLoginAlready` = true, and at [#13](#e13) they accept with **their own** password: the school never changes it. If the email and the phone belong to two different logins → `409 EMAIL_AND_PHONE_ON_TWO_LOGINS`. If that login is already another staff member of this school → `409 LOGIN_USED_BY_OTHER_STAFF`. If it was turned off → `409 LOGIN_NOT_ACTIVE`. With no login, a new one is made: `INVITED`, the staff record's name, email and phone, **no password**. A staff record with no email and no phone → `400 STAFF_HAS_NO_EMAIL_OR_PHONE`.
+7. **Where the code goes.** The login's own email, else the staff record's. With neither, `inviteCode` shows it to the admin, once, **only when the login is in no other school**; otherwise → `409 NO_WAY_TO_SEND_CODE`, because one school's admin could then get into another school. (Staff made with people #1 always have an email, so this only happens when one was removed.)
+8. **Saved together** (`@Transactional`): the login, the membership and the code. The email is sent last.
+
+**The email** says who invited them, to which school, as what, the code and until when it works
+(a readable date in the school's time zone), and whether to choose a password or use their own.
+Sent again, it adds that the old code no longer works. With `app.mail.enabled=false` it is written to
+the server log; `emailed` is then false.
+
+**Signing up over an invite is refused.** [#1](#e1) with an email that has an `INVITED` login answers
+`409 LOGIN_TAKEN`, telling them to use the code from the invite. Sign-in ([#4](#e4)) refuses an `INVITED`
+login with `401 INVALID_CREDENTIALS`, since it has no password yet.
+
+**Tests.** 15 cases were run on 2026-12-28 against a copy of the app on a scratch database (dropped
+afterwards; the real counts were the same before and after): not signed in, no roles, an unknown role,
+an unknown staff id, a new invite (a new `INVITED` login with no password, one code, the code in the log),
+the same again at once (429), the owner inviting themself (409), a staff member whose email already had a
+login (joins it, `hadLoginAlready` true), sign-up over the invite (409), a caller without `SCHOOL_ADMIN`
+(403), sent again after a minute (roles replaced, still one code row, "no longer works" in the email), a
+staff member with no email (`inviteCode` shown, not in the log), email and phone on two logins (409),
+the login of another staff member (409), and no password in the log. There are no automated tests.
 
 <a id="e13"></a>
 **[#13](#t13) · `POST /auth/accept-invite`** — planned
