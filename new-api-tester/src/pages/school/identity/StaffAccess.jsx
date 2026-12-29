@@ -4,13 +4,13 @@ import EndpointTag from '../../../components/EndpointTag.jsx'
 import { Button, Card, Field, Input } from '../../../components/ui/Kit.jsx'
 
 /**
- * School / Identity: who can use this school. #12 invites a staff member; #13 to #17 are planned.
+ * School / Identity: who can use this school. #12 invites a staff member, #13 accepts the invite;
+ * #14 to #17 are planned.
  *
  * Needs a school admin signed in, with their school open: sign in on Global / Identity with the
  * account that set up the school. Nothing is disabled, so the 400, 401 and 403 can be tried too.
  */
 const PLANNED = [
-  ['#13', 'POST /auth/accept-invite', 'The staff person accepts the invite with the code.'],
   ['#14', 'POST /schools/current/memberships/{membershipId}/password-code', 'A reset code for somebody with no email, shown once to the admin.'],
   ['#15', 'GET /schools/current/memberships', 'Who can use this school, with their roles and status.'],
   ['#16', 'POST /schools/current/memberships/{membershipId}/suspend · resume · end', 'Stop, restart or finish somebody\'s use of this school.'],
@@ -26,6 +26,8 @@ export default function StaffAccess() {
       </div>
 
       <InviteStaff />
+
+      <AcceptInvite />
 
       <Card title="Planned" description="Nothing here calls the backend yet.">
         <div className="table-scroll">
@@ -182,6 +184,103 @@ function InviteStaff() {
           <EndpointTag id="list-staff" name="List staff" />
           <span className="toolbar-spacer" />
           <Button look="primary" type="submit" busy={sending}>Send invite</Button>
+        </div>
+      </form>
+    </Card>
+  )
+}
+
+/* ------------------------------------------------------------ #13 accept an invite */
+
+/**
+ * Accept an invite, as the invited staff member. Needs no sign-in: it signs this browser in as them,
+ * with the school open, so the admin's cookies are replaced. Sign in as the admin again afterwards
+ * to carry on inviting.
+ */
+const EMPTY_ACCEPT = { login: '', code: '', password: '' }
+
+function AcceptInvite() {
+  const { call } = useApi()
+  const [form, setForm] = useState(EMPTY_ACCEPT)
+  const [errors, setErrors] = useState({})
+  const [answer, setAnswer] = useState(null)
+  const [sending, setSending] = useState(false)
+
+  const set = (key) => (event) => setForm({ ...form, [key]: event.target.value })
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setErrors({})
+    setAnswer(null)
+    setSending(true)
+    const body = Object.fromEntries(Object.entries(form).filter(([, value]) => value !== ''))
+    const result = await call('accept-invite', { label: 'Accept an invite', body })
+    setSending(false)
+
+    const fieldErrors = result.bodyJson?.fieldErrors
+    if (fieldErrors) {
+      setErrors(Object.fromEntries(
+        Object.entries(fieldErrors).map(([field, messages]) => [field, [].concat(messages)[0]]),
+      ))
+      return
+    }
+    if (!result.ok) {
+      setAnswer({ ok: false, title: result.bodyJson?.code || 'No answer', sections: [['Refusal', result.bodyJson?.message || 'Nothing came back. Is the backend running on 3456?']] })
+      return
+    }
+    const b = result.bodyJson
+    const open = b.current
+    setForm(EMPTY_ACCEPT)
+    // One section per collection the answer comes from: the login, then the membership now open.
+    setAnswer({
+      ok: true,
+      title: `Joined · ${b.fullName}`,
+      sections: [
+        ['Login', `${b.fullName}\n${b.emailAddress || '(no email)'}\nuserAccountDocsId ${b.userAccountDocsId}`],
+        ['Membership now open', open
+          ? `${open.schoolName} (${open.subdomain})\nStatus ${open.status}\nRoles ${(open.roleKeys || []).join(', ')}\nschoolMembershipDocsId ${open.schoolMembershipDocsId}`
+          : '(none)'],
+        ['This browser', 'Signed in as this staff member, with the school open. Choose it in the School picker at the top to use the school pages as them.'],
+      ],
+    })
+  }
+
+  return (
+    <Card
+      title="Accept an invite"
+      description="As the invited person: the email or phone the school invited, the code, and a password. This signs this browser in as them."
+      action={<EndpointTag id="accept-invite" name="Accept an invite" look="primary" />}
+    >
+      <form className="stack" onSubmit={submit} noValidate>
+        <div className="field-grid">
+          <Field label="Email or phone" required hint="The one on their staff record." error={errors.login}>
+            <Input value={form.login} error={errors.login} onChange={set('login')} />
+          </Field>
+          <Field label="Code" required hint="The 6 digits from the invite. In the server log while email is off." error={errors.code}>
+            <Input value={form.code} error={errors.code} onChange={set('code')} inputMode="numeric" />
+          </Field>
+          <Field label="Password" required hint="A new one for a new login; their own if they already had one." error={errors.password}>
+            <Input type="password" value={form.password} error={errors.password} onChange={set('password')} autoComplete="new-password" />
+          </Field>
+        </div>
+
+        {answer ? (
+          <div className="resp" role="status">
+            <div className="resp-head">
+              <span className="resp-status" data-ok={answer.ok}>{answer.title}</span>
+            </div>
+            {answer.sections.map(([heading, text]) => (
+              <div key={heading}>
+                <p className="muted">{heading}</p>
+                <pre className="resp-body">{text}</pre>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="toolbar">
+          <span className="toolbar-spacer" />
+          <Button look="primary" type="submit" busy={sending}>Accept invite</Button>
         </div>
       </form>
     </Card>

@@ -20045,6 +20045,62 @@ Accepting the invite is #13, not built yet.
           body: { roleKeys: [] } },
       ],
     },
+    {
+      id: "accept-invite",
+      name: "Accept Invite",
+      method: "POST",
+      path: "/auth/accept-invite",
+      status: 'live',
+      summary: "Accept a school's invite with the code, and sign in to that school.",
+      schoolSurface: false,
+      docs: `**POST** \`/auth/accept-invite\` — endpoint #13 of the identity plan.
+
+**The invited staff member joins the school.** They send the email or phone the school invited, the
+6-digit code from the invite, and a password:
+
+- **A new login** (Invite Staff said \`hadLoginAlready\` false): the password they choose. The login
+  becomes ACTIVE, and the email counts as proved, because the code went to it.
+- **A login they already had**: **their own** password. It is checked, with the same 5-tries lock as
+  sign in, and never changed.
+
+The membership becomes ACTIVE, this school is opened, and the two cookies are set: the answer is the
+same body as Who Am I. One login can hold invites from several schools; the code says which one.
+A wrong code is a wrong try; after five the code stops working and the school sends the invite again.
+`,
+      bodyNotes: "No cookie needed. Sets the idtoken and refreshtoken cookies, with the inviting school open.",
+      requiredFields: ["login", "code", "password"],
+      pathParams: [],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: true,
+      body: { login: "priya@school.in", code: "482913", password: "Green-Apple-77" },
+      successStatus: 200,
+      successNote: "Who they are, with the school open. The cookies are set.",
+      responseFields: ["userAccountDocsId", "fullName", "emailAddress", "current", "memberships", "needsSchoolSetup"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "login, code or password is missing." },
+        { status: 400, code: "CODE_INVALID", when: "Unknown login, wrong code, used, older than 7 days, tried five times, or the invite was withdrawn. One answer for all." },
+        { status: 400, code: "PASSWORD_TOO_WEAK", when: "A new login, and the password is under 8 characters or is the email or phone." },
+        { status: 401, code: "INVALID_CREDENTIALS", when: "A login they already had, and the password is not their own." },
+        { status: 403, code: "ACCOUNT_NOT_ACTIVE", when: "Their login was turned off by the platform." },
+        { status: 409, code: "ACCOUNT_LOCKED", when: "Five wrong passwords in a row, here or at sign in." },
+      ],
+      examples: [
+        { id: "01", name: "A NEW LOGIN", expect: "200 OK",
+          notes: `The code from the invite email (in the server log while email is off), and a new password.`,
+          body: { login: "priya@school.in", code: "482913", password: "Green-Apple-77" } },
+        { id: "02", name: "A LOGIN THEY ALREADY HAD", expect: "200 OK",
+          notes: `Their own password. A new one is refused with 401 INVALID_CREDENTIALS.`,
+          body: { login: "ravi@gmail.com", code: "482913", password: "their-own-password" } },
+        { id: "03", name: "BY PHONE", expect: "200 OK",
+          notes: `The phone on the staff record works as the login too.`,
+          body: { login: "9876501234", code: "482913", password: "Green-Apple-77" } },
+        { id: "04", name: "A WRONG CODE", expect: "400 CODE_INVALID",
+          notes: `Counts as a wrong try. After five the code stops working.`,
+          body: { login: "priya@school.in", code: "000000", password: "Green-Apple-77" } },
+      ],
+    },
   ],
 };
 

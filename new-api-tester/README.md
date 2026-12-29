@@ -77,7 +77,7 @@ endpoint that must not leak next to the one it must not leak from.
 |---|---|---|
 | Global › Identity › Sign up | identity #1 to #11: sign up, enter the code, send a new code, sign in, who am I, sign out, stay signed in, set up the school, forgot, reset and change password | 11 |
 | Platform › Identity › Platform users | identity #18 to #22: am I a platform user, add, list, reinvite and remove platform users | 5 |
-| School › Identity › Staff access | identity #12 invite a staff member (it can load the staff list to pick one); #13 to #17 are listed as planned | 1 |
+| School › Identity › Staff access | identity #12 invite a staff member (it can load the staff list to pick one), #13 accept an invite; #14 to #17 are listed as planned | 2 |
 
 Who am I and sign-in are on Global only, not repeated on School: everybody uses the same ones, and
 Who am I already lists every school the person belongs to.
@@ -100,7 +100,7 @@ telling the two screens apart.
 | Platform | Core | Schools | 8 |
 | Platform | Plans | Plan catalogue, Subscriptions | 12 |
 | School | Core | Profile, Academic years | 23 |
-| School | Identity | Staff access | 1 |
+| School | Identity | Staff access | 2 |
 | School | Plans | Subscription | 2 |
 
 The rows below Identity are the first ones built and have not been recounted since; that early
@@ -176,7 +176,7 @@ They live at `src/pages/{surface}/{module}/`, so a file's path says which caller
 src/pages/
   global/identity/SignUp.jsx           ← built: 11 (identity #1 to #11)
   platform/identity/PlatformUsers.jsx  ← built: 5 (identity #18 to #22)
-  school/identity/StaffAccess.jsx      ← identity #12 invite a staff member; #13 to #17 planned
+  school/identity/StaffAccess.jsx      ← identity #12 invite a staff member, #13 accept an invite; #14 to #17 planned
   platform/core/Schools.jsx            ← built: 3 endpoints
   platform/core/SchoolDetail.jsx       ← built: 5
   platform/plans/Catalogue.jsx         ← built: 2

@@ -75,6 +75,7 @@ public class AuthServiceUtils {
      * other country has to be given with its "+" code, so we never guess one. Blank gives null.
      *
      * Used by:
+     * - acceptInvite()
      * - resetPassword()
      * - signIn()
      */
@@ -108,6 +109,7 @@ public class AuthServiceUtils {
      * <p>The message never repeats the password.
      *
      * Used by:
+     * - acceptInvite()
      * - addPlatformUser()
      * - changePassword()
      * - reinvitePlatformUser()
@@ -210,6 +212,7 @@ public class AuthServiceUtils {
      * Whether a waiting code can still be tried: not past its end time, and under five wrong tries.
      *
      * Used by:
+     * - acceptInvite()
      * - resetPassword()
      * - verifyEmail()
      */
@@ -225,6 +228,7 @@ public class AuthServiceUtils {
      * nothing away.
      *
      * Used by:
+     * - acceptInvite()
      * - resetPassword()
      * - verifyEmail()
      */
@@ -239,6 +243,7 @@ public class AuthServiceUtils {
      * is saved.
      *
      * Used by:
+     * - acceptInvite()
      * - refresh()
      * - resetPassword()
      * - signIn()
@@ -257,6 +262,7 @@ public class AuthServiceUtils {
      * nobody can try them all.
      *
      * Used by:
+     * - acceptInvite()
      * - refresh()
      * - resetPassword()
      * - signIn()
@@ -285,6 +291,7 @@ public class AuthServiceUtils {
      * @param openMembershipDocsId the membership open in this session, or null
      *
      * Used by:
+     * - acceptInvite()
      * - me()
      * - setupSchool()
      * - signIn()

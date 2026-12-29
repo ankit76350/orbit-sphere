@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**Eighteen of twenty-three are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10), [change password](#e11) — [#12 invite a staff member](#e12), [#18 am I a platform user](#e18), with the guard on `/platform/**`, [#19 add](#e19), [#20 list](#e20), [#21 remove](#e21), [#22 reinvite a platform user](#e22) and [#23 platform sign-in with the access key](#e23).** The rest are planned and are built one at a time, in
+**Nineteen of twenty-three are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10), [change password](#e11) — [#12 invite a staff member](#e12), [#13 accept an invite](#e13), [#18 am I a platform user](#e18), with the guard on `/platform/**`, [#19 add](#e19), [#20 list](#e20), [#21 remove](#e21), [#22 reinvite a platform user](#e22) and [#23 platform sign-in with the access key](#e23).** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -63,10 +63,10 @@ by who it is for.
 |---|---|
 | Global › Identity › Sign up | #1 to #11. Everybody signs in here, platform users and staff too |
 | Platform › Identity › Platform users | #18 to #22 |
-| School › Identity › Staff access | #12 invite a staff member (2026-12-28). #13 to #17 are planned and listed there |
+| School › Identity › Staff access | #12 invite a staff member (2026-12-28), #13 accept an invite (2026-12-29). #14 to #17 are planned and listed there |
 
 In Postman the same split is three folders: `Identity / Sign in` (#1 to #11),
-`Identity / Platform users` (#18 to #22) and `Identity / Staff access` (#12).
+`Identity / Platform users` (#18 to #22) and `Identity / Staff access` (#12 and #13).
 
 ---
 
@@ -124,7 +124,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
 | <a id="t12"></a>#12 — **built** | [`POST /schools/current/staff/{staffId}/user-account`](#e12) | **Invite a staff member** and choose their roles. A code that works for 7 days goes to their email. Sent again for somebody still invited. | [`staff`](../../models/people/staff/Staff.java), [`roles`](../../models/identity/Role.java), [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
-| <a id="t13"></a>#13 — planned | [`POST /auth/accept-invite`](#e13) | **Accept an invite** with the code. A new person chooses a password; somebody who already has a login uses their own. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t13"></a>#13 — **built** | [`POST /auth/accept-invite`](#e13) | **Accept an invite** with the code. A new person chooses a password; somebody who already has a login uses their own. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t14"></a>#14 — planned | [`POST /schools/current/memberships/{membershipId}/password-code`](#e14) | **A reset code for somebody with no email**, shown once to the admin to pass on. They use it with [#10](#e10). | [`school_memberships`](../../models/identity/SchoolMembership.java), [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t15"></a>#15 — planned | [`GET /schools/current/memberships?status=&roleKey=`](#e15) | **Who can use this school**, with their roles and status. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`user_accounts`](../../models/identity/UserAccount.java) |
 | <a id="t16"></a>#16 — planned | [`POST /schools/current/memberships/{membershipId}/suspend`](#e16)<br>[`POST /schools/current/memberships/{membershipId}/resume`](#e16)<br>[`POST /schools/current/memberships/{membershipId}/end`](#e16) | **Stop, restart or finish** somebody's use of **this** school. Their other schools are not touched. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
@@ -151,7 +151,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1–#7 built | done |
 | **2** | The owner sets up their school, starts a trial and has full access | #8 built | done |
 | **3** | Forgot and change password | #9, #10, #11 built | done |
-| **4** | Staff join by invite, and the admin manages access | #12–#17 | #12 built 2026-12-28 |
+| **4** | Staff join by invite, and the admin manages access | #12–#17 | #12 built 2026-12-28, #13 built 2026-12-29 |
 | **5** | Every school endpoint needs a sign-in | no new endpoint: the school endpoints start checking the session the way [#5](#e5) does. The development door `/local-user` was deleted on 2026-12-27, so the sign-in cookie is already the only way to a school | |
 | **6** | Platform users, and `/platform/**` guarded | #18 to #22 built (done early, 2026-12-23) | done |
 
@@ -391,7 +391,7 @@ they are built.
 | 400 | `PHONE_NUMBER_INVALID` | Not digits only, or for `+91` not 10 digits starting 6 to 9. Sign-in: no @, and not a phone. |
 | 400 | `PASSWORD_TOO_WEAK` | Under 8 characters, or the same as the email or phone. |
 | 400 | `PASSWORD_TOO_LONG` | Over 72 bytes, which is all BCrypt reads. |
-| 400 | `CODE_INVALID` | Wrong, used, expired, made for something else, or out of tries. |
+| 400 | `CODE_INVALID` | Wrong, used, expired, made for something else, or out of tries. At [#13](#e13) also an unknown login, or an invite the school withdrew. |
 | 401 | `INVALID_CREDENTIALS` | Unknown email or phone, or wrong password. |
 | 401 | `NOT_SIGNED_IN` | No sign-in where one is needed, or it has ended. |
 | 400 | `ID_TOKEN_INVALID` `ID_TOKEN_EXPIRED` | The `idtoken` cookie was edited, or is older than 15 minutes. |
@@ -1269,13 +1269,14 @@ staff member with no email (`inviteCode` shown, not in the log), email and phone
 the login of another staff member (409), and no password in the log. There are no automated tests.
 
 <a id="e13"></a>
-**[#13](#t13) · `POST /auth/accept-invite`** — planned
+**[#13](#t13) · `POST /auth/accept-invite`** — built 2026-12-29
 
-- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `normalizedEmail` or `normalizedPhone`, `status`, `passwordHash`
-- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *reads*: `codeHash`, `expiresAt`, `wrongTries`; *deleted* once used
-- [`user_accounts`](../../models/identity/UserAccount.java) — *updates*, for a new login: `passwordHash`, `passwordChangedAt`, `status` = `ACTIVE`, and `emailVerifiedAt` when the code was emailed
-- [`school_memberships`](../../models/identity/SchoolMembership.java) — *updates*: `status` = `ACTIVE`, `joinedAt`, `lastUsedAt`
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: by `normalizedEmail` or `normalizedPhone`; `status`, `passwordHash`, the lock
+- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *reads*: every waiting `INVITE` code of that login; *updates* `wrongTries` on a wrong code; *deleted* once used
+- [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: the one the code names, which must still be `INVITED`; *updates*: `status` = `ACTIVE`, `joinedAt`, `lastUsedAt`
+- [`user_accounts`](../../models/identity/UserAccount.java) — *updates*, for a new login: `passwordHash`, `passwordChangedAt`, `status` = `ACTIVE`; for every login: `emailVerifiedAt` when it has an email and was not proved yet, `lastLoginAt`, the lock cleared
 - [`auth_sessions`](../../models/identity/AuthSession.java) — *insert*: a session with this school open
+- [`schools`](../../models/core/School.java) — *reads*: the names of their schools, for the answer
 
 ### Request and response
 
@@ -1290,13 +1291,16 @@ the login of another staff member (409), and no password in the log. There are n
 }
 </pre></td>
 <td><pre>
-200 OK — the same body as #5
+200 OK — the same body as #5, with "current"
+the inviting school.
 Sets the idtoken and refreshtoken cookies.
 
 400 CODE_INVALID
 400 PASSWORD_TOO_WEAK   — a new login
-401 INVALID_CREDENTIALS — an existing login, wrong
-                          password
+401 INVALID_CREDENTIALS — a login they already had,
+                          not their own password
+403 ACCOUNT_NOT_ACTIVE
+409 ACCOUNT_LOCKED
 </pre></td>
 </tr>
 </table>
@@ -1305,9 +1309,37 @@ Sets the idtoken and refreshtoken cookies.
 
 | Field | Required | What it accepts, and what its absence means |
 |---|---|---|
-| `login` | **yes** | The email or phone the school invited. |
+| `login` | **yes** | The email or phone the school invited. With no @ it is read as a phone, as at [#4](#e4). |
 | `code` | **yes** | From the invite. |
 | `password` | **yes** | A **new** one for a new login. **Their own** for somebody who already has one, so an invite can never change it. |
+
+**What it does, in order**
+
+1. **Finds the login and its waiting invites.** One login can hold one invite per school, so the code is
+   compared with each of them; the one it matches says which school. An unknown login, a wrong code, a
+   used one, one older than 7 days or one tried five times all get the same `400 CODE_INVALID`. **A
+   wrong code is a wrong try on every waiting invite of that login**, since nothing says which school
+   it was meant for.
+2. **The invite must still be waiting.** If the school withdrew it (the membership is no longer
+   `INVITED`), the code is deleted and the answer is the same `CODE_INVALID`.
+3. **The password.** A turned-off login → `403 ACCOUNT_NOT_ACTIVE`. **A login they already had
+   (`ACTIVE`)**: their own password, with the same lock as [#4](#e4): a wrong one → `401
+   INVALID_CREDENTIALS` (the code stays usable), the fifth in a row → `409 ACCOUNT_LOCKED`. **A new login
+   (`INVITED`, or a sign-up that was never finished)**: the password they choose, with the sign-up rules
+   → `400 PASSWORD_TOO_WEAK`; it becomes `ACTIVE`.
+4. **The email is proved** when the login has one, because that is where the code went.
+5. **The membership becomes `ACTIVE`**, with `joinedAt` and `lastUsedAt`. The code is deleted.
+6. **Signs them in with this school open**, exactly as [#4](#e4) does after a good password, so every
+   `/schools/current` endpoint works at once.
+
+**Tests.** 12 cases were run on 2026-12-29 against a copy of the app on a scratch database (dropped
+afterwards; the real counts were the same before and after): empty, an unknown login, a wrong code (one
+wrong try saved), a weak password, a new login accepting (ACTIVE, email proved, membership ACTIVE, code
+gone, cookies set, who-am-I and the school's staff list working), the same code again, signing in with
+the new password, an existing login with a new password (401, the count went up, the code kept), the
+same with their own password (200, and their password unchanged), accepting by phone, the right code
+after five wrong ones (refused), and a withdrawn invite (refused, code deleted). No password was written
+to the log. There are no automated tests.
 
 <a id="e14"></a>
 **[#14](#t14) · `POST /schools/current/memberships/{membershipId}/password-code`** — planned

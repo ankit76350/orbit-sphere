@@ -698,6 +698,45 @@
         },
         "description": "Identity #12 — invite a staff member to use the school, with their roles. A 6-digit code that works for 7 days goes to their email. Only a SCHOOL_ADMIN of the open school."
        }
+      },
+      {
+       "name": "Accept Invite",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "pm.test('the inviting school is open and joined', () => pm.expect(pm.response.json().current.status).to.eql('ACTIVE'));"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"login\": \"priya@school.in\",\n  \"code\": \"482913\",\n  \"password\": \"Green-Apple-77\"\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /auth/accept-invite\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//\n//  Run Invite Staff first (as the admin), then copy the 6-digit code from\n//  the server log (email is off in development). No cookie is needed: this\n//  signs Postman in as the invited person, with the school open, so run\n//  Sign In as the admin again before inviting anybody else.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n// 01  A NEW LOGIN                                      -> 200 OK\n//     Invite Staff said hadLoginAlready false: the password is a new one\n//     they choose. current is the inviting school, status ACTIVE.\n//\n// ---------------------------------------------------------------------------\n// 02  A LOGIN THEY ALREADY HAD, WITH A NEW PASSWORD    -> 401 INVALID_CREDENTIALS\n//     Invite Staff said hadLoginAlready true: they must use their OWN\n//     password, which is never changed. A wrong one counts towards the lock.\n//\n// ---------------------------------------------------------------------------\n// 03  BY PHONE                                         -> 200 OK\n// {\n//   \"login\": \"9876501234\",\n//   \"code\": \"482913\",\n//   \"password\": \"Green-Apple-77\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 04  A WRONG CODE                                     -> 400 CODE_INVALID\n//     A wrong try. After five, even the right code is refused.\n// {\n//   \"login\": \"priya@school.in\",\n//   \"code\": \"000000\",\n//   \"password\": \"Green-Apple-77\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 05  THE SAME CODE TWICE                              -> 400 CODE_INVALID\n//     A code works once.\n//\n// ---------------------------------------------------------------------------\n// 06  A WEAK PASSWORD, NEW LOGIN                       -> 400 PASSWORD_TOO_WEAK\n// {\n//   \"login\": \"priya@school.in\",\n//   \"code\": \"482913\",\n//   \"password\": \"abc\"\n// }\n//\n// ---------------------------------------------------------------------------\n// 07  EMPTY                                            -> 400 VALIDATION_FAILED\n// {}\n//"
+        },
+        "url": {
+         "raw": "{{baseUrl}}/auth/accept-invite",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "auth",
+          "accept-invite"
+         ]
+        },
+        "description": "Identity #13 — accept a school's invite with the code, and sign in to that school. A new login chooses its password; a login they already had uses its own."
+       }
       }
      ]
     }

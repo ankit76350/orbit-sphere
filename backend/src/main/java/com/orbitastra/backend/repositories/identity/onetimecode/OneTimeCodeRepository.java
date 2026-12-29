@@ -1,5 +1,6 @@
 package com.orbitastra.backend.repositories.identity.onetimecode;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.mongodb.repository.MongoRepository;
@@ -22,4 +23,7 @@ public interface OneTimeCodeRepository extends MongoRepository<OneTimeCode, Stri
     /** The waiting invite code of one account for one membership: an account can have one per school. */
     Optional<OneTimeCode> findByUserAccountDocsIdAndPurposeAndSchoolMembershipDocsId(
             String userAccountDocsId, OneTimeCodePurpose purpose, String schoolMembershipDocsId);
+
+    /** Every waiting code of one account for one purpose. For INVITE: one per school that invited them. */
+    List<OneTimeCode> findAllByUserAccountDocsIdAndPurpose(String userAccountDocsId, OneTimeCodePurpose purpose);
 }

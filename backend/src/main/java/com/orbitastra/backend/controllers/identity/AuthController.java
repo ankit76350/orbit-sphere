@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.orbitastra.backend.common.current.IdTokenCookie;
 import com.orbitastra.backend.controllers.identity.utils.SignInCookies;
+import com.orbitastra.backend.dto.identity.auth.request.AcceptInviteRequest;
 import com.orbitastra.backend.dto.identity.auth.request.ChangePasswordRequest;
 import com.orbitastra.backend.dto.identity.auth.request.ForgotPasswordRequest;
 import com.orbitastra.backend.dto.identity.auth.request.ResendCodeRequest;
@@ -69,6 +70,18 @@ public class AuthController {
     @PostMapping("/verify-email")
     public ResponseEntity<MeResponse> verifyEmail(@Valid @RequestBody VerifyEmailRequest request, HttpServletRequest httpRequest) {
         SignedIn signedIn = authService.verifyEmail(request, httpRequest.getHeader(HttpHeaders.USER_AGENT), httpRequest.getRemoteAddr());
+        return SignInCookies.withSignInCookies(signedIn, httpRequest, signedIn.me());
+    }
+
+    /**
+     * Endpoint #13 — accept a school's invite with the code, and sign in to that school. A new login
+     * chooses its password; a login that already existed uses its own. Sets the two cookies. 400
+     * CODE_INVALID or PASSWORD_TOO_WEAK; 401 INVALID_CREDENTIALS; 403 ACCOUNT_NOT_ACTIVE; 409
+     * ACCOUNT_LOCKED.
+     */
+    @PostMapping("/accept-invite")
+    public ResponseEntity<MeResponse> acceptInvite(@Valid @RequestBody AcceptInviteRequest request, HttpServletRequest httpRequest) {
+        SignedIn signedIn = authService.acceptInvite(request, httpRequest.getHeader(HttpHeaders.USER_AGENT), httpRequest.getRemoteAddr());
         return SignInCookies.withSignInCookies(signedIn, httpRequest, signedIn.me());
     }
 

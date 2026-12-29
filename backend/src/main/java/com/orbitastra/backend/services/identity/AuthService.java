@@ -24,6 +24,7 @@ import com.orbitastra.backend.common.text.TextHelper;
 import com.orbitastra.backend.common.current.CurrentSchoolResolver;
 import com.orbitastra.backend.common.current.CurrentUserResolver;
 import com.orbitastra.backend.dto.core.platform.request.SchoolCreateRequest;
+import com.orbitastra.backend.dto.identity.auth.request.AcceptInviteRequest;
 import com.orbitastra.backend.dto.identity.auth.request.ChangePasswordRequest;
 import com.orbitastra.backend.dto.identity.auth.request.ForgotPasswordRequest;
 import com.orbitastra.backend.dto.identity.auth.request.ResendCodeRequest;
@@ -858,6 +859,183 @@ public class AuthService {
         }
         MeResponse me = utils.buildMe(account, rows, schoolsById, opened == null ? null : opened.getId());
 
+        return new SignedIn(me, idToken, idTokenEnds, refreshToken, signInEnds);
+    }
+
+    /**
+     * Endpoint #13 — accept a school's invite (#12) with the code, and sign in to that school.
+     *
+     * <p>Somebody new (their login is INVITED) chooses their password here, and the login becomes
+     * ACTIVE. Somebody who already had a login types their own password, which is checked and never
+     * changed. Either way the membership becomes ACTIVE and this school is opened on this device.
+     *
+     * <p><b>One login can hold invites from several schools</b>, one code each, so the code typed is
+     * compared with every waiting invite of that login. The one it matches says which school.
+     *
+     * <p><b>{@code noRollbackFor = ApiException.class}</b>: a wrong code or password saves the wrong
+     * try and then refuses, as in #2 and #4.
+     *
+     * @param userAgent the browser's own name for itself, or null
+     * @param ipAddress where the request came from
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public SignedIn acceptInvite(AcceptInviteRequest request, String userAgent, String ipAddress) {
+
+        //! Step 1 - find the login by email, or by phone when there is no @
+        log.info("[acceptInvite] Step 1: Looking up the login and its waiting invites");
+        String login = request.login().trim();
+        // TODO: read user account
+        UserAccount account = login.contains("@")
+                ? accounts.findByNormalizedEmail(TextHelper.lowercaseOrNull(login)).orElse(null)
+                : accounts.findByNormalizedPhone(utils.normalisePhone(login)).orElse(null);
+
+        //! Step 2 - its waiting invites that can still be tried. An unknown login has none, and gets
+        //! the same refusal as a wrong code, so nothing here says whether a login exists.
+        List<OneTimeCode> invites = List.of();
+        if (account != null) {
+            // TODO: read one time codes
+            invites = codes.findAllByUserAccountDocsIdAndPurpose(account.getId(), OneTimeCodePurpose.INVITE);
+        }
+        Instant now = Instant.now();
+        List<OneTimeCode> usable = invites.stream().filter(row -> utils.codeStillUsable(row, now)).toList();
+        String codeInvalid = "That code does not work. It may be wrong, already used, more than "
+                + SchoolAccessService.INVITE_CODE_WORKS_FOR.toDays() + " days old, or tried too many "
+                + "times. Check the email or phone the school invited, or ask the school to send the "
+                + "invite again.";
+
+        //! Step 3 - the code must match one of them. A wrong code is a wrong try on every one, since
+        //! nothing says which school it was meant for.
+        OneTimeCode codeRow = usable.stream().filter(row -> utils.codeMatches(row, request.code())).findFirst().orElse(null);
+        if (codeRow == null) {
+            for (OneTimeCode row : usable) {
+                row.setWrongTries(row.getWrongTries() + 1);
+            }
+            if (!usable.isEmpty()) {
+                // TODO: update one time codes
+                codes.saveAll(usable);
+            }
+            throw ApiException.badRequest("CODE_INVALID", codeInvalid);
+        }
+
+        //! Step 4 - the invite must still be waiting, and be this login's
+        // TODO: read school membership
+        SchoolMembership membership = codeRow.getSchoolMembershipDocsId() == null ? null
+                : memberships.findById(codeRow.getSchoolMembershipDocsId()).orElse(null);
+        boolean stillWaiting = membership != null
+                && membership.getStatus() == MembershipStatus.INVITED
+                && account.getId().equals(membership.getUserAccountDocsId());
+        if (!stillWaiting) {
+            // TODO: delete one time code
+            codes.delete(codeRow);
+            throw ApiException.badRequest("CODE_INVALID", codeInvalid);
+        }
+
+        //! Step 5 - the login itself. Turned off: refused. Already had one: their own password, with the
+        //! same lock as sign-in. New (INVITED, or a sign-up never finished): the password they choose.
+        log.info("[acceptInvite] Step 2: Code right for invite {}, checking the password", membership.getId());
+        if (account.getStatus() == UserAccountStatus.SUSPENDED
+                || account.getStatus() == UserAccountStatus.DISABLED) {
+            throw ApiException.forbidden("ACCOUNT_NOT_ACTIVE",
+                    "This login has been turned off. Contact support.");
+        }
+        boolean hadLoginAlready = account.getStatus() == UserAccountStatus.ACTIVE;
+        if (hadLoginAlready) {
+            if (account.getLockedUntil() != null && now.isBefore(account.getLockedUntil())) {
+                long minutesLeft = Duration.between(now, account.getLockedUntil()).toMinutes() + 1;
+                throw ApiException.conflict("ACCOUNT_LOCKED",
+                        "Too many wrong passwords. Try again in " + minutesLeft + " minute"
+                                + (minutesLeft == 1 ? "" : "s") + ", or reset your password.");
+            }
+            if (!passwords.matches(request.password(), account.getPasswordHash())) {
+                int wrong = account.getFailedLoginCount() + 1;
+                boolean lockNow = wrong >= MOST_WRONG_PASSWORDS;
+                account.setFailedLoginCount(lockNow ? 0 : wrong);
+                account.setLockedUntil(lockNow ? now.plus(LOCKED_FOR) : null);
+                // TODO: update user account
+                accounts.save(account);
+                log.info("[acceptInvite] Wrong password {} of {} for account {}", wrong, MOST_WRONG_PASSWORDS, account.getId());
+                if (lockNow) {
+                    throw ApiException.conflict("ACCOUNT_LOCKED",
+                            "Too many wrong passwords. Try again in " + LOCKED_FOR.toMinutes()
+                                    + " minutes, or reset your password.");
+                }
+                throw ApiException.unauthorized("INVALID_CREDENTIALS",
+                        "You already have an Orbit Sphere login, so use your own password, not a new "
+                                + "one. If you forgot it, use 'Forgot password' and then accept the invite.");
+            }
+        } else {
+            utils.checkPassword(request.password(), account.getNormalizedEmail(), account.getNormalizedPhone());
+            account.setPasswordHash(passwords.encode(request.password()));
+            account.setPasswordChangedAt(now);
+            account.setStatus(UserAccountStatus.ACTIVE);
+        }
+
+        //! Step 6 - the login is usable. The code went to the login's email when it has one, so
+        //! entering it proves that email.
+        log.info("[acceptInvite] Step 3: Joining account {} to school {}", account.getId(), membership.getSchoolId());
+        if (account.getNormalizedEmail() != null && account.getEmailVerifiedAt() == null) {
+            account.setEmailVerifiedAt(now);
+        }
+        account.setFailedLoginCount(0);
+        account.setLockedUntil(null);
+        account.setLastLoginAt(now);
+        // TODO: update user account
+        accounts.save(account);
+
+        //! Step 7 - they are in the school now
+        membership.setStatus(MembershipStatus.ACTIVE);
+        membership.setJoinedAt(now);
+        membership.setLastUsedAt(now);
+        membership.setStatusChangedByDocsId(account.getId());
+        membership.setStatusChangedAt(now);
+        // TODO: update school membership
+        memberships.save(membership);
+
+        //! Step 8 - a code works once
+        // TODO: delete one time code
+        codes.delete(codeRow);
+
+        //! Step 9 - sign them in on this device, with this school open
+        String refreshToken = utils.newRefreshToken();
+        Instant signInEnds = now.plus(SIGN_IN_LASTS);
+        AuthSession session = AuthSession.builder()
+                .userAccountDocsId(account.getId())
+                .schoolId(membership.getSchoolId())
+                .schoolMembershipDocsId(membership.getId())
+                .refreshTokenHash(utils.hashRefreshToken(refreshToken))
+                .userAgent(userAgent == null || userAgent.length() <= LONGEST_USER_AGENT
+                        ? userAgent
+                        : userAgent.substring(0, LONGEST_USER_AGENT))
+                .ipAddress(ipAddress)
+                .authenticatedAt(now)
+                .lastSeenAt(now)
+                .expiresAt(signInEnds)
+                .build();
+        // TODO: insert auth session
+        AuthSession saved = sessions.save(session);
+
+        //! Step 10 - the signed idtoken, carrying the school and the staff member
+        Map<String, String> claims = new HashMap<>();
+        claims.put(ACCOUNT_CLAIM, account.getId());
+        claims.put(SESSION_CLAIM, saved.getId());
+        claims.put(CurrentSchoolResolver.SCHOOL_CLAIM, membership.getSchoolId());
+        if (membership.getPersonType() == PersonType.STAFF) {
+            claims.put(CurrentUserResolver.STAFF_CLAIM, membership.getPersonDocsId());
+        }
+        Instant idTokenEnds = now.plus(ID_TOKEN_LASTS);
+        String idToken = idTokens.sign(claims, now, idTokenEnds);
+
+        //! Step 11 - who they are, with every school they belong to
+        // TODO: read school memberships
+        List<SchoolMembership> rows = memberships.findByUserAccountDocsId(account.getId());
+        List<String> schoolIds = rows.stream().map(SchoolMembership::getSchoolId).distinct().toList();
+        // TODO: read schools
+        Map<String, School> schoolsById = schools.findAllById(schoolIds).stream()
+                .collect(Collectors.toMap(School::getId, Function.identity()));
+        MeResponse me = utils.buildMe(account, rows, schoolsById, membership.getId());
+
+        log.info("[acceptInvite] Done: account {} joined school {} ({})", account.getId(), membership.getSchoolId(),
+                hadLoginAlready ? "an existing login" : "a new login");
         return new SignedIn(me, idToken, idTokenEnds, refreshToken, signInEnds);
     }
 
