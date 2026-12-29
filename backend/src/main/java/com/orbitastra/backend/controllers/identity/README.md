@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**Nineteen of twenty-three are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10), [change password](#e11) — [#12 invite a staff member](#e12), [#13 accept an invite](#e13), [#18 am I a platform user](#e18), with the guard on `/platform/**`, [#19 add](#e19), [#20 list](#e20), [#21 remove](#e21), [#22 reinvite a platform user](#e22) and [#23 platform sign-in with the access key](#e23).** The rest are planned and are built one at a time, in
+**Twenty of twenty-three are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10), [change password](#e11) — [#12 invite a staff member](#e12), [#13 accept an invite](#e13), [#15 who can use this school](#e15), [#18 am I a platform user](#e18), with the guard on `/platform/**`, [#19 add](#e19), [#20 list](#e20), [#21 remove](#e21), [#22 reinvite a platform user](#e22) and [#23 platform sign-in with the access key](#e23).** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -63,10 +63,10 @@ by who it is for.
 |---|---|
 | Global › Identity › Sign up | #1 to #11. Everybody signs in here, platform users and staff too |
 | Platform › Identity › Platform users | #18 to #22 |
-| School › Identity › Staff access | #12 invite a staff member (2026-12-28), #13 accept an invite (2026-12-29). #14 to #17 are planned and listed there |
+| School › Identity › Staff access | #12 invite a staff member (2026-12-28), #13 accept an invite and #15 who can use this school (2026-12-29). #14, #16 and #17 are planned and listed there |
 
 In Postman the same split is three folders: `Identity / Sign in` (#1 to #11),
-`Identity / Platform users` (#18 to #22) and `Identity / Staff access` (#12 and #13).
+`Identity / Platform users` (#18 to #22) and `Identity / Staff access` (#12, #13 and #15).
 
 ---
 
@@ -126,7 +126,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | <a id="t12"></a>#12 — **built** | [`POST /schools/current/staff/{staffId}/user-account`](#e12) | **Invite a staff member** and choose their roles. A code that works for 7 days goes to their email. Sent again for somebody still invited. | [`staff`](../../models/people/staff/Staff.java), [`roles`](../../models/identity/Role.java), [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t13"></a>#13 — **built** | [`POST /auth/accept-invite`](#e13) | **Accept an invite** with the code. A new person chooses a password; somebody who already has a login uses their own. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t14"></a>#14 — planned | [`POST /schools/current/memberships/{membershipId}/password-code`](#e14) | **A reset code for somebody with no email**, shown once to the admin to pass on. They use it with [#10](#e10). | [`school_memberships`](../../models/identity/SchoolMembership.java), [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
-| <a id="t15"></a>#15 — planned | [`GET /schools/current/memberships?status=&roleKey=`](#e15) | **Who can use this school**, with their roles and status. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`user_accounts`](../../models/identity/UserAccount.java) |
+| <a id="t15"></a>#15 — **built** | [`GET /schools/current/memberships?status=&roleKey=`](#e15) | **Who can use this school**, with their roles and status. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`user_accounts`](../../models/identity/UserAccount.java) |
 | <a id="t16"></a>#16 — planned | [`POST /schools/current/memberships/{membershipId}/suspend`](#e16)<br>[`POST /schools/current/memberships/{membershipId}/resume`](#e16)<br>[`POST /schools/current/memberships/{membershipId}/end`](#e16) | **Stop, restart or finish** somebody's use of **this** school. Their other schools are not touched. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t17"></a>#17 — planned | [`POST /auth/switch-school`](#e17) | **Open another of my schools**, or my parent view of the same one. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 
@@ -151,7 +151,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1–#7 built | done |
 | **2** | The owner sets up their school, starts a trial and has full access | #8 built | done |
 | **3** | Forgot and change password | #9, #10, #11 built | done |
-| **4** | Staff join by invite, and the admin manages access | #12–#17 | #12 built 2026-12-28, #13 built 2026-12-29 |
+| **4** | Staff join by invite, and the admin manages access | #12–#17 | #12 built 2026-12-28, #13 and #15 built 2026-12-29 |
 | **5** | Every school endpoint needs a sign-in | no new endpoint: the school endpoints start checking the session the way [#5](#e5) does. The development door `/local-user` was deleted on 2026-12-27, so the sign-in cookie is already the only way to a school | |
 | **6** | Platform users, and `/platform/**` guarded | #18 to #22 built (done early, 2026-12-23) | done |
 
@@ -1243,7 +1243,7 @@ Path:  {staffId}
 
 1. **The school is live and paying**, the same two gates as every staff write (in the controller).
 2. **An open sign-in**, checked against the saved session as [#5](#e5) does → `401 NOT_SIGNED_IN`.
-3. **The caller is an active `SCHOOL_ADMIN` of this school**, read from the membership the session has open → `403 NOT_ALLOWED`.
+3. **The caller is an active `SCHOOL_ADMIN` of this school**, read from the membership the session has open → `403 NOT_ALLOWED`. Steps 2 and 3 are gate 5, `ActionGate.requireSchoolAdmin`, in the controller since 2026-12-29, shared with [#15](#e15).
 4. **The staff member is in this school** → `404 STAFF_NOT_FOUND`. **The roles are active roles here** → `400 ROLE_NOT_FOUND`, and the message lists the school's roles.
 5. **They have not joined already.** A membership that is `ACTIVE`, `SUSPENDED` or `ENDED` → `409 ALREADY_HAS_LOGIN`. That covers inviting yourself. One that is still `INVITED` is **sent again**: a new code, the roles replaced, `sentAgain` = true. Within a minute of the last code, or a sixth in an hour → `429 CODE_REQUESTED_TOO_OFTEN`.
 6. **Which login the invite joins.** The staff record's email or phone may already have an Orbit Sphere login (a teacher at two schools, or a parent here). Then the invite joins it, `hadLoginAlready` = true, and at [#13](#e13) they accept with **their own** password: the school never changes it. If the email and the phone belong to two different logins → `409 EMAIL_AND_PHONE_ON_TWO_LOGINS`. If that login is already another staff member of this school → `409 LOGIN_USED_BY_OTHER_STAFF`. If it was turned off → `409 LOGIN_NOT_ACTIVE`. With no login, a new one is made: `INVITED`, the staff record's name, email and phone, **no password**. A staff record with no email and no phone → `400 STAFF_HAS_NO_EMAIL_OR_PHONE`.
@@ -1379,10 +1379,11 @@ No body — POST with nothing.
 without one.
 
 <a id="e15"></a>
-**[#15](#t15) · `GET /schools/current/memberships?status=&roleKey=`** — planned
+**[#15](#t15) · `GET /schools/current/memberships?status=&roleKey=&personType=`** — built 2026-12-29
 
-- [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: every row of this school, filtered by `status` and `roleKeys`
-- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: `fullName` and `lastLoginAt` of each
+- [`auth_sessions`](../../models/identity/AuthSession.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: the caller's session, login and membership, for the admin gate
+- [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: one page of this school's rows, filtered by `status`, `roleKeys` and `personType`
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: the logins of that page only, in one read
 
 ### Request and response
 
@@ -1390,32 +1391,70 @@ without one.
 <tr><th align="left">Request body</th><th align="left">Response body</th></tr>
 <tr valign="top">
 <td><pre>
-Query:  status   optional, one MembershipStatus
-        roleKey  optional, such as TEACHER
+Query:  status      optional, one MembershipStatus
+        roleKey     optional, such as TEACHER
+        personType  optional, STAFF, GUARDIAN or STUDENT
+        page        optional, from 0
+        size        optional, 1 to 100, default 20
+        sort        optional, createdAt, joinedAt,
+                    lastUsedAt or status, then ,asc
+                    or ,desc. Default: newest first
 
 No body — GET.
 </pre></td>
 <td><pre>
-200 OK — the exact row is settled when it is built
+200 OK
 
-[
-  {
-    "schoolMembershipDocsId": "67b11223dc3f7d0099887766",
-    "fullName": "Priya Sharma",
-    "personType": "STAFF",
-    "personDocsId": "67aa15d9dc3f7d0044444444",
-    "roleKeys": ["TEACHER"],
-    "status": "ACTIVE",
-    "version": 3
-  }
-]
-
-403 NOT_ALLOWED
+{
+  "content": [
+    {
+      // the membership
+      "schoolMembershipDocsId": "67b11223dc3f7d0099887766",
+      "personType": "STAFF",
+      "personDocsId": "67aa15d9dc3f7d0044444444",
+      "roleKeys": ["TEACHER"],
+      "status": "ACTIVE",
+      "accountOwner": false,
+      "invitedAt": "2026-12-28T13:28:16Z",
+      "joinedAt": "2026-12-29T07:20:00Z",
+      "lastUsedAt": "2026-12-29T08:12:00Z",
+      "statusChangedAt": "2026-12-29T07:20:00Z",
+      "statusReason": null,
+      "version": 2,
+      // the login
+      "userAccountDocsId": "67b11223dc3f7d0011223344",
+      "fullName": "Priya Sharma",
+      "emailAddress": "priya@school.in",
+      "phoneCountryCode": "+91",
+      "phoneNumber": "9876501234",
+      "loginStatus": "ACTIVE",
+      "lastLoginAt": "2026-12-29T08:12:00Z"
+    }
+  ],
+  "page": 0, "size": 20,
+  "totalElements": 1, "totalPages": 1
+}
 </pre></td>
 </tr>
 </table>
 
 **No request body.** `version` is on every row because [#16](#e16) needs it.
+
+**Who may ask.** Only an active `SCHOOL_ADMIN` of the open school, checked against the saved session
+(**gate 5**, [`ActionGate.requireSchoolAdmin`](../../common/access/ActionGate.java), the same gate [#12](#e12)
+now uses) → `401 NOT_SIGNED_IN` or `403 NOT_ALLOWED`. There is no live-or-paying gate: a suspended
+school can still see who it has, as with the staff list.
+
+**Not sortable by name.** The name is on the login, in another collection; sorting by it would mean
+reading every login of the school for every page. `?sort=fullName` → `400 INVALID_SORT_FIELD`. An
+unknown `status` or `personType` → `400 VALIDATION_FAILED`; `size` over 100 → `400 INVALID_PAGE_SIZE`.
+
+**Tests.** 13 cases were run on 2026-12-29 against a copy of the app on a scratch database (dropped
+afterwards; the real counts were the same before and after): not signed in, the owner seeing all three
+(owner, an accepted teacher, an invited admin), each filter, a bad status, too big a page, a sort on the
+name, page 2 of size 2, a sort on joinedAt, a teacher refused (403) for both this and #12, #12 still
+inviting after its admin check moved into gate 5, and an idtoken kept from before a sign-out refused
+(401). There are no automated tests.
 
 <a id="e16"></a>
 **[#16](#t16) · `POST /schools/current/memberships/{membershipId}/suspend` · `POST /schools/current/memberships/{membershipId}/resume` · `POST /schools/current/memberships/{membershipId}/end`** — planned

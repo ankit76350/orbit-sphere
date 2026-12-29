@@ -737,6 +737,68 @@
         },
         "description": "Identity #13 — accept a school's invite with the code, and sign in to that school. A new login chooses its password; a login they already had uses its own."
        }
+      },
+      {
+       "name": "List Memberships",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "pm.test('a page of memberships', () => pm.expect(pm.response.json().content).to.be.an('array'));",
+           "const first = pm.response.json().content?.[0]; if (first) pm.collectionVariables.set('schoolMembershipDocsId', first.schoolMembershipDocsId);"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+         "raw": "{{baseUrl}}/schools/current/memberships?page=0&size=20",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "schools",
+          "current",
+          "memberships"
+         ],
+         "query": [
+          {
+           "key": "status",
+           "value": "ACTIVE",
+           "disabled": true
+          },
+          {
+           "key": "roleKey",
+           "value": "TEACHER",
+           "disabled": true
+          },
+          {
+           "key": "personType",
+           "value": "STAFF",
+           "disabled": true
+          },
+          {
+           "key": "page",
+           "value": "0"
+          },
+          {
+           "key": "size",
+           "value": "20"
+          },
+          {
+           "key": "sort",
+           "value": "joinedAt,desc",
+           "disabled": true
+          }
+         ]
+        },
+        "description": "Identity #15 — who can use this school, and who is invited. Only a SCHOOL_ADMIN of the open school (run Sign In as the admin first).\n\nEvery query parameter is optional; tick one to filter:\n- status: INVITED, ACTIVE, SUSPENDED or ENDED (BOGUS -> 400 VALIDATION_FAILED)\n- roleKey: such as TEACHER\n- personType: STAFF, GUARDIAN or STUDENT\n- page / size (1 to 100; 500 -> 400 INVALID_PAGE_SIZE) / sort on createdAt, joinedAt, lastUsedAt or status (fullName -> 400 INVALID_SORT_FIELD)\n\nSigned in as a teacher -> 403 NOT_ALLOWED. Signed out -> 401 NOT_SIGNED_IN, even with minutes left on the idtoken."
+       }
       }
      ]
     }

@@ -20101,6 +20101,52 @@ A wrong code is a wrong try; after five the code stops working and the school se
           body: { login: "priya@school.in", code: "000000", password: "Green-Apple-77" } },
       ],
     },
+    {
+      id: "list-memberships",
+      name: "List Memberships",
+      method: "GET",
+      path: "/schools/current/memberships",
+      status: 'live',
+      summary: "Who can use this school, and who is invited: one page of memberships, each with its login's name and contact.",
+      schoolSurface: true,
+      docs: `**GET** \`/schools/current/memberships\` — endpoint #15 of the identity plan.
+
+**Who can use this school.** Only a SCHOOL_ADMIN of the open school. Each row is the membership
+(status, roles, invited, joined, last used, version) and then its login (name, email, phone, the
+login's own status, last sign-in).
+
+Filters, all optional: \`status\` (INVITED, ACTIVE, SUSPENDED, ENDED), \`roleKey\`, \`personType\`.
+Paged like every list: \`page\`, \`size\` (1 to 100), \`sort\` on createdAt, joinedAt, lastUsedAt or
+status. The newest come first. Not sortable by name: the name is on the login, in another collection.
+`,
+      bodyNotes: "No body. Needs the idtoken cookie of a school admin, with the school open.",
+      requiredFields: [],
+      pathParams: [],
+      queryParams: [
+        { key: "status", value: "", enabled: false, description: "INVITED, ACTIVE, SUSPENDED or ENDED. Empty: all." },
+        { key: "roleKey", value: "", enabled: false, description: "Only people holding this role, such as TEACHER." },
+        { key: "personType", value: "", enabled: false, description: "STAFF, GUARDIAN or STUDENT." },
+        { key: "page", value: "0", enabled: true, description: "From 0." },
+        { key: "size", value: "20", enabled: true, description: "1 to 100." },
+        { key: "sort", value: "", enabled: false, description: "createdAt, joinedAt, lastUsedAt or status, then ,asc or ,desc." },
+      ],
+      headers: [],
+      bodyAllowed: false,
+      body: null,
+      successStatus: 200,
+      successNote: "One page of memberships.",
+      responseFields: ["content", "totalElements", "totalPages", "page", "size"],
+      captures: [],
+      errors: [
+        { status: 400, code: "TENANT_NOT_RESOLVED", when: "No idtoken, or no school open." },
+        { status: 400, code: "VALIDATION_FAILED", when: "status or personType is not one of its values." },
+        { status: 400, code: "INVALID_PAGE_SIZE", when: "size under 1 or over 100." },
+        { status: 400, code: "INVALID_SORT_FIELD", when: "sort on a field not in the list, such as fullName." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "The sign-in has ended, even if the idtoken has minutes left." },
+        { status: 403, code: "NOT_ALLOWED", when: "Signed in, but not an active SCHOOL_ADMIN of this school." },
+      ],
+      examples: [],
+    },
   ],
 };
 

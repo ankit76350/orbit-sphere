@@ -1,6 +1,7 @@
 package com.orbitastra.backend.controllers.identity;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -10,9 +11,13 @@ import org.springframework.web.bind.annotation.RestController;
 import com.orbitastra.backend.common.access.ActionGate;
 import com.orbitastra.backend.common.current.CurrentSchoolResolver;
 import com.orbitastra.backend.common.current.IdTokenCookie;
+import com.orbitastra.backend.common.web.PageResponse;
 import com.orbitastra.backend.dto.identity.staffaccess.request.InviteStaffRequest;
+import com.orbitastra.backend.dto.identity.staffaccess.request.MembershipSearchRequest;
 import com.orbitastra.backend.dto.identity.staffaccess.response.InviteStaffResponse;
+import com.orbitastra.backend.dto.identity.staffaccess.response.MembershipRowResponse;
 import com.orbitastra.backend.models.core.School;
+import com.orbitastra.backend.models.identity.UserAccount;
 import com.orbitastra.backend.services.identity.AuthService;
 import com.orbitastra.backend.services.identity.SchoolAccessService;
 
@@ -47,12 +52,34 @@ public class SchoolAccessController {
 
         //! Gate 1 — is the school itself live ---------------------------------------------
         //! Gate 2 — is the school paying --------------------------------------------------
+        //! Gate 5 — is the caller an admin of this school ----------------------------------
         School school = currentSchool.require();
         gate.requireActiveSchool(school);
         gate.requireUsableSubscription(school);
+        UserAccount admin = gate.requireSchoolAdmin(school,
+                idToken.claim(httpRequest, AuthService.ACCOUNT_CLAIM),
+                idToken.claim(httpRequest, AuthService.SESSION_CLAIM));
 
-        String accountDocsId = idToken.claim(httpRequest, AuthService.ACCOUNT_CLAIM);
-        String sessionDocsId = idToken.claim(httpRequest, AuthService.SESSION_CLAIM);
-        return ResponseEntity.ok(schoolAccessService.inviteStaff(school, accountDocsId, sessionDocsId, staffId, request));
+        return ResponseEntity.ok(schoolAccessService.inviteStaff(school, admin, staffId, request));
+    }
+
+    /**
+     * Endpoint #15 — who can use this school, and who is invited, one page at a time. Filters:
+     * ?status=, ?roleKey=, ?personType=; paging ?page=&size=&sort=. 200 with the page; 400 a bad
+     * filter or page; 401 NOT_SIGNED_IN; 403 NOT_ALLOWED.
+     *
+     * <p>No live-or-paying gate: a suspended school can still see who it has, as with the staff list.
+     */
+    @GetMapping("/memberships")
+    public ResponseEntity<PageResponse<MembershipRowResponse>> listMemberships(MembershipSearchRequest request,
+            HttpServletRequest httpRequest) {
+
+        //! Gate 5 — is the caller an admin of this school ----------------------------------
+        School school = currentSchool.require();
+        gate.requireSchoolAdmin(school,
+                idToken.claim(httpRequest, AuthService.ACCOUNT_CLAIM),
+                idToken.claim(httpRequest, AuthService.SESSION_CLAIM));
+
+        return ResponseEntity.ok(schoolAccessService.listMemberships(school, request));
     }
 }

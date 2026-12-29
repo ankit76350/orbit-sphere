@@ -9,7 +9,8 @@ import com.orbitastra.backend.models.identity.SchoolMembership;
 import com.orbitastra.backend.models.identity.enums.PersonType;
 
 /** Reads and writes who a login is in each school. */
-public interface SchoolMembershipRepository extends MongoRepository<SchoolMembership, String> {
+public interface SchoolMembershipRepository extends MongoRepository<SchoolMembership, String>,
+        SchoolMembershipRepositoryCustom {
 
     /**
      * Every school one login belongs to, in any status.

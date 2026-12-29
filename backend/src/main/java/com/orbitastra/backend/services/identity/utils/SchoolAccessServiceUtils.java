@@ -2,6 +2,11 @@ package com.orbitastra.backend.services.identity.utils;
 
 import java.util.List;
 
+import com.orbitastra.backend.common.text.PhoneNumbers;
+import com.orbitastra.backend.dto.identity.staffaccess.response.MembershipRowResponse;
+import com.orbitastra.backend.models.identity.SchoolMembership;
+import com.orbitastra.backend.models.identity.UserAccount;
+
 import org.springframework.stereotype.Component;
 
 /**
@@ -60,5 +65,27 @@ public class SchoolAccessServiceUtils {
         }
         return "Email is switched off on this server, so nothing was sent to " + sentTo
                 + ". The 6-digit code is in the server log.";
+    }
+
+    /**
+     * One row of the list of people who can use the school: the membership, then its login. The login
+     * can be null if it was deleted by hand; the row still shows, with the login fields empty.
+     *
+     * Used by:
+     * - listMemberships()
+     */
+    public MembershipRowResponse toMembershipRow(SchoolMembership membership, UserAccount account) {
+        String phone = account == null ? null : account.getNormalizedPhone();
+        return new MembershipRowResponse(
+                membership.getId(), membership.getPersonType(), membership.getPersonDocsId(),
+                membership.getRoleKeys(), membership.getStatus(), Boolean.TRUE.equals(membership.getAccountOwner()),
+                membership.getCreatedAt(), membership.getJoinedAt(), membership.getLastUsedAt(),
+                membership.getStatusChangedAt(), membership.getStatusReason(), membership.getVersion(),
+                membership.getUserAccountDocsId(),
+                account == null ? null : account.getFullName(),
+                account == null ? null : account.getNormalizedEmail(),
+                PhoneNumbers.countryCodeOf(phone), PhoneNumbers.nationalNumberOf(phone),
+                account == null ? null : account.getStatus(),
+                account == null ? null : account.getLastLoginAt());
     }
 }

@@ -11,10 +11,18 @@ import com.orbitastra.backend.common.time.Dates;
 import com.orbitastra.backend.models.core.AcademicYear;
 import com.orbitastra.backend.models.core.School;
 import com.orbitastra.backend.models.core.enums.SchoolStatus;
+import com.orbitastra.backend.models.identity.AuthSession;
+import com.orbitastra.backend.models.identity.SchoolMembership;
+import com.orbitastra.backend.models.identity.UserAccount;
+import com.orbitastra.backend.models.identity.enums.MembershipStatus;
+import com.orbitastra.backend.models.identity.enums.UserAccountStatus;
 import com.orbitastra.backend.models.plans.SchoolSubscription;
 import com.orbitastra.backend.models.plans.enums.SubscriptionStatus;
 import com.orbitastra.backend.repositories.core.academicyear.AcademicYearRepository;
 import com.orbitastra.backend.repositories.core.school.SchoolRepository;
+import com.orbitastra.backend.repositories.identity.authsession.AuthSessionRepository;
+import com.orbitastra.backend.repositories.identity.schoolmembership.SchoolMembershipRepository;
+import com.orbitastra.backend.repositories.identity.useraccount.UserAccountRepository;
 import com.orbitastra.backend.repositories.plans.schoolsubscription.SchoolSubscriptionRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -45,9 +53,15 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ActionGate {
 
+    /** The role that may manage who uses a school. */
+    public static final String SCHOOL_ADMIN_ROLE = "SCHOOL_ADMIN";
+
     private final SchoolRepository schools;
     private final SchoolSubscriptionRepository subscriptions;
     private final AcademicYearRepository academicYears;
+    private final AuthSessionRepository sessions;
+    private final UserAccountRepository accounts;
+    private final SchoolMembershipRepository memberships;
 
     //! Gate 1 — is the school itself live ---------------------------------------------
     /** Refuses unless the school is {@code ACTIVE} and returns the school. */
@@ -235,5 +249,69 @@ public class ActionGate {
 
         //! step 2 - and be the one the school is running
         return requireYearMarkedAsRunning(year);
+    }
+
+    //! Gate 5 — is the caller an admin of this school ----------------------------------
+    /**
+     * Refuses unless the caller is signed in, with an open session, and is an active SCHOOL_ADMIN of
+     * the school open in that sign-in. Returns the admin's own login. For the staff access endpoints
+     * (identity #12 to #16), which only a school admin may use.
+     *
+     * <p>The cookie alone is not trusted: the session is read, as identity #5 does, so a sign-out or a
+     * password change ends it at once. The admin role is read from the membership the session has
+     * open, so being an admin in one school gives nothing in another.
+     *
+     * @param accountDocsId from the idtoken, or null when there is none
+     * @param sessionDocsId from the idtoken, or null when there is none
+     */
+    public UserAccount requireSchoolAdmin(School school, String accountDocsId, String sessionDocsId) {
+        //! step 1 - there has to be a sign-in
+        if (accountDocsId == null || sessionDocsId == null) {
+            throw ApiException.unauthorized("NOT_SIGNED_IN",
+                    "Nobody is signed in on this browser. Sign in first.");
+        }
+
+        //! step 2 - the session must still be open, be this account's, and have started after the
+        //! last password change
+        // TODO: read auth session
+        AuthSession session = sessions.findById(sessionDocsId).orElse(null);
+        Instant now = Instant.now();
+        boolean sessionOpen = session != null
+                && accountDocsId.equals(session.getUserAccountDocsId())
+                && Boolean.TRUE.equals(session.getActive())
+                && now.isBefore(session.getExpiresAt());
+        // TODO: read user account
+        UserAccount admin = sessionOpen ? accounts.findById(accountDocsId).orElse(null) : null;
+        boolean startedBeforePasswordChange = admin != null
+                && admin.getPasswordChangedAt() != null
+                && session.getAuthenticatedAt().isBefore(admin.getPasswordChangedAt());
+        if (admin == null || startedBeforePasswordChange) {
+            throw ApiException.unauthorized("NOT_SIGNED_IN",
+                    "This sign-in has ended: you signed out, it ran out, or the password was "
+                            + "changed. Sign in again.");
+        }
+        if (admin.getStatus() != UserAccountStatus.ACTIVE) {
+            throw ApiException.forbidden("ACCOUNT_NOT_ACTIVE",
+                    "This login has been turned off. Contact support.");
+        }
+
+        //! step 3 - an active SCHOOL_ADMIN of this very school
+        String membershipDocsId = session.getSchoolMembershipDocsId();
+        // TODO: read school membership
+        SchoolMembership membership = membershipDocsId == null ? null
+                : memberships.findById(membershipDocsId).orElse(null);
+        boolean isAdmin = membership != null
+                && school.getId().equals(membership.getSchoolId())
+                && accountDocsId.equals(membership.getUserAccountDocsId())
+                && membership.getStatus() == MembershipStatus.ACTIVE
+                && membership.getRoleKeys().contains(SCHOOL_ADMIN_ROLE);
+        if (!isAdmin) {
+            throw ApiException.forbidden("NOT_ALLOWED",
+                    "Only a school admin can manage who uses the school. Ask somebody with the "
+                            + SCHOOL_ADMIN_ROLE + " role to do it.");
+        }
+
+        //! step 4 - an admin
+        return admin;
     }
 }
