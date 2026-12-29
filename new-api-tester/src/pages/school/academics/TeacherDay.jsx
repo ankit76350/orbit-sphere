@@ -32,13 +32,13 @@ import { GroupHead } from './collections.jsx'
  */
 export default function TeacherDay() {
   const { call } = useApi()
-  const { environment, actingSubdomain, actingAcademicYear, actingStaffDocsId } = useApiState()
+  const { environment, actingSubdomain, actingAcademicYear } = useApiState()
 
   const [date, setDate] = useState('')
   //! DEFAULTED TO WHOEVER THE TOP BAR IS ACTING AS. This screen asks "what is somebody's day",
   //! and the staff picker beside the school and the year is already that somebody — starting
   //! empty asked for a choice that had been made.
-  const [teacherDocsId, setTeacherDocsId] = useState(actingStaffDocsId ?? '')
+  const [teacherDocsId, setTeacherDocsId] = useState('')
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
 
@@ -100,13 +100,7 @@ export default function TeacherDay() {
               value={teacherDocsId}
               onChange={setTeacherDocsId}
               options={[{ value: '', label: '— pick somebody —' },
-                ...teachers.map((one) => ({ value: one.staffDocsId, label: one.fullName })),
-                //! AN ACTING STAFF WHO IS NOT ON THE FETCHED PAGE still has to read as chosen —
-                //! somebody past the first hundred, or one who has since left.
-                ...(actingStaffDocsId
-                  && !teachers.some((one) => one.staffDocsId === actingStaffDocsId)
-                  ? [{ value: actingStaffDocsId, label: `${actingStaffDocsId} — acting staff` }]
-                  : [])]}
+                ...teachers.map((one) => ({ value: one.staffDocsId, label: one.fullName }))]}
             />
           </Field>
 

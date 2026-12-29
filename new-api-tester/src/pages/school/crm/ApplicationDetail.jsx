@@ -940,9 +940,8 @@ function AssignReviewer({ open, application, onClose, onAssigned }) {
   //! real sessions arrive, so it is the right default for a field that names a member of staff.
   //! Still clearable and still editable: empty sends nobody, and another school's id pasted in is
   //! 404 STAFF_NOT_FOUND. Neither is gated.
-  const { actingStaffDocsId } = useApiState()
 
-  const [reviewerDocsId, setReviewer] = useState(actingStaffDocsId ?? '')
+  const [reviewerDocsId, setReviewer] = useState('')
   const [reviewerRole, setRole] = useState('ADMISSION_OFFICER')
   const [dueAt, setDueAt] = useState('')
   const [saving, setSaving] = useState(false)
@@ -1051,13 +1050,7 @@ function AssignReviewer({ open, application, onClose, onAssigned }) {
               ...staff.map((one) => ({
                 value: one.staffDocsId,
                 label: `${one.fullName}${one.employeeNo ? ` · ${one.employeeNo}` : ''}`,
-              })),
-              //! AN ACTING STAFF WHO IS NOT ON THE FETCHED PAGE still has to read as chosen —
-              //! somebody past the first hundred, or one who has since left. Without this the
-              //! Select would show "nobody" while the box below said otherwise.
-              ...(actingStaffDocsId && !staff.some((one) => one.staffDocsId === actingStaffDocsId)
-                ? [{ value: actingStaffDocsId, label: `${actingStaffDocsId} — acting staff` }]
-                : []),
+              })),,
             ]}
             label="Reviewer"
             onChange={setReviewer}
@@ -1356,11 +1349,10 @@ function IssueOffer({ application, onClose, onIssued }) {
   //! real sessions arrive, so it is the right default for a field that names a member of staff.
   //! Still clearable and still editable: empty sends nobody, and another school's id pasted in is
   //! 404 STAFF_NOT_FOUND. Neither is gated.
-  const { actingStaffDocsId } = useApiState()
 
   const [offeredClassDocsId, setClass] = useState(application.appliedClassDocsId ?? '')
   const [expiresAt, setExpiresAt] = useState('')
-  const [issuedByDocsId, setIssuedBy] = useState(actingStaffDocsId ?? '')
+  const [issuedByDocsId, setIssuedBy] = useState('')
   const [depositInvoiceDocsId, setDeposit] = useState('')
   const [saving, setSaving] = useState(false)
   const [refused, setRefused] = useState(null)
@@ -1554,13 +1546,7 @@ function IssueOffer({ application, onClose, onIssued }) {
               ...staff.map((one) => ({
                 value: one.staffDocsId,
                 label: `${one.fullName}${one.employeeNo ? ` · ${one.employeeNo}` : ''}`,
-              })),
-              //! AN ACTING STAFF WHO IS NOT ON THE FETCHED PAGE still has to read as chosen —
-              //! somebody past the first hundred, or one who has since left. Without this the
-              //! Select would show "nobody" while the box below said otherwise.
-              ...(actingStaffDocsId && !staff.some((one) => one.staffDocsId === actingStaffDocsId)
-                ? [{ value: actingStaffDocsId, label: `${actingStaffDocsId} — acting staff` }]
-                : []),
+              })),,
             ]}
             label="Issued by"
             onChange={setIssuedBy}

@@ -66,11 +66,6 @@ export default function ApiProvider({ children }) {
   const [actingAcademicYear, setActingAcademicYear] =
     useState(() => store.loadActingAcademicYear());
 
-  // Which staff member the forms default to. The server takes the acting staff member from the
-  // sign-in cookie (identity #4), not from this; it only pre-fills the fields that ask for one.
-  const [actingStaffDocsId, setActingStaffDocsId] =
-    useState(() => store.loadActingStaffDocsId());
-
   const environment = useMemo(
     () => environments.find((one) => one.id === environmentId) || environments[0],
     [environments, environmentId],
@@ -108,19 +103,6 @@ export default function ApiProvider({ children }) {
     // 404 would read as a broken endpoint rather than a stale choice.
     setActingAcademicYear(null);
     store.saveActingAcademicYear(null);
-
-    // AND SO DOES THE STAFF MEMBER, for a stronger reason than the year. A year is a NAME that
-    // the new school may not have, and the miss shows up as a 404. A staff id is a DOCUMENT id
-    // belonging to the old tenant: carried across, it would pre-fill forms with another school's
-    // person and nothing would complain.
-    setActingStaffDocsId(null);
-    store.saveActingStaffDocsId(null);
-  }, []);
-
-  const chooseStaff = useCallback((staffDocsId) => {
-    const next = staffDocsId ? staffDocsId.trim() : null;
-    setActingStaffDocsId(next);
-    store.saveActingStaffDocsId(next);
   }, []);
 
   const chooseAcademicYear = useCallback((name) => {
@@ -182,15 +164,13 @@ export default function ApiProvider({ children }) {
 
   const actions = useMemo(
     () => ({ call, inspect: setInspecting, clearLog, chooseEnvironment, chooseSchool,
-      chooseAcademicYear, chooseStaff }),
-    [call, clearLog, chooseEnvironment, chooseSchool, chooseAcademicYear, chooseStaff],
+      chooseAcademicYear }),
+    [call, clearLog, chooseEnvironment, chooseSchool, chooseAcademicYear],
   );
 
   const state = useMemo(
-    () => ({ log, inspecting, environment, environments, actingSubdomain, actingAcademicYear,
-      actingStaffDocsId }),
-    [log, inspecting, environment, environments, actingSubdomain, actingAcademicYear,
-      actingStaffDocsId],
+    () => ({ log, inspecting, environment, environments, actingSubdomain, actingAcademicYear }),
+    [log, inspecting, environment, environments, actingSubdomain, actingAcademicYear],
   );
 
   return (

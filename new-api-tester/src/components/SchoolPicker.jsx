@@ -58,9 +58,25 @@ export default function SchoolPicker({
   const [found, setFound] = useState(null)
   const [searching, setSearching] = useState(false)
 
+  // ON THE SCHOOL SURFACE THE LIST IS YOUR OWN SCHOOLS. Since the platform guard went on
+  // (2026-12-23), GET /platform/schools answers only a platform user, so a school admin got an
+  // empty list. The backend acts on the school in the sign-in cookie anyway, so the only useful
+  // choices are the schools this sign-in belongs to: the memberships in Who am I (#5).
+  const mine = as === 'subdomain'
+
   const load = async (force) => {
     if (schools && !force) return
     setLoading(true)
+    if (mine) {
+      const me = await call('who-am-i', { label: 'My schools, to choose from' })
+      setLoading(false)
+      setSchools(me.ok
+        ? (me.bodyJson?.memberships ?? []).map((m) => ({
+          schoolId: m.schoolId, schoolName: m.schoolName, subdomain: m.subdomain, status: m.status,
+        }))
+        : [])
+      return
+    }
     const result = await call('list-schools', {
       label: 'Schools to choose from',
       query: { page: 0, size: 100, sort: 'name,asc' },
@@ -199,6 +215,7 @@ export default function SchoolPicker({
 
           {/* The list endpoint caps a page at 100. Typing filters those hundred; this asks the
               API, which matches the name AND the subdomain across every school there is. */}
+          {mine ? null : (
           <div className="picker-search-actions">
             {/* ITS OWN TAG, not the footer's. Search and Reload hit the same endpoint with
                 DIFFERENT requests — this one carries ?search= — and one tag for both would show
@@ -220,6 +237,7 @@ export default function SchoolPicker({
               </button>
             ) : null}
           </div>
+          )}
 
           <div className="picker-list">
             {searching ? (
@@ -232,13 +250,17 @@ export default function SchoolPicker({
                   // A server answer of nothing is a real answer: no school anywhere matches.
                   <>No school matches &ldquo;{query.trim()}&rdquo;. That is the API&rsquo;s answer
                     for every school, not just the loaded page.</>
-                ) : query ? (
+                ) : query && !mine ? (
                   // A local miss says nothing about the schools beyond the loaded hundred.
                   <>Nothing in the loaded list matches. It only holds the first hundred —{' '}
                     <button type="button" className="picker-plain" onClick={runSearch}>
                       search all schools
                     </button>{' '}for &ldquo;{query.trim()}&rdquo;.</>
-                ) : 'No schools came back.'}
+                ) : mine && query
+                  ? 'None of your schools matches.'
+                  : mine
+                    ? 'You belong to no school. Sign in on Global / Identity as somebody with a school, then reload.'
+                    : 'No schools came back.'}
                 {query && as === 'subdomain' ? (
                   <>
                     {' '}Or{' '}
@@ -286,8 +308,10 @@ export default function SchoolPicker({
             {/* THE RELOAD BUTTON'S ENDPOINT — the plain list, with no search on it. A picker is
                 chrome rather than a screen, which is why these were the last controls in the app
                 without a tag. */}
-            <EndpointTag id="list-schools" name="Reload"
-              query={{ page: 0, size: 100, sort: 'name,asc' }} />
+            {mine
+              ? <EndpointTag id="who-am-i" name="Reload my schools" />
+              : <EndpointTag id="list-schools" name="Reload"
+                query={{ page: 0, size: 100, sort: 'name,asc' }} />}
             {/* Say which list this counts. "12 of 100" after a server search would be a lie
                 about where the twelve came from, and "100 of 100" hides that there may be more
                 schools than the page can hold. */}

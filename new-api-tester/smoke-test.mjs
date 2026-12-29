@@ -123,7 +123,7 @@ const ROUTES = [
   ['/school-crm/inquiries/6ab11f64cff1b9275e224dc7', ['No school chosen']],
   ['/global-identity/sign-up', ['Global', 'Identity', 'Sign up', '/auth/sign-up', 'Enter the code', '/auth/verify-email', 'Who am I', '/auth/me', 'Sign in', '/auth/sign-in', 'Sign out', '/auth/sign-out', 'Set up school', '/auth/school-setup', 'Stay signed in', '/auth/refresh', 'Send a new code', '/auth/resend-code', 'Forgot password', '/auth/forgot-password', 'Reset password', '/auth/reset-password', 'Change password', '/auth/change-password']],
   ['/platform-identity/platform-users', ['Platform', 'Identity', 'Am I a platform user?', '/platform/auth/me', 'Add a platform user', '/platform/users', 'Platform users', 'Remove platform user', '/platform/users/{userAccountDocsId}', 'Reinvite', '/platform/users/{userAccountDocsId}/reinvite']],
-  ['/school-identity/staff-access', ['School', 'Identity', 'Staff access', '/auth/accept-invite']],
+  ['/school-identity/staff-access', ['School', 'Identity', 'Staff access', 'Invite a staff member', '/auth/accept-invite']],
   ['/nonsense', ['Page not found']],
 ]
 
@@ -2112,10 +2112,12 @@ const school = at('/school-core/profile')
 const barChecks = [
   // Labelled "School", not "Acting as": the latter is our word for it, not one anybody reads
   // off a screen and understands.
-  ['the picker is offered on the school surface', school.includes('picker-trigger')],
+  ['the picker is offered on the school surface', school.includes('class="picker-trigger"')],
   ['it is labelled with a school word, not jargon',
     school.includes('>School<') && !school.includes('Acting as')],
-  ['and it is absent on the platform surface', !platform.includes('picker-trigger')],
+  // class="picker-trigger" exactly: the Stay signed in button (class "picker-trigger stay-signed-in")
+  // shares the look and is meant to be on every surface.
+  ['and it is absent on the platform surface', !platform.includes('class="picker-trigger"')],
   // The platform's subscription screen keeps its own picker: there the school is an argument to
   // the call, not a mode, so removing it would break the screen.
   ['the platform subscription screen keeps its own picker',
@@ -2783,7 +2785,6 @@ const yearPicker = readFileSync('src/components/AcademicYearPicker.jsx', 'utf8')
 const topbar = readFileSync('src/components/Topbar.jsx', 'utf8')
 const provider = readFileSync('src/api/ApiProvider.jsx', 'utf8')
 const storeSource = readFileSync('src/lib/store.js', 'utf8')
-const staffPicker = readFileSync('src/components/StaffPicker.jsx', 'utf8')
 const pickerChecks = [
   ['it is in the top bar, next to the school',
     topbar.includes('<AcademicYearPicker />')
@@ -2834,26 +2835,10 @@ const pickerChecks = [
     yearPicker.includes('year.startDate') && yearPicker.includes('year.endDate')],
   ['it can be cleared', /onClick=\{\(\) => pick\(null\)\}/.test(yearPicker)],
 ]
-// The staff picker beside the other two.
+// NO STAFF PICKER since 2026-12-29: the server takes the staff member from the sign-in cookie.
 pickerChecks.push(
-  ['the top bar offers a staff picker beside the school and the year',
-    topbar.includes('<StaffPicker />') && topbar.includes('onSchoolSurface ? <StaffPicker />')],
-  ['it reads the school\'s staff, lazily like the other two',
-    staffPicker.includes("call('list-staff'")
-      && /onClick=\{\(\) => \{ setOpen\(!open\); if \(!open\) load\(false\) \}\}/.test(staffPicker)],
-  ['and caches per school, so another tenant\'s people never look pickable',
-    staffPicker.includes("cache.subdomain === actingSubdomain")],
-  ['the chosen staff member lives in the provider',
-    /const \[actingStaffDocsId, setActingStaffDocsId\]/.test(provider)
-      && /state = useMemo\([^;]*actingStaffDocsId/.test(provider.replace(/\s+/g, ' '))],
-  ['and is remembered between reloads',
-    /loadActingStaffDocsId\(\)/.test(storeSource) && /saveActingStaffDocsId\(/.test(storeSource)],
-  // A STAFF ID IS A DOCUMENT ID, so carrying it across a school switch would silently name
-  // another tenant's person — worse than the year, which at least 404s.
-  ['choosing a school clears the staff member, as it clears the year',
-    /chooseSchool[\s\S]{0,1400}setActingStaffDocsId\(null\)/.test(provider)],
-  ['and that state has a style of its own', css.includes('.picker-trigger.is-on')],
-  ['nothing in the staff picker is disabled', !/disabled/.test(staffPicker)],
+  ['the top bar has no staff picker', !topbar.includes('StaffPicker')],
+  ['and nothing keeps an acting staff member', !/actingStaffDocsId/.test(provider) && !/ActingStaffDocsId/.test(storeSource)],
   ['the http client accepts cookies on same-origin requests',
     readFileSync('src/lib/httpClient.js', 'utf8').includes("credentials: 'same-origin'")],
   ['and does not omit them, which would discard the id token silently',
@@ -4696,9 +4681,8 @@ const checks = [
   // produced from the screen at all — a picker only ever offers THIS school's staff.
   ['#9 has an id box beside its picker, so that 404 is reachable',
     teacherDayScreen.includes('<Input value={teacherDocsId}')],
-  ['and it defaults to whoever the top bar is acting as',
-    teacherDayScreen.includes("useState(actingStaffDocsId ?? '')")
-      && teacherDayScreen.includes('— acting staff')],
+  ['and it starts empty, since the top bar no longer names a staff member',
+    teacherDayScreen.includes("useState('')") && !teacherDayScreen.includes('actingStaffDocsId')],
   ['#9 shows the ends of the day and says they are not "free"',
     teacherDayScreen.includes('day.firstStartTime')
       && teacherDayScreen.includes('day.lastEndTime')
@@ -4952,11 +4936,9 @@ const applyDetailChecks = [
 
   // EVERY STAFF FIELD IS A PICKER, A BOX AND A DEFAULT — 2026-10-01. The picker can only offer
   // THIS school's staff, so the box beside it is the only route to 404 STAFF_NOT_FOUND; the
-  // default is the top bar's acting staff, which is the nearest thing to "who is asking".
-  ['the reviewer and the issuer both default to the acting staff',
-    (crmApplyDetail.match(/useState\(actingStaffDocsId \?\? ''\)/g) ?? []).length === 2],
-  ['and both offer an off-list acting staff rather than reading as nobody',
-    (crmApplyDetail.match(/— acting staff/g) ?? []).length === 2],
+  // field starts empty since 2026-12-29, when the top bar's staff picker was removed.
+  ['the reviewer and the issuer both start empty, with no acting staff',
+    !crmApplyDetail.includes('actingStaffDocsId')],
   ['each keeps its editable id box, which is what gets sent',
     crmApplyDetail.includes('<Input value={reviewerDocsId}')
       && crmApplyDetail.includes('<Input value={issuedByDocsId}')],
@@ -5244,11 +5226,8 @@ const leadDetailChecks = [
     crmLeadDetail.includes('is 404 STAFF_NOT_FOUND')],
   // DEFAULTED TO THE TOP BAR'S STAFF — 2026-10-01. That picker is the nearest thing this project
   // has to "who is asking", so starting the field empty asked for what was already chosen.
-  ['it defaults to whoever the top bar is acting as',
-    crmLeadDetail.includes("useState(actingStaffDocsId ?? '')")
-      && crmLeadDetail.includes('const { actingStaffDocsId } = useApiState()')],
-  ['an acting staff off the first page still shows as chosen, not as "nobody named"',
-    crmLeadDetail.includes('— acting staff')],
+  ['it starts empty, since the top bar no longer names a staff member',
+    !crmLeadDetail.includes('actingStaffDocsId')],
   ['and it is still clearable, so a call can be logged against nobody',
     /\{ value: '', label: staff\.length/.test(crmLeadDetail)],
   ['and the staff read is named where it is made',

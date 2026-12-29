@@ -19975,6 +19975,79 @@ There must always be another ACTIVE platform user left: removing the last one an
   ],
 };
 
+const GROUP_IDENTITY_STAFF_ACCESS = {
+  id: "identity-staff-access",
+  module: "Identity / Staff access",
+  endpoints: [
+    {
+      id: "invite-staff",
+      name: "Invite Staff",
+      method: "POST",
+      path: "/schools/current/staff/{staffId}/user-account",
+      status: 'live',
+      summary: "Invite a staff member to use the school, with their roles. A 6-digit code that works for 7 days goes to their email.",
+      schoolSurface: true,
+      docs: `**POST** \`/schools/current/staff/{staffId}/user-account\` — endpoint #12 of the identity plan.
+
+**Invite a staff member.** Only a SCHOOL_ADMIN of the open school may do it. The email and phone come
+from the staff record; only the roles are sent.
+
+- If the email or phone already has an Orbit Sphere login, the invite joins it, and they accept with
+  their own password (\`hadLoginAlready\` = true). Otherwise a new login is made, INVITED, with no
+  password.
+- The code goes to the login's email, else the staff record's. With no email and no other school,
+  \`inviteCode\` shows it to the admin, once. With no email and another school: 409.
+- Somebody still INVITED is sent a new code, and their roles are replaced (\`sentAgain\` = true).
+  Within a minute of the last code: 429.
+
+Accepting the invite is #13, not built yet.
+`,
+      bodyNotes: "Needs the idtoken cookie of a school admin, with the school open. roleKeys must be active roles of the school.",
+      requiredFields: ["roleKeys"],
+      pathParams: [
+        { name: "staffId", value: "{{staffDocsId}}", description: "The staffDocsId of the person to invite, from List Staff." },
+      ],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: true,
+      body: { roleKeys: ["TEACHER"] },
+      successStatus: 200,
+      successNote: "The invite, and how the code reaches them.",
+      responseFields: ["schoolMembershipDocsId", "userAccountDocsId", "staffDocsId", "fullName", "status", "roleKeys", "hadLoginAlready", "sentAgain", "inviteExpiresAt", "emailed", "inviteCode", "nextStep"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "roleKeys is missing or empty." },
+        { status: 400, code: "ROLE_NOT_FOUND", when: "A role key is not an active role of this school. The message lists the school's roles." },
+        { status: 400, code: "STAFF_HAS_NO_EMAIL_OR_PHONE", when: "The staff record has neither, so they would have nothing to sign in with." },
+        { status: 400, code: "TENANT_NOT_RESOLVED", when: "No idtoken, or the sign-in has no school open." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "The sign-in has ended." },
+        { status: 403, code: "NOT_ALLOWED", when: "Signed in, but not an active SCHOOL_ADMIN of this school." },
+        { status: 404, code: "STAFF_NOT_FOUND", when: "No staff member with this id in this school." },
+        { status: 409, code: "ALREADY_HAS_LOGIN", when: "They already joined (ACTIVE, SUSPENDED or ENDED). Includes inviting yourself." },
+        { status: 409, code: "EMAIL_AND_PHONE_ON_TWO_LOGINS", when: "The staff record's email and phone belong to two different logins." },
+        { status: 409, code: "LOGIN_USED_BY_OTHER_STAFF", when: "That login is already another staff member of this school." },
+        { status: 409, code: "LOGIN_NOT_ACTIVE", when: "Their login was turned off by the platform." },
+        { status: 409, code: "NO_WAY_TO_SEND_CODE", when: "No email, and their login is used by another school, so the code cannot be shown." },
+        { status: 429, code: "CODE_REQUESTED_TOO_OFTEN", when: "Sent again within a minute, or a sixth time in an hour." },
+      ],
+      examples: [
+        { id: "01", name: "A TEACHER", expect: "200 OK",
+          notes: `A staff member with no login yet. The code is in the server log while email is off.`,
+          body: { roleKeys: ["TEACHER"] } },
+        { id: "02", name: "TWO ROLES", expect: "200 OK",
+          notes: `Send again for somebody still invited (after a minute): the roles are replaced.`,
+          body: { roleKeys: ["SCHOOL_ADMIN", "TEACHER"] } },
+        { id: "03", name: "A ROLE THE SCHOOL DOES NOT HAVE", expect: "400 ROLE_NOT_FOUND",
+          notes: `The message lists the school's roles.`,
+          body: { roleKeys: ["PRINCIPAL"] } },
+        { id: "04", name: "NO ROLES", expect: "400 VALIDATION_FAILED",
+          notes: `roleKeys must have at least one.`,
+          body: { roleKeys: [] } },
+      ],
+    },
+  ],
+};
+
 const GROUP_CRM_OFFERS = {
   id: "crm-offers",
   module: "CRM / Offers",
@@ -27000,6 +27073,7 @@ export const API_CATALOG = [
   GROUP_STUDENT_STUDENTS,
   GROUP_IDENTITY_SIGN_IN,
   GROUP_IDENTITY_PLATFORM_USERS,
+  GROUP_IDENTITY_STAFF_ACCESS,
 ];
 
 /** Flat list, handy for searching and for finding an endpoint by id from the history. */

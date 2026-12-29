@@ -4,7 +4,7 @@ import { useTheme } from '../theme/themeContext.js'
 import { surfaceOf } from '../paths.js'
 import AcademicYearPicker from './AcademicYearPicker.jsx'
 import ActingAs from './ActingAs.jsx'
-import StaffPicker from './StaffPicker.jsx'
+import StaySignedIn from './StaySignedIn.jsx'
 
 /**
  * The top bar.
@@ -43,12 +43,11 @@ export default function Topbar({ onMenuClick }) {
             hidden on the platform surface for the same reason: no platform endpoint reads the
             tenant header, and none of them name a year. */}
         {onSchoolSurface ? <AcademicYearPicker /> : null}
-        {/* THE THIRD PART OF THE SAME MODE: school, year, person. Since 2026-12-27 the server
-            takes the acting staff member from the sign-in cookie (identity #4), not from here;
-            this only pre-fills the forms that ask for a staff member. Hidden on the platform
-            surface with the other two, because a staff member belongs to a tenant and the
-            platform surface has none. */}
-        {onSchoolSurface ? <StaffPicker /> : null}
+        {/* NO STAFF PICKER since 2026-12-29. The server takes the staff member from the sign-in
+            cookie, so choosing one here changed nothing the backend did; it only pre-filled a few
+            forms, which now start empty and offer the school's staff in their own dropdown. */}
+        {/* On every surface: the 15-minute idtoken runs out on platform screens too. */}
+        <StaySignedIn />
         <button
           type="button"
           className="theme-toggle"

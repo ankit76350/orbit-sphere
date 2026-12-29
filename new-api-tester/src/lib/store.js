@@ -12,7 +12,6 @@ const KEYS = {
   activeEnvironment: `${PREFIX}activeEnvironment`,
   actingSubdomain: `${PREFIX}actingSubdomain`,
   actingAcademicYear: `${PREFIX}actingAcademicYear`,
-  actingStaffDocsId: `${PREFIX}actingStaffDocsId`,
   timeout: `${PREFIX}timeout`,
 };
 
@@ -94,21 +93,6 @@ export const store = {
     write(KEYS.actingAcademicYear, name || null);
   },
 
-  /**
-   * Which staff member the app is acting as.
-   *
-   * <p>CLEARED WITH THE SCHOOL, like the academic year and for a stronger reason: a staff id is a
-   * document id belonging to one tenant, so carrying it across a school switch would put another
-   * school's person in the cookie — and unlike a year name, it would not even 404. It would
-   * simply be wrong.
-   */
-  loadActingStaffDocsId() {
-    const saved = read(KEYS.actingStaffDocsId, null);
-    return typeof saved === 'string' && saved.trim() ? saved.trim() : null;
-  },
-  saveActingStaffDocsId(id) {
-    write(KEYS.actingStaffDocsId, id || null);
-  },
 
   loadTimeout() {
     const value = read(KEYS.timeout, DEFAULT_TIMEOUT_MS);

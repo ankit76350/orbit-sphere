@@ -1168,7 +1168,6 @@ function LogFollowUp({ lead, onClose, onLogged }) {
   //! WHO THE TOP BAR IS ACTING AS. The nearest thing this project has to "who is asking" until
   //! real sessions arrive, and the same claim the idtoken cookie carries — so it is the right
   //! default for a field that exists to say who made the call.
-  const { actingStaffDocsId } = useApiState()
   const stored = lead
 
   const [note, setNote] = useState('')
@@ -1181,7 +1180,7 @@ function LogFollowUp({ lead, onClose, onLogged }) {
   //!
   //! STILL CLEARABLE AND STILL EDITABLE: an empty box logs the call against nobody, and another
   //! school's id pasted in is 404 STAFF_NOT_FOUND. Neither is gated.
-  const [counselorDocsId, setCounselor] = useState(actingStaffDocsId ?? '')
+  const [counselorDocsId, setCounselor] = useState('')
   //! THIS SCHOOL'S STAFF, for the picker. Read when the modal opens rather than held by the page:
   //! the list is only wanted while somebody is logging a call, and a staff member added since the
   //! page loaded should be offered without a refresh.
@@ -1309,13 +1308,6 @@ function LogFollowUp({ lead, onClose, onLogged }) {
                 { value: '', label: staff.length
                   ? `nobody named — ${staff.length} to choose from`
                   : 'nobody named' },
-                //! AN ACTING STAFF WHO IS NOT ON THE LIST still has to show as chosen — a staff
-                //! member on page 2 of a hundred, or one who has since left. Without this the
-                //! Select would fall back to "nobody named" while the box below said otherwise.
-                ...(actingStaffDocsId
-                  && !staff.some((one) => one.staffDocsId === actingStaffDocsId)
-                  ? [{ value: actingStaffDocsId, label: `${actingStaffDocsId} — acting staff` }]
-                  : []),
                 ...staff.map((one) => ({
                   value: one.staffDocsId,
                   label: `${one.fullName}${one.employeeNo ? ` · ${one.employeeNo}` : ''}`,

@@ -77,7 +77,7 @@ endpoint that must not leak next to the one it must not leak from.
 |---|---|---|
 | Global › Identity › Sign up | identity #1 to #11: sign up, enter the code, send a new code, sign in, who am I, sign out, stay signed in, set up the school, forgot, reset and change password | 11 |
 | Platform › Identity › Platform users | identity #18 to #22: am I a platform user, add, list, reinvite and remove platform users | 5 |
-| School › Identity › Staff access | identity #12 to #17, planned: a page listing them, calling nothing yet | 0 |
+| School › Identity › Staff access | identity #12 invite a staff member (it can load the staff list to pick one); #13 to #17 are listed as planned | 1 |
 
 Who am I and sign-in are on Global only, not repeated on School: everybody uses the same ones, and
 Who am I already lists every school the person belongs to.
@@ -100,7 +100,7 @@ telling the two screens apart.
 | Platform | Core | Schools | 8 |
 | Platform | Plans | Plan catalogue, Subscriptions | 12 |
 | School | Core | Profile, Academic years | 23 |
-| School | Identity | Staff access | 0 |
+| School | Identity | Staff access | 1 |
 | School | Plans | Subscription | 2 |
 
 The rows below Identity are the first ones built and have not been recounted since; that early
@@ -176,7 +176,7 @@ They live at `src/pages/{surface}/{module}/`, so a file's path says which caller
 src/pages/
   global/identity/SignUp.jsx           ← built: 11 (identity #1 to #11)
   platform/identity/PlatformUsers.jsx  ← built: 5 (identity #18 to #22)
-  school/identity/StaffAccess.jsx      ← planned: lists identity #12 to #17, calls nothing
+  school/identity/StaffAccess.jsx      ← identity #12 invite a staff member; #13 to #17 planned
   platform/core/Schools.jsx            ← built: 3 endpoints
   platform/core/SchoolDetail.jsx       ← built: 5
   platform/plans/Catalogue.jsx         ← built: 2
@@ -276,10 +276,17 @@ then there was a development door, `POST /local-user`, that minted that cookie f
 top bar named with no password; it is deleted, together with the Sign in button that pressed it.
 The `X-School-Subdomain` header `call()` still attaches is ignored by the backend.
 
+**Stay signed in is in the top bar, on every page** (2026-12-29). It calls `POST /auth/refresh`
+(identity #7) when pressed, never on a timer, and shows until when the new `idtoken` works. The
+`idtoken` lasts 15 minutes, so this saves going back to Global / Identity when the API starts
+answering as if you were signed out.
+
 **The School picker in the top bar is still there**, for what it loads rather than what it
-sends: the academic-year and staff pickers beside it read their lists for the school it names, and
-several screens default their year and staff fields from those two. Pick the school you signed in
-to, or the lists will be another tenant's. It is a mode rather than a page's setting, so it is in
+sends: the academic-year picker beside it reads its list for the school it names, and several
+screens default their year field from it. Pick the school you signed in to, or the list will be
+another tenant's. **There is no staff picker any more** (removed 2026-12-29): the server takes the
+staff member from the sign-in cookie, so the forms that ask for a staff member start empty and
+offer the school's staff in their own dropdown. It is a mode rather than a page's setting, so it is in
 the top bar and remembered between reloads.
 
 **It only appears on the school surface.** No platform endpoint reads that header — they all name
@@ -299,7 +306,11 @@ filters on **both** the subdomain and the name, because you may know a school by
 row shows the subdomain first (it is what goes in the header) with the name and status beside it.
 The current choice is ticked. Escape or a click outside closes it.
 
-The list comes from `GET /platform/schools`, **loaded when the dropdown first opens** rather than
+**In the top bar the list is your own schools** (changed 2026-12-29): the memberships from Who am I
+(`GET /auth/me`, identity #5). `GET /platform/schools` answers only a platform user since the platform
+guard went on, so a school admin saw an empty list; the backend acts on the school in the sign-in
+cookie anyway. On the platform subscription screen the list still comes from `GET /platform/schools`.
+Either list is **loaded when the dropdown first opens** rather than
 on mount — most screens never touch this control, and drawing it on every page would mean
 requesting on every page. That call is the one place the two surfaces meet in this app. Typing is
 still allowed: Enter accepts whatever is in the box, so a school outside the loaded hundred is
