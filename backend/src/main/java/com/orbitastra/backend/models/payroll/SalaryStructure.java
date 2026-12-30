@@ -15,6 +15,7 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
 import com.orbitastra.backend.models.base.SchoolBase;
 import com.orbitastra.backend.models.payroll.embedded.StructureComponent;
 import com.orbitastra.backend.models.payroll.enums.SalaryRevisionType;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -120,9 +121,9 @@ public class SalaryStructure extends SchoolBase {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal monthlyCostToSchool;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // First day this applies. Example: 2026-04-01
     @NotNull

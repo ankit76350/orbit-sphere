@@ -15,6 +15,7 @@ import com.orbitastra.backend.models.base.SchoolBase;
 import com.orbitastra.backend.models.common.enums.PaymentMode;
 import com.orbitastra.backend.models.payroll.embedded.PayslipLine;
 import com.orbitastra.backend.models.payroll.enums.PayslipStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -138,9 +139,9 @@ public class Payslip extends SchoolBase {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal employerContributionAmount = BigDecimal.ZERO;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // How many days of the month were paid. Example: 28
     private Integer paidDays;
