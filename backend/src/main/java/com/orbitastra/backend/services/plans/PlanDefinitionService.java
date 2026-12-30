@@ -36,6 +36,7 @@ import com.orbitastra.backend.repositories.plans.schoolsubscription.SchoolSubscr
 import com.orbitastra.backend.common.text.TextHelper;
 import com.orbitastra.backend.services.plans.helper.PlansHelper;
 import com.orbitastra.backend.services.plans.utils.PlanDefinitionServiceUtils;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import lombok.RequiredArgsConstructor;
 
@@ -121,7 +122,6 @@ public class PlanDefinitionService {
         //! step 1 - normalize and check everything the caller sent
         // Normally nothing was sent, and the code comes from the name.
         String planCode = helper.resolvePlanCode(request.planCode(), request.name());
-        String currencyCode = helper.validateCurrencyCode(request.currencyCode());
         var listPrice = helper.validatePrice("listPrice", request.listPrice());
         helper.validateLimit("maxStudents", request.maxStudents());
         helper.validateLimit("maxUsers", request.maxUsers());
@@ -144,7 +144,7 @@ public class PlanDefinitionService {
                 .status(PlanStatus.DRAFT)
                 .billingCycle(request.billingCycle())
                 .listPrice(listPrice)
-                .currencyCode(currencyCode)
+                .currencyCode(request.currencyCode())
                 .maxStudents(request.maxStudents())
                 .maxUsers(request.maxUsers())
                 .effectiveFrom(request.effectiveFrom())
@@ -213,7 +213,7 @@ public class PlanDefinitionService {
             plan.setListPrice(helper.validatePrice("listPrice", request.listPrice()));
         }
         if (request.currencyCode() != null) {
-            plan.setCurrencyCode(helper.validateCurrencyCode(request.currencyCode()));
+            plan.setCurrencyCode(request.currencyCode());
         }
         if (request.maxStudents() != null) {
             helper.validateLimit("maxStudents", request.maxStudents());

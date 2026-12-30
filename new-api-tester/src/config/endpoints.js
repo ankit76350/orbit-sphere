@@ -4089,7 +4089,7 @@ selling window that runs backwards, and a \`planCode\` that already exists.
         { status: 400, code: "MALFORMED_REQUEST", when: "A billing cycle that does not exist" },
         { status: 400, code: "VALIDATION_FAILED", when: "Nothing at all" },
         { status: 409, code: "PLAN_CODE_TAKEN", when: "A name that derives a code somebody has" },
-        { status: 409, code: "CURRENCY_INVALID", when: "A currency that does not exist" },
+        { status: 400, code: "INVALID_VALUE", when: "A currency that does not exist" },
         { status: 409, code: "PLAN_CODE_INVALID", when: "An explicit code that is not a code" },
       ],
       examples: [
@@ -4217,15 +4217,15 @@ selling window that runs backwards, and a \`planCode\` that already exists.
         {
           id: "07",
           name: "A CURRENCY THAT DOES NOT EXIST",
-          expect: "409 Conflict",
-          notes: `OUT: { "code": "CURRENCY_INVALID",
-           "message": "'RUP' is not an ISO 4217 currency code. Example:
-                       INR." }
-    Checked against the JDK's ISO 4217 list, not a hand-written one — for
-    the same reason time zones are. RUP and INS look plausible and do not
-    exist, and nobody notices until an invoice is issued in one.
-
-    409 rather than 400: the request is well formed and still refused.`,
+          expect: "400 Bad Request",
+          notes: `OUT: { "code": "INVALID_VALUE",
+           "message": "'RUP' is not an ISO 4217 currency code. Use a
+                       three-letter code such as INR. Sent as
+                       'currencyCode'." }
+    The currency is an enum (CurrencyCode) holding every ISO 4217 code,
+    so a code that does not exist is refused like any wrong enum value.
+    RUP and INS look real and are not. Since 2026-12-30; it was
+    409 CURRENCY_INVALID before.`,
           body: `{
   "planCode": "ODD3", "name": "Odd", "billingCycle": "MONTHLY",
   "listPrice": 1, "currencyCode": "RUP", "maxStudents": 10, "maxUsers": 5
@@ -4481,10 +4481,10 @@ or is the plan's identity.
         {
           id: "09",
           name: "A BAD PRICE, CURRENCY OR LIMIT",
-          expect: "400 / 409",
+          expect: "400",
           notes: `{ "listPrice": -1 }      -> 400 PRICE_NEGATIVE
     { "listPrice": 9.999 }   -> 400 PRICE_TOO_PRECISE
-    { "currencyCode": "RUP" }-> 409 CURRENCY_INVALID
+    { "currencyCode": "RUP" }-> 400 INVALID_VALUE
     { "maxUsers": 0 }        -> 400 LIMIT_TOO_LOW
     The same checks #1 makes, from the same validator — one set of rules,
     not two that drift.`,

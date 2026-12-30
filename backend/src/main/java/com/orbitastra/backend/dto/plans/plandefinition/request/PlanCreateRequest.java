@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 import com.orbitastra.backend.models.plans.enums.BillingCycle;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -65,8 +66,8 @@ public record PlanCreateRequest(
          */
         @NotNull BigDecimal listPrice,
 
-        /** ISO 4217, uppercased on the way in. Example: "INR" */
-        @NotBlank @Size(max = 3) String currencyCode,
+        /** ISO 4217. Small letters are fine; a code that does not exist is a 400. Example: "INR" */
+        @NotNull CurrencyCode currencyCode,
 
         /** Example: 2000 */
         @NotNull Long maxStudents,

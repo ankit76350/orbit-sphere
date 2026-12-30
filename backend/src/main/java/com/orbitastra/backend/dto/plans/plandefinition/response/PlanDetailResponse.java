@@ -7,6 +7,7 @@ import java.util.List;
 import com.orbitastra.backend.models.plans.PlanDefinition;
 import com.orbitastra.backend.models.plans.enums.BillingCycle;
 import com.orbitastra.backend.models.plans.enums.PlanStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 /**
  * One plan in full, features included. Endpoint #10.
@@ -30,7 +31,7 @@ public record PlanDetailResponse(
         PlanStatus status,
         BillingCycle billingCycle,
         BigDecimal listPrice,
-        String currencyCode,
+        CurrencyCode currencyCode,
         Long maxStudents,
         Long maxUsers,
         Boolean publiclyAvailable,

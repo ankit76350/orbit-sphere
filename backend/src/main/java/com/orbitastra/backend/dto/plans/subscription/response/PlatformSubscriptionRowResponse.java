@@ -9,6 +9,7 @@ import com.orbitastra.backend.models.plans.PlanDefinition;
 import com.orbitastra.backend.models.plans.SchoolSubscription;
 import com.orbitastra.backend.models.plans.enums.BillingCycle;
 import com.orbitastra.backend.models.plans.enums.SubscriptionStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 /**
  * One subscription as it appears in the platform-wide list. Endpoint #30.
@@ -74,7 +75,7 @@ public record PlatformSubscriptionRowResponse(
         Boolean autoRenew,
         Boolean current,
         BigDecimal contractedPrice,
-        String currencyCode,
+        CurrencyCode currencyCode,
         Instant createdAt,
         Instant updatedAt) {
 

@@ -6,6 +6,7 @@ import java.time.Instant;
 import com.orbitastra.backend.models.plans.PlanDefinition;
 import com.orbitastra.backend.models.plans.enums.BillingCycle;
 import com.orbitastra.backend.models.plans.enums.PlanStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 /**
  * One plan as it now stands. Shared by every write in the catalogue group.
@@ -31,7 +32,7 @@ public record PlanResponse(
         PlanStatus status,
         BillingCycle billingCycle,
         BigDecimal listPrice,
-        String currencyCode,
+        CurrencyCode currencyCode,
         Long maxStudents,
         Long maxUsers,
         Instant effectiveFrom,

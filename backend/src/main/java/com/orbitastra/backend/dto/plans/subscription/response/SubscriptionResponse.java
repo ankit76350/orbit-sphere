@@ -7,6 +7,7 @@ import com.orbitastra.backend.models.plans.PlanDefinition;
 import com.orbitastra.backend.models.plans.SchoolSubscription;
 import com.orbitastra.backend.models.plans.enums.BillingCycle;
 import com.orbitastra.backend.models.plans.enums.SubscriptionStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 /**
  * What a school is subscribed to. Shared by the subscription writes.
@@ -34,7 +35,7 @@ public record SubscriptionResponse(
         Boolean autoRenew,
         BigDecimal contractedPrice,
         BigDecimal planListPrice,
-        String currencyCode,
+        CurrencyCode currencyCode,
         Long maxStudents,
         Long maxUsers,
         boolean hasLimitOverrides,
