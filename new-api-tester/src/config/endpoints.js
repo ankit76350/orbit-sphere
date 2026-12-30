@@ -18825,6 +18825,7 @@ makes a new code. Otherwise anybody could type somebody else's email and block t
         { status: 409, code: "LOGIN_TAKEN", when: "A finished account already uses that email or phone." },
         { status: 409, code: "CONCURRENT_MODIFICATION", when: "The same email was signed up twice at the same moment. One worked." },
         { status: 429, code: "CODE_REQUESTED_TOO_OFTEN", when: "Within a minute of the last code, or a sixth in an hour." },
+        { status: 429, code: "TOO_MANY_SIGN_UPS", when: "This computer made 5 new accounts in the last hour, or 20 today." },
       ],
       examples: [
         { id: "01", name: "FULL", expect: "201 Created",
@@ -19629,8 +19630,8 @@ password change ends it at once.
       captures: [],
       errors: [
         { status: 401, code: "NOT_SIGNED_IN", when: "No sign-in, or it has ended." },
-        { status: 400, code: "ID_TOKEN_INVALID", when: "The cookie was edited." },
-        { status: 400, code: "ID_TOKEN_EXPIRED", when: "The cookie is older than 15 minutes." },
+        { status: 401, code: "ID_TOKEN_INVALID", when: "The cookie was edited." },
+        { status: 401, code: "ID_TOKEN_EXPIRED", when: "The cookie is older than 15 minutes." },
         { status: 403, code: "ACCOUNT_NOT_ACTIVE", when: "The login was turned off." },
       ],
       examples: [
@@ -19641,10 +19642,10 @@ password change ends it at once.
         { id: "02", name: "NO COOKIE", expect: "401 NOT_SIGNED_IN",
           notes: `Clear the idtoken cookie, or never sign in.`,
           body: null },
-        { id: "03", name: "AN EDITED COOKIE", expect: "400 ID_TOKEN_INVALID",
+        { id: "03", name: "AN EDITED COOKIE", expect: "401 ID_TOKEN_INVALID",
           notes: `Change one letter of the idtoken cookie.`,
           body: null },
-        { id: "04", name: "AN EXPIRED COOKIE", expect: "400 ID_TOKEN_EXPIRED",
+        { id: "04", name: "AN EXPIRED COOKIE", expect: "401 ID_TOKEN_EXPIRED",
           notes: `Wait 15 minutes after Verify Email.`,
           body: null },
         { id: "05", name: "SIGNED OUT, RAN OUT, OR PASSWORD CHANGED", expect: "401 NOT_SIGNED_IN",

@@ -78,9 +78,16 @@ import tools.jackson.databind.ObjectMapper;
  * anybody who asked ({@code POST /local-user}) was deleted on 2026-12-27.
  *
  * <p>What it does not prove is that the sign-in is still open. Signing out ends the session
- * document, not the cookie's signature, so a copy of the cookie verifies for the rest of its 15
- * minutes. {@code GET /auth/me} checks the session; the school endpoints do not yet (identity
- * phase 5).
+ * document, not the cookie's signature, so a copy of the cookie still verifies here. That is why
+ * {@code GET /auth/me} and, since 2026-12-30, every school endpoint ({@link CurrentSchoolResolver})
+ * also read the session.
+ *
+ * <h2>A bad cookie answers 401 — since 2026-12-30</h2>
+ *
+ * <p>Edited, broken or run out, the answer is {@code 401} with the codes {@code ID_TOKEN_MALFORMED},
+ * {@code ID_TOKEN_INVALID} or {@code ID_TOKEN_EXPIRED}. It was {@code 400} before. 401 is the answer
+ * that means "sign in again", so an app that sees it knows to ask for a fresh sign-in (#7 refresh)
+ * and try once more.
  */
 @Component
 public class IdTokenCookie {
@@ -166,7 +173,7 @@ public class IdTokenCookie {
 
         String[] parts = raw.split("\\.");
         if (parts.length != 3) {
-            throw ApiException.badRequest("ID_TOKEN_MALFORMED",
+            throw ApiException.unauthorized("ID_TOKEN_MALFORMED",
                     "The " + COOKIE_NAME + " cookie is not a JWT. Sign in again.");
         }
 
@@ -179,7 +186,7 @@ public class IdTokenCookie {
         try {
             presented = Base64.getUrlDecoder().decode(parts[2]);
         } catch (IllegalArgumentException e) {
-            throw ApiException.badRequest("ID_TOKEN_MALFORMED",
+            throw ApiException.unauthorized("ID_TOKEN_MALFORMED",
                     "The " + COOKIE_NAME + " cookie's signature is not valid base64url.");
         }
 
@@ -191,7 +198,7 @@ public class IdTokenCookie {
         //! they take - and a test that measured that would be a flake. It is pinned here instead:
         //! if you are reading this because a linter suggested Arrays.equals, the answer is no.
         if (!MessageDigest.isEqual(expected, presented)) {
-            throw ApiException.badRequest("ID_TOKEN_INVALID",
+            throw ApiException.unauthorized("ID_TOKEN_INVALID",
                     "The " + COOKIE_NAME + " cookie's signature does not match. It was not issued "
                             + "by this server, or it has been edited. Sign in again.");
         }
@@ -207,7 +214,7 @@ public class IdTokenCookie {
             //! JACKSON 3's exceptions are UNCHECKED, so nothing forces this catch to exist - which
             //! is exactly why it has to be written deliberately. Without it a cookie holding
             //! "aGVsbG8" is a 500.
-            throw ApiException.badRequest("ID_TOKEN_MALFORMED",
+            throw ApiException.unauthorized("ID_TOKEN_MALFORMED",
                     "The " + COOKIE_NAME + " cookie's claims could not be read.");
         }
 
@@ -215,11 +222,11 @@ public class IdTokenCookie {
         //! the exp claim is worthless unless something reads it.
         Object exp = payload.get("exp");
         if (!(exp instanceof Number expiry)) {
-            throw ApiException.badRequest("ID_TOKEN_MALFORMED",
+            throw ApiException.unauthorized("ID_TOKEN_MALFORMED",
                     "The " + COOKIE_NAME + " cookie has no expiry.");
         }
         if (Instant.now().getEpochSecond() >= expiry.longValue()) {
-            throw ApiException.badRequest("ID_TOKEN_EXPIRED",
+            throw ApiException.unauthorized("ID_TOKEN_EXPIRED",
                     "The " + COOKIE_NAME + " cookie expired. Sign in again.");
         }
 

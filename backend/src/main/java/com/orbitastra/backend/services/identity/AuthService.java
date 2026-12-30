@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -96,6 +97,12 @@ public class AuthService {
 
     private static final Duration LOCKED_FOR = Duration.ofMinutes(15);
 
+    // One computer may make at most this many new accounts, so nobody can use up the day's free
+    // emails by signing up with hundreds of addresses. A school owner signs up once; staff join by
+    // invite, which does not count.
+    private static final int MOST_SIGN_UPS_IN_AN_HOUR = 5;
+    private static final int MOST_SIGN_UPS_IN_A_DAY = 20;
+
     private static final String WRONG_LOGIN_MESSAGE =
             "That email or phone and password do not match an account.";
 
@@ -140,7 +147,7 @@ public class AuthService {
      * a failed save stops the method before any email goes out.
      */
     @Transactional
-    public SignUpResponse signUp(SignUpRequest request) {
+    public SignUpResponse signUp(SignUpRequest request, String ipAddress) {
 
         //! Step 1 - tidy what was typed, and check it
         log.info("[signUp] Step 1: Checking the email, phone and password");
@@ -186,8 +193,38 @@ public class AuthService {
         }
         UserAccount losesPhone = heldByAnother ? phoneHolder : null;
 
-        //! Step 4 - not too many codes for one email
+        //! Step 4 - not too many new accounts from one computer. Trying again with the same email
+        //! makes no new account, so it is not counted here; the limit on codes for one email covers it.
         Instant now = Instant.now();
+        if (unfinished == null && ipAddress != null) {
+            // TODO: read user accounts
+            List<Instant> madeToday = accounts.findBySignUpIpAddressAndCreatedAtAfter(ipAddress, now.minus(Duration.ofDays(1)))
+                    .stream()
+                    .map(UserAccount::getCreatedAt)
+                    .filter(Objects::nonNull)
+                    .sorted()
+                    .toList();
+            List<Instant> madeThisHour = madeToday.stream()
+                    .filter(made -> made.isAfter(now.minus(Duration.ofHours(1))))
+                    .toList();
+            if (madeToday.size() >= MOST_SIGN_UPS_IN_A_DAY) {
+                //! Rounded up, so "try again in 3 hours" is never too early.
+                long hours = Math.max(1, (Duration.between(now, madeToday.get(0).plus(Duration.ofDays(1))).toMinutes() + 59) / 60);
+                log.info("[signUp] Step 2: Refused, {} accounts made from one computer today", madeToday.size());
+                throw ApiException.tooManyRequests("TOO_MANY_SIGN_UPS",
+                        MOST_SIGN_UPS_IN_A_DAY + " accounts have been made from this computer today. Try "
+                                + "again in " + hours + " hour(s).");
+            }
+            if (madeThisHour.size() >= MOST_SIGN_UPS_IN_AN_HOUR) {
+                long minutes = Math.max(1, (Duration.between(now, madeThisHour.get(0).plus(Duration.ofHours(1))).toSeconds() + 59) / 60);
+                log.info("[signUp] Step 2: Refused, {} accounts made from one computer this hour", madeThisHour.size());
+                throw ApiException.tooManyRequests("TOO_MANY_SIGN_UPS",
+                        MOST_SIGN_UPS_IN_AN_HOUR + " accounts have been made from this computer in the last "
+                                + "hour. Try again in " + minutes + " minute(s).");
+            }
+        }
+
+        //! Step 5 - not too many codes for one email
         OneTimeCode waiting = null;
         if (unfinished != null) {
             // TODO: read one time code
@@ -197,9 +234,10 @@ public class AuthService {
             utils.checkCodeNotAskedTooOften(waiting, now);
         }
 
-        //! Step 5 - get the account and the code ready
+        //! Step 6 - get the account and the code ready
         log.info("[signUp] Step 3: Preparing the account and a 6-digit code");
-        UserAccount account = unfinished != null ? unfinished : UserAccount.builder().normalizedEmail(email).build();
+        UserAccount account = unfinished != null ? unfinished
+                : UserAccount.builder().normalizedEmail(email).signUpIpAddress(ipAddress).build();
 
         account.setFullName(request.fullName().trim());
         account.setNormalizedPhone(phone);
@@ -213,7 +251,7 @@ public class AuthService {
                 : OneTimeCode.builder().purpose(OneTimeCodePurpose.VERIFY_EMAIL).build();
         utils.putNewCodeOn(codeRow, code, EMAIL_CODE_WORKS_FOR, now);
 
-        //! Step 6 - save them together, so there is never an account without its code
+        //! Step 7 - save them together, so there is never an account without its code
         log.info("[signUp] Step 4: Saving the account and its code");
         if (losesPhone != null) {
             losesPhone.setNormalizedPhone(null);
@@ -228,7 +266,7 @@ public class AuthService {
         // TODO: insert or update one time code
         codes.save(codeRow);
 
-        //! Step 7 - send the code. Always the LAST thing: an email cannot be taken back.
+        //! Step 8 - send the code. Always the LAST thing: an email cannot be taken back.
         log.info("[signUp] Step 5: Sending the code for account {}", account.getId());
         long minutes = EMAIL_CODE_WORKS_FOR.toMinutes();
         

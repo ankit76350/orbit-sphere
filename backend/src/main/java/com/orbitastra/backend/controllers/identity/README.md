@@ -284,10 +284,16 @@ resume they sign in and read again; their membership turned off while the sessio
 second device after a password change, are refused `401`; no cookie is still `400
 TENANT_NOT_RESOLVED`; the owner's memberships list, subscription and who-am-I still answer `200`.
 
-### Nothing limits sign-ups from one computer
+### Sign-ups are limited per computer (done 2026-12-30)
 
-The limits are per email. Somebody could sign up with hundreds of different emails and use up the day's
-free emails (about 300). It needs a limit per internet address before launch.
+One computer may make at most **5 new accounts an hour and 20 a day** through [#1](#e1), so nobody can use
+up the day's free emails (about 300) by signing up with hundreds of addresses. More is refused with `429
+TOO_MANY_SIGN_UPS`, and the message says how long to wait. The address is kept on the account as
+`signUpIpAddress`. Staff who join by invite are not counted.
+
+Behind a proxy every request would seem to come from the proxy, so `server.forward-headers-strategy=native`
+is set: the app reads the real address from the proxy's `X-Forwarded-For` header, and believes it only from
+a proxy on a private network address.
 
 ### The phone is never proved, but it already signs in
 
@@ -322,7 +328,8 @@ new database needs `app.mongo.sync-indexes=true` once.**
 | `app.mail.from` | not needed | such as `no-reply@<your-domain>` |
 | `spring.mail.host` `port` `username` `password` | not needed | from the free sending service (Brevo: `smtp-relay.brevo.com`, 587) |
 | `app.auth.code-secret` | a built-in one, with a warning | **a long random value**, different from the one below |
-| `app.auth.jwt-secret` | a built-in one, with a warning | **a long random value.** The built-in one would let anybody forge a sign-in. Phase 5 will refuse to start without it. Was `app.local-user.jwt-secret` until 2026-12-27 |
+| `app.auth.jwt-secret` | a built-in one, with a warning | **a long random value.** The built-in one would let anybody forge a sign-in. The app does not yet refuse to start without it, so do not forget it. Was `app.local-user.jwt-secret` until 2026-12-27 |
+| `server.forward-headers-strategy` | `native` (set in `application.properties`, which git ignores) | **`native`**, or `SERVER_FORWARD_HEADERS_STRATEGY=native`. Behind a proxy, without it every request seems to come from the proxy, and the sign-up limit per computer would block everybody at once. |
 | `app.signup.trial-plan-code` | `STARTER_PLAN` (in `application-dev.properties`) | the plan new schools try. It has to be published (plans have no versions since 2026-12-27) |
 | `app.signup.trial-days` | `30` | `30` |
 
@@ -410,7 +417,7 @@ they are built.
 | 400 | `CODE_INVALID` | Wrong, used, expired, made for something else, or out of tries. At [#13](#e13) also an unknown login, or an invite the school withdrew. |
 | 401 | `INVALID_CREDENTIALS` | Unknown email or phone, or wrong password. |
 | 401 | `NOT_SIGNED_IN` | No sign-in where one is needed, or it has ended. |
-| 400 | `ID_TOKEN_INVALID` `ID_TOKEN_EXPIRED` | The `idtoken` cookie was edited, or is older than 15 minutes. |
+| 401 | `ID_TOKEN_MALFORMED` `ID_TOKEN_INVALID` `ID_TOKEN_EXPIRED` | The `idtoken` cookie is broken, was edited, or is older than 15 minutes. It was `400` until 2026-12-30. |
 | 401 | `SESSION_ENDED` | [#7](#e7) with a session that was signed out, expired or replaced. |
 | 403 | `EMAIL_NOT_VERIFIED` | The right password, but the sign-up code was never entered. |
 | 403 | `ACCOUNT_NOT_ACTIVE` | The account is `SUSPENDED` or `DISABLED`. |
@@ -437,6 +444,7 @@ they are built.
 | 400 | `REASON_REQUIRED` | [#16](#e16): suspend or end with no reason. |
 | 404 | `MEMBERSHIP_NOT_FOUND` | [#16](#e16) with an id that is not a membership of this school. |
 | 409 | `ACCOUNT_OWNER_PROTECTED` | [#16](#e16), a role change or a staff delete on the school's account owner. |
+| 429 | `TOO_MANY_SIGN_UPS` | [#1](#e1): this computer made 5 new accounts in the last hour, or 20 today. The message says how long to wait. |
 | 429 | `CODE_REQUESTED_TOO_OFTEN` | [#1](#e1), [#3](#e3), [#12](#e12) sent again: a new code within a minute of the last, or a sixth in an hour. The message says how long to wait. |
 | 400 | `PURPOSE_NOT_ALLOWED` | [#3](#e3) asked for an `INVITE` code. |
 
@@ -490,6 +498,9 @@ they are built.
                                moment; one worked
 429 CODE_REQUESTED_TOO_OFTEN — within a minute, or a
                                sixth in an hour
+429 TOO_MANY_SIGN_UPS        — this computer made 5 new
+                               accounts this hour, or 20
+                               today
 </pre></td>
 </tr>
 </table>
@@ -515,6 +526,13 @@ with the same number.
 reached, or email is switched off and the code is in the server log. The account is saved either way.
 
 **No `Location` header.** There is no address that reads an account by its id, only [#5](#e5).
+
+**At most 5 new accounts an hour, and 20 a day, from one computer** (since 2026-12-30). More is `429
+TOO_MANY_SIGN_UPS` with how long to wait, rounded up. Signing up again with the same email makes no new
+account, so it is not counted; the limit on codes for one email covers it. See [Sign-ups are limited per
+computer](#sign-ups-are-limited-per-computer-done-2026-12-30). Tested on 2026-12-30 on a scratch copy:
+five from one computer worked and the sixth was refused, another computer still worked, and twenty
+spread over the day were refused with "try again in 3 hour(s)".
 
 **Tests.** 20 cases were run against the running app on 2026-12-17, including five sign-ups with one
 email at the same moment (one account was made). Email was sent to a test mail server on the same
@@ -793,8 +811,8 @@ With a school, "current" is the open one, and
 
 401 NOT_SIGNED_IN      — no sign-in, or it has
                          ended
-400 ID_TOKEN_INVALID   — the cookie was edited
-400 ID_TOKEN_EXPIRED   — older than 15 minutes
+401 ID_TOKEN_INVALID   — the cookie was edited
+401 ID_TOKEN_EXPIRED   — older than 15 minutes
 403 ACCOUNT_NOT_ACTIVE — the login was turned off
 </pre></td>
 </tr>
@@ -812,9 +830,9 @@ With a school, "current" is the open one, and
 account, be `active`, not be past `expiresAt`, and have started after the last password change.
 Otherwise `401 NOT_SIGNED_IN`, at once rather than when the cookie runs out.
 
-**An edited or expired cookie answers `400`, not `401`.** That comes from
-[`IdTokenCookie`](../../common/current/IdTokenCookie.java), which every school endpoint shares. Changing
-it to `401` is still to do: phase 5 (2026-12-30) added the session check but left this answer as it was.
+**An edited, broken or expired cookie answers `401`** (since 2026-12-30; it was `400`). That comes from
+[`IdTokenCookie`](../../common/current/IdTokenCookie.java), which every school endpoint shares. 401 means
+"sign in again", so the app refreshes the sign-in ([#7](#e7)) and tries once more.
 
 **`needsSchoolSetup` is `true` when the list is empty.** A membership that has `ENDED` still counts as a
 school, the same rule [#8](#e8) uses.
