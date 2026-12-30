@@ -12,6 +12,7 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
 
 import com.orbitastra.backend.models.base.SchoolBase;
 import com.orbitastra.backend.models.finance.enums.ConcessionType;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -93,9 +94,9 @@ public class ConcessionPolicy extends SchoolBase {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal fixedAmount;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // Heads this discount may reduce. At least one, and nothing outside this list
     // is ever touched. Example: the id of the TUITION head

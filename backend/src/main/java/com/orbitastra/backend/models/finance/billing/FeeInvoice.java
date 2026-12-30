@@ -16,6 +16,7 @@ import com.orbitastra.backend.models.base.AcademicStudentSchoolBase;
 import com.orbitastra.backend.models.finance.billing.embedded.FeeInvoiceLine;
 import com.orbitastra.backend.models.finance.enums.ChargeSourceType;
 import com.orbitastra.backend.models.finance.enums.FeeInvoiceStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -135,9 +136,9 @@ public class FeeInvoice extends AcademicStudentSchoolBase {
     @NotNull
     private LocalDate dueDate;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // Example: FeeInvoiceStatus.PARTIALLY_PAID
     @NotNull

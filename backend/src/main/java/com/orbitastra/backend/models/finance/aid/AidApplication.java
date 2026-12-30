@@ -13,6 +13,7 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
 
 import com.orbitastra.backend.models.base.AcademicStudentSchoolBase;
 import com.orbitastra.backend.models.finance.enums.AidApplicationStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -81,9 +82,9 @@ public class AidApplication extends AcademicStudentSchoolBase {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal requestedAmount;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // Private household and income details, encrypted before being saved.
     // Example: "enc:v1:7c6b5a4938271605f4e3d2c1"

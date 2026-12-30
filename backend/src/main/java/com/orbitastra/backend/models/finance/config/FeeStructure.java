@@ -16,6 +16,7 @@ import com.orbitastra.backend.models.base.SchoolBase;
 import com.orbitastra.backend.models.finance.config.embedded.FeeInstallment;
 import com.orbitastra.backend.models.finance.config.embedded.FeeStructureLine;
 import com.orbitastra.backend.models.finance.enums.FeeStructureStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -103,9 +104,9 @@ public class FeeStructure extends SchoolBase {
     @Builder.Default
     private FeeStructureStatus status = FeeStructureStatus.DRAFT;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // First date bills may be made from this version. Example: 2026-04-01
     private LocalDate effectiveFrom;
