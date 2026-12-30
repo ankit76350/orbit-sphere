@@ -1,3 +1,4 @@
+- [Rules and decisions are written in `memory/`](where-rules-and-decisions-are-written.md) — every rule or decision goes in this repo folder, one file each, with a line here; never in an agent's private memory, so every colleague and their agent reads the same thing
 - [Backend Foundation Review](backend-foundation-review.md) — 2026-07-18 review: critical gaps (committed DB creds, no auth, no tenant isolation) to fix before new modules
 - [Code Comment & Log Style](backend/code-writing-rules/code-comment-and-log-style.md) — write all comments and logs in simple, plain, beginner-friendly language; no jargon
 - [MongoDB Document ID Naming](backend/code-writing-rules/model/mongodb-document-id-naming.md) — fields that store another MongoDB document's ObjectId must use the `DocsId` suffix
