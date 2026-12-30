@@ -20019,6 +20019,7 @@ Accepting the invite is #13, not built yet.
         { status: 400, code: "VALIDATION_FAILED", when: "roleKeys is missing or empty." },
         { status: 400, code: "ROLE_NOT_FOUND", when: "A role key is not an active role of this school. The message lists the school's roles." },
         { status: 400, code: "STAFF_HAS_NO_EMAIL_OR_PHONE", when: "The staff record has neither, so they would have nothing to sign in with." },
+        { status: 400, code: "STAFF_PHONE_INVALID", when: "The staff record's phone is not a mobile number, and it has no email. With an email the invite goes ahead without the phone." },
         { status: 400, code: "TENANT_NOT_RESOLVED", when: "No idtoken, or the sign-in has no school open." },
         { status: 401, code: "NOT_SIGNED_IN", when: "The sign-in has ended." },
         { status: 403, code: "NOT_ALLOWED", when: "Signed in, but not an active SCHOOL_ADMIN of this school." },

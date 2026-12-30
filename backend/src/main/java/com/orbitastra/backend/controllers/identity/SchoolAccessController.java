@@ -41,7 +41,7 @@ public class SchoolAccessController {
 
     /**
      * Endpoint #12 — invite a staff member, with their roles. A 6-digit code that works for 7 days goes
-     * to their email. 200 with the invite; 400 ROLE_NOT_FOUND or STAFF_HAS_NO_EMAIL_OR_PHONE; 401
+     * to their email. 200 with the invite; 400 ROLE_NOT_FOUND, STAFF_HAS_NO_EMAIL_OR_PHONE or STAFF_PHONE_INVALID; 401
      * NOT_SIGNED_IN; 403 NOT_ALLOWED; 404 STAFF_NOT_FOUND; 409 ALREADY_HAS_LOGIN,
      * EMAIL_AND_PHONE_ON_TWO_LOGINS, LOGIN_USED_BY_OTHER_STAFF, LOGIN_NOT_ACTIVE or NO_WAY_TO_SEND_CODE;
      * 429 CODE_REQUESTED_TOO_OFTEN when sent again within a minute.

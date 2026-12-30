@@ -154,7 +154,22 @@ public class SchoolAccessService {
         //! phone already has, or none and a new one is made
         log.info("[inviteStaff] Step 2: Finding the login for staff member {}", person.getId());
         String staffEmail = TextHelper.lowercaseOrNull(person.getEmailAddress());
-        String staffPhone = person.getPhoneNumber();
+        //! The staff record keeps the phone as the school typed it ("9876543210"); a login keeps it
+        //! as "+919876543210". Put it in the login's form first, or the two never match: an existing
+        //! login would be missed and a new one saved with a phone nobody can sign in with.
+        String staffPhone;
+        try {
+            staffPhone = utils.normalisePhone(person.getPhoneNumber());
+        } catch (ApiException notAMobile) {
+            if (staffEmail == null) {
+                throw ApiException.badRequest("STAFF_PHONE_INVALID",
+                        person.getFullName() + "'s phone on their staff record, '" + person.getPhoneNumber()
+                                + "', is not a mobile number they could sign in with, and they have no email. "
+                                + "Correct the staff record first.");
+            }
+            // A landline beside a good email: the invite goes by email, and the login gets no phone.
+            staffPhone = null;
+        }
         UserAccount account;
         if (sentAgain) {
             // TODO: read user account

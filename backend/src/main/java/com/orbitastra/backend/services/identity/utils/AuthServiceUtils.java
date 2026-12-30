@@ -76,6 +76,7 @@ public class AuthServiceUtils {
      *
      * Used by:
      * - acceptInvite()
+     * - inviteStaff()
      * - resetPassword()
      * - signIn()
      */
