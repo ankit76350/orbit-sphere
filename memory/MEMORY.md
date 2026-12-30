@@ -29,3 +29,4 @@
 - [How a student is created](product/student-creation-flow.md) — admit the child with guardians first, no class or year; placing them is a separate later step
 - [Notifications are designed last](product/notifications-designed-last.md) — fee reminders and every message wait for the one notification system; no module builds its own
 - [Phone numbers are not verified yet](product/phone-verification-later.md) — phone signs in but is never proved; add SMS verification before launch, not unasked
+- [Phase 1 plan](product/phase-1-plan.md) — build up to homework and student invoices with the web app and testing by end of January 2027, then deploy; until then any signed-in active member can do anything in their school, and permissions are decided just before deployment

@@ -16,9 +16,11 @@ When the code and this page disagree, fix one of them so they match again.
   (2026-12-30, in `services/core/utils/DefaultRoles.java`). Every new school gets all six. A school set
   up earlier gets the missing ones when the platform runs **Complete provisioning**
   (`POST /platform/schools/{id}/complete-provisioning`) on it once.
-- **Not built yet:** the check that refuses somebody whose role does not allow an action. Today any
-  active member can use every school page. Only the staff access endpoints (identity #12, #15, #16)
-  check for SCHOOL_ADMIN.
+- **Not built yet, on purpose:** the check that refuses somebody whose role does not allow an action.
+  **In phase 1, any signed-in active member can use every school page** ([phase-1-plan](phase-1-plan.md)).
+  The owner decides the permissions just before deployment, after homework and invoices are built,
+  and the tables below may change then. Only the staff access endpoints (identity #12, #15, #16)
+  check for SCHOOL_ADMIN today.
 
 ---
 
@@ -168,7 +170,7 @@ Their own child only. Read-mostly.
 
 ---
 
-## How the check will work (to build next)
+## How the check will work (built just before deployment)
 
 1. **One central check, in the controller**, under its own `//! Gate` banner, the same way the other
    gates work: gates are called in the controller, never in the service.
