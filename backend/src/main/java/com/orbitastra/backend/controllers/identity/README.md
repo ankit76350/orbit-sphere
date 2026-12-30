@@ -152,7 +152,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | **2** | The owner sets up their school, starts a trial and has full access | #8 built | done |
 | **3** | Forgot and change password | #9, #10, #11 built | done |
 | **4** | Staff join by invite, and the admin manages access | #12–#17 | #12 built 2026-12-28, #13, #15 and #16 built 2026-12-29 |
-| **5** | Every school endpoint needs a sign-in | no new endpoint: the school endpoints start checking the session the way [#5](#e5) does. The development door `/local-user` was deleted on 2026-12-27, so the sign-in cookie is already the only way to a school | |
+| **5** | Every school endpoint needs a sign-in | no new endpoint: the school endpoints check the session and the membership the way [#5](#e5) does, in one place ([`CurrentSchoolResolver`](../../common/current/CurrentSchoolResolver.java)). The development door `/local-user` was deleted on 2026-12-27 | done 2026-12-30 |
 | **6** | Platform users, and `/platform/**` guarded | #18 to #22 built (done early, 2026-12-23) | done |
 
 **Why this order.** The guard comes after phases 1 to 4 on purpose. Switching it on first would lock
@@ -260,13 +260,29 @@ Every endpoint marked **in web** above is called from a real screen in `web/`. T
 sign-in alive with [#7](#e7) about every 14 minutes, retries a call once after a stale cookie, and
 sends a person with no school to the school setup screen from [#5](#e5)'s `needsSchoolSetup`.
 
-### There is still no protection on the rest of the API
+### Every school endpoint checks the sign-in (phase 5, done 2026-12-30)
 
 Since 2026-12-27 the only thing that issues an `idtoken` is a sign-in: `POST /local-user`, the
-development door that gave anybody a token for any school, is deleted. A school endpoint can only be
-reached with a cookie that a password or a code earned. What is still missing is phase 5: the school
-endpoints do not yet check that the session is open, so a copy of the cookie keeps working for the
-rest of its 15 minutes after a sign-out. **Do not put the API on the internet before phase 5.**
+development door that gave anybody a token for any school, is deleted. Since 2026-12-30 every school
+endpoint also checks, through [`CurrentSchoolResolver`](../../common/current/CurrentSchoolResolver.java),
+that the sign-in is still open and that the person's membership in that school is still `ACTIVE`. So a
+sign-out, a password change, or a suspend or end from [#16](#e16) is refused on the very next request,
+not up to 15 minutes later:
+
+- `401 NOT_SIGNED_IN`: the session is closed, ran out, or is not this person's;
+- `403 MEMBERSHIP_NOT_ACTIVE`: the membership is no longer `ACTIVE`, or is not in this school.
+
+It costs two small reads on each school request (the session and the membership). The login itself is
+not read: every password change already closes the sessions. **Whoever builds "turn off a login" must
+close that login's sessions too**, as #16 does, or the school endpoints will not notice.
+
+**Tests.** 13 cases were run on 2026-12-30 against a copy of the app on a scratch database (dropped
+afterwards; the real counts were the same before and after): an owner and a newly accepted teacher read
+staff; after a suspend, the teacher's old cookie is refused `401` on staff and on academic years; after a
+resume they sign in and read again; their membership turned off while the session stayed open answers
+`403 MEMBERSHIP_NOT_ACTIVE`, and `200` again once turned back on; an old cookie after sign-out, and a
+second device after a password change, are refused `401`; no cookie is still `400
+TENANT_NOT_RESOLVED`; the owner's memberships list, subscription and who-am-I still answer `200`.
 
 ### Nothing limits sign-ups from one computer
 
@@ -398,7 +414,7 @@ they are built.
 | 401 | `SESSION_ENDED` | [#7](#e7) with a session that was signed out, expired or replaced. |
 | 403 | `EMAIL_NOT_VERIFIED` | The right password, but the sign-up code was never entered. |
 | 403 | `ACCOUNT_NOT_ACTIVE` | The account is `SUSPENDED` or `DISABLED`. |
-| 403 | `MEMBERSHIP_NOT_ACTIVE` | [#17](#e17) to a school where they are not `ACTIVE`. |
+| 403 | `MEMBERSHIP_NOT_ACTIVE` | Any school endpoint, when the membership the sign-in opened is no longer `ACTIVE` (phase 5). [#17](#e17) to a school where they are not `ACTIVE`. |
 | 403 | `NOT_ALLOWED` | [#12](#e12) and [#14](#e14) to [#16](#e16) by somebody without `SCHOOL_ADMIN`. |
 | 400 | `ROLE_NOT_FOUND` | [#12](#e12) with a role key that is not an active role of the school. |
 | 400 | `STAFF_HAS_NO_EMAIL_OR_PHONE` | [#12](#e12) for a staff record with neither. |
@@ -720,8 +736,8 @@ they work straight after signing in, with no school picker.
 **noRollbackFor.** Like #2, the method runs with `@Transactional(noRollbackFor = ApiException.class)`,
 so a refused sign-in still saves the wrong-password count.
 
-**Not checked yet: the school's own status.** A `SUSPENDED` school still opens. That check belongs
-with the plan guard in phase 5.
+**Not checked yet: the school's own status.** A `SUSPENDED` school still opens. The school endpoints
+that change things refuse it through their live-or-paying gates.
 
 **Tests.** 21 cases were run against the running app on 2026-12-22, including the lock, sign-in by
 phone, three schools with one `ENDED`, and a School endpoint called with the new cookie. There are no
@@ -798,7 +814,7 @@ Otherwise `401 NOT_SIGNED_IN`, at once rather than when the cookie runs out.
 
 **An edited or expired cookie answers `400`, not `401`.** That comes from
 [`IdTokenCookie`](../../common/current/IdTokenCookie.java), which every school endpoint shares. Changing
-it to `401` is for phase 5.
+it to `401` is still to do: phase 5 (2026-12-30) added the session check but left this answer as it was.
 
 **`needsSchoolSetup` is `true` when the list is empty.** A membership that has `ENDED` still counts as a
 school, the same rule [#8](#e8) uses.
@@ -840,9 +856,8 @@ Clears the idtoken and refreshtoken cookies.
 both cookies, and nothing is written. A session already ended keeps its first `endedAt`.
 
 **Ended at once everywhere it matters.** [#5](#e5) checks the session, so it refuses this device's
-`idtoken` straight away. The School endpoints read only the cookie, so a copied `idtoken` would still
-work there until its 15 minutes run out. The browser's own copy is cleared. Closing that gap is
-phase 5.
+`idtoken` straight away. The browser's own copy is cleared. Since phase 5 (2026-12-30) the school
+endpoints check the session too, so a copied `idtoken` is refused there as well.
 
 **Tests.** 7 cases were run against the running app on 2026-12-22, with two devices signed in to one
 account: only the one signed out ended. There are no automated tests.
@@ -1522,10 +1537,10 @@ at least one active admin always remains. The check would never run.
 **Only a school admin**, through gate 5 as in [#15](#e15). **No live-or-paying gate**: a school that is
 suspended or unpaid must still be able to take somebody's access away.
 
-**It can take up to 15 minutes to reach them.** On suspend and end, every session with this school open
-ends at once, so [#5](#e5) and [#7](#e7) refuse them straight away and sign-in ([#4](#e4)) no longer opens this
-school. But an `idtoken` already given out works on the other school endpoints until it runs out, at
-most 15 minutes, because those endpoints read only the cookie (identity phase 5).
+**It reaches them at once.** On suspend and end, every session with this school open ends, so [#5](#e5)
+and [#7](#e7) refuse them straight away and sign-in ([#4](#e4)) no longer opens this school. Since phase 5
+(2026-12-30) every other school endpoint checks the session and the membership too, so an `idtoken`
+already given out is refused on their very next request.
 
 **Tests.** 15 cases were run on 2026-12-29 against a copy of the app on a scratch database (dropped
 afterwards; the real counts were the same before and after): suspend with no reason, an old version, no
