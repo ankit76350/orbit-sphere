@@ -11,6 +11,7 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
 import com.orbitastra.backend.models.base.SchoolBase;
 import com.orbitastra.backend.models.inventory.enums.InventoryItemType;
 import com.orbitastra.backend.models.inventory.enums.UnitOfMeasure;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -137,9 +138,9 @@ public class InventoryItem extends SchoolBase {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal lastPurchaseRate;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // How many days after issue a NON_CONSUMABLE item is normally due back. Null for
     // items nobody expects back on a schedule, such as a bedsheet. Example: 7

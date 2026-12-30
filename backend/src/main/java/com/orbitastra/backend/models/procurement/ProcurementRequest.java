@@ -17,6 +17,7 @@ import com.orbitastra.backend.models.procurement.embedded.ProcurementQuote;
 import com.orbitastra.backend.models.procurement.embedded.ProcurementRequestLine;
 import com.orbitastra.backend.models.procurement.enums.ProcurementRequestStatus;
 import com.orbitastra.backend.models.procurement.enums.ProcurementUrgency;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -149,9 +150,9 @@ public class ProcurementRequest extends SchoolBase {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal estimatedTotalAmount;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // Where the request has got to. Example: ProcurementRequestStatus.APPROVED
     @NotNull
