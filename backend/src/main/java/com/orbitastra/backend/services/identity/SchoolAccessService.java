@@ -192,7 +192,9 @@ public class SchoolAccessService {
             }
             account = byEmail != null ? byEmail : byPhone;
         }
-        boolean hadLoginAlready = account != null && account.getStatus() != UserAccountStatus.INVITED;
+        //! ACTIVE only, the same test #13 makes. A sign-up never finished (PENDING_VERIFICATION) has
+        //! no proven password, so #13 lets them choose one: the email must say so too.
+        boolean hadLoginAlready = account != null && account.getStatus() == UserAccountStatus.ACTIVE;
         if (account != null && (account.getStatus() == UserAccountStatus.SUSPENDED
                 || account.getStatus() == UserAccountStatus.DISABLED)) {
             throw ApiException.conflict("LOGIN_NOT_ACTIVE",
