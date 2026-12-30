@@ -138,3 +138,30 @@ refusal is thrown in two places. Do not make a small method that only builds an 
 
 **Why:** you see the code and the message right where the request is refused, without jumping to
 another method.
+
+## A service file holds only its endpoint methods (added 2026-09-24)
+
+A `…Service.java` file contains **nothing but its public endpoint methods**. Every other named method
+moves to the module's `utils/<Name>ServiceUtils.java`, whatever it is: a check, a small job that turns
+a status into a sentence, a response builder. It does not matter how many callers it has.
+
+The owner's words: *"In every service file there will be only main service functions, and all the
+extra functions should be placed into the utils."*
+
+**Why:** a service file that is only its endpoints reads straight down, one endpoint after another.
+
+**How it fits the other rules on this page:**
+
+- **Database calls still stay in the endpoint method** (see "Database work stays in the main service
+  method" above). Only the non-database work moves to utils.
+- **Utils still never call each other.** If a moved method needed a sibling, the endpoint calls the
+  sibling and passes the result in as a parameter. Sometimes that means a four-line lookup appears
+  twice in utils. That is the accepted price.
+- **Logic for one endpoint can stay inline** inside that endpoint, as a `//! Step N` block, even when it
+  is long. Do not make a named method only to tidy the file. A named method with one caller, whose
+  `Used by:` would list one endpoint, is usually not needed.
+- After writing a service, every `private` method in it is a mistake: move it to utils, make it
+  `public`, and give it a `Used by:` list.
+- Every utils and helper method is declared at **one level of indent** (four spaces). A method
+  declared deeper once hid a broken rule from every check. `new-api-tester/smoke-test.mjs` checks both
+  that no helper calls another and that each sits at one indent.

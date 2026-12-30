@@ -24,8 +24,11 @@ colleague and every colleague's agent reads the same rules and builds the projec
 1. **One file per rule or decision**, named in plain words, such as
    `plans-give-every-feature-with-limits.md`.
 2. **Put it in the right folder:**
-   - `memory/backend/`: how backend code is written (`code-writing-rules/`, `api/`);
+   - `memory/backend/`: how backend code is written (`code-writing-rules/`, `api/`), and how to work
+     on it day to day (`working/`);
    - `memory/frontend/`: how the web app looks and behaves;
+   - `memory/api-tester/`: rules for `new-api-tester`;
+   - `memory/postman/`: rules for the Postman collection;
    - `memory/product/`: business and product decisions, such as what a plan includes;
    - `memory/` itself: rules about the whole project, like this one.
 3. **Start the file with** a short frontmatter (`name`, `description`, `metadata.type`), then the rule,
