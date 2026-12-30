@@ -2888,7 +2888,7 @@ safe to send when you do not know what state the school is in. That is the point
 
 | Case | Status | Code |
 |---|---|---|
-| Fresh school | \`200\` | — 48 sequences, 3 roles created |
+| Fresh school | \`200\` | — 48 sequences, 6 roles created |
 | Sent again | \`200\` | — 0 created, everything already present |
 | Partial repair | \`200\` | — only the gaps created |
 | Unknown id | \`404\` | \`SCHOOL_NOT_FOUND\` |
@@ -2931,8 +2931,8 @@ safe to send when you do not know what state the school is in. That is the point
           expect: "200 OK",
           notes: `Run "Create School" first — it saves {{schoolId}}.
     OUT: numberSequencesCreated: 47,  numberSequencesAlreadyPresent: 0
-         rolesCreated: 3,             rolesAlreadyPresent: 0
-         roleKeys: ["GUARDIAN","SCHOOL_ADMIN","TEACHER"]
+         rolesCreated: 6,             rolesAlreadyPresent: 0
+         roleKeys: ["ACCOUNTANT","FRONT_OFFICE","GUARDIAN","PRINCIPAL","SCHOOL_ADMIN","TEACHER"]
          readyToActivate: true`,
           body: null,
         },
@@ -2942,7 +2942,7 @@ safe to send when you do not know what state the school is in. That is the point
           expect: "200 OK",
           notes: `Same {{schoolId}}, no changes needed. Nothing is written.
     OUT: numberSequencesCreated: 0,  numberSequencesAlreadyPresent: 47
-         rolesCreated: 0,            rolesAlreadyPresent: 3
+         rolesCreated: 0,            rolesAlreadyPresent: 6
          readyToActivate: true
 
     Still 200, not 201. A call that created nothing because everything was
@@ -2959,10 +2959,14 @@ safe to send when you do not know what state the school is in. That is the point
       db.roles.deleteOne({schoolId: "<id>", roleKey: "TEACHER"})
 
     OUT: numberSequencesCreated: 1,  numberSequencesAlreadyPresent: 46
-         rolesCreated: 1,            rolesAlreadyPresent: 2
+         rolesCreated: 1,            rolesAlreadyPresent: 5
 
     It fills only the gaps. An existing role is skipped, never overwritten —
-    so a school that edited SCHOOL_ADMIN's permissions keeps them.`,
+    so a school that edited SCHOOL_ADMIN's permissions keeps them.
+
+    A school set up before 2026-12-30 has only three roles. Sending this once
+    adds PRINCIPAL, ACCOUNTANT and FRONT_OFFICE:
+    OUT: rolesCreated: 3,            rolesAlreadyPresent: 3`,
           body: null,
         },
         {

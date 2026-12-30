@@ -60,7 +60,7 @@ import lombok.experimental.SuperBuilder;
  * is a fair trade rather than a loss: {@code roleKey} was already unique per school and reads
  * far better in a shell than an ObjectId.
  *
- * <p><b>The array is bounded, unlike NumberSequence's.</b> A school has three seeded roles and
+ * <p><b>The array is bounded, unlike NumberSequence's.</b> A school has six seeded roles and
  * however many it adds by hand — tens at the very most, never growing with time. Of the two
  * documents restructured that day, this is the one the shape genuinely suits.
  */
@@ -85,7 +85,7 @@ import lombok.experimental.SuperBuilder;
 @AllArgsConstructor
 public class Role extends SchoolBase {
 
-    // Every role this school has. Seeded with SCHOOL_ADMIN, TEACHER and GUARDIAN by
+    // Every role this school has. Seeded with the six starting roles (DefaultRoles) by
     // complete-provisioning, and added to by the school.
     //
     // Identity inside the array is roleKey. NOTHING IN THE DATABASE ENFORCES THAT — a guarded

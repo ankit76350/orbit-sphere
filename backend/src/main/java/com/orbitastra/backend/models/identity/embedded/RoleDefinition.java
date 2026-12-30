@@ -57,7 +57,7 @@ public class RoleDefinition {
     @Builder.Default
     private List<RolePermission> permissions = new ArrayList<>();
 
-    // True for the three roles complete-provisioning seeds. Marks them as ours rather than the
+    // True for the six roles complete-provisioning seeds. Marks them as ours rather than the
     // school's, so a school cannot delete SCHOOL_ADMIN and lock itself out.
     // Example: true
     @NotNull

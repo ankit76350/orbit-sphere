@@ -1273,7 +1273,7 @@ Path:  {staffId}
 
 | Field | Required | What it accepts, and what its absence means |
 |---|---|---|
-| `roleKeys` | **yes** | What they may do in this school, at least one. Each must be an active role of this school (a new school has `SCHOOL_ADMIN`, `TEACHER` and `GUARDIAN`). Repeats are dropped. The email and phone are not asked: they come from the Staff record. |
+| `roleKeys` | **yes** | What they may do in this school, at least one. Each must be an active role of this school (a new school has `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER`, `ACCOUNTANT`, `FRONT_OFFICE` and `GUARDIAN`). Repeats are dropped. The email and phone are not asked: they come from the Staff record. |
 
 **What it checks, in order**
 

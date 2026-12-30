@@ -10,13 +10,15 @@ metadata:
 **Agreed on 2026-12-30.** This page is the one place that says who may do what inside a school.
 When the code and this page disagree, fix one of them so they match again.
 
-**What is built and what is not (2026-12-30):**
+**What is built and what is not:**
 
-- Built: the `roles` document, the three roles it starts with today (SCHOOL_ADMIN, TEACHER, GUARDIAN),
-  and `roleKeys` on each membership.
-- **Not built yet:** the six starting roles below, and the check that refuses somebody whose role
-  does not allow an action. Today any active member can use every school page. Only the staff
-  access endpoints (identity #12, #15, #16) check for SCHOOL_ADMIN.
+- Built: the `roles` document, `roleKeys` on each membership, and **the six starting roles below**
+  (2026-12-30, in `services/core/utils/DefaultRoles.java`). Every new school gets all six. A school set
+  up earlier gets the missing ones when the platform runs **Complete provisioning**
+  (`POST /platform/schools/{id}/complete-provisioning`) on it once.
+- **Not built yet:** the check that refuses somebody whose role does not allow an action. Today any
+  active member can use every school page. Only the staff access endpoints (identity #12, #15, #16)
+  check for SCHOOL_ADMIN.
 
 ---
 
