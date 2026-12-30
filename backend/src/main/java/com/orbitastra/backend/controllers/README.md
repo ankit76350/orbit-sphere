@@ -23,6 +23,7 @@ for the two modules being worked on now.
 | [`academics/examination`](academics/examination/README.md) | ✅ | 6 controllers · 23 of 49 endpoints (#23 and #48 removed, #29b and #50 added) |
 | [`room`](room/README.md) | ✅ | 1 controller · 3 endpoints |
 | [`identity`](identity/README.md) | ✅ | 3 controllers · 21 of 23 endpoints |
+| [`finance`](finance/README.md) | ✅ written 2026-12-30, waiting for a yes | nothing |
 | `people/leave` · `people/reviews` · `people/development` | — | nothing |
 
 **`localuser` was deleted on 2026-12-27.** It was one development endpoint, `POST /local-user`, that
