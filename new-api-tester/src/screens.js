@@ -220,9 +220,9 @@ export const SURFACES = [
             id: 'staff-access',
             readme: 'backend/src/main/java/com/orbitastra/backend/controllers/identity/README.md',
             label: 'Staff access',
-            // #12 invites a staff member, #13 accepts the invite, #15 lists who can use the school.
-            // #14, #16 and #17 are planned.
-            endpoints: 3,
+            // #12 invites a staff member, #13 accepts the invite, #15 lists who can use the school,
+            // #16 suspends, resumes or ends access. #14 and #17 are planned.
+            endpoints: 6,
             group: 'Identity / Staff access',
             screen: StaffAccess,
           },

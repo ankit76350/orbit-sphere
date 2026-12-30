@@ -799,6 +799,132 @@
         },
         "description": "Identity #15 — who can use this school, and who is invited. Only a SCHOOL_ADMIN of the open school (run Sign In as the admin first).\n\nEvery query parameter is optional; tick one to filter:\n- status: INVITED, ACTIVE, SUSPENDED or ENDED (BOGUS -> 400 VALIDATION_FAILED)\n- roleKey: such as TEACHER\n- personType: STAFF, GUARDIAN or STUDENT\n- page / size (1 to 100; 500 -> 400 INVALID_PAGE_SIZE) / sort on createdAt, joinedAt, lastUsedAt or status (fullName -> 400 INVALID_SORT_FIELD)\n\nSigned in as a teacher -> 403 NOT_ALLOWED. Signed out -> 401 NOT_SIGNED_IN, even with minutes left on the idtoken."
        }
+      },
+      {
+       "name": "Suspend Membership",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "pm.test('now SUSPENDED', () => pm.expect(pm.response.json().status).to.eql('SUSPENDED'));"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"reason\": \"On leave until March.\",\n  \"version\": 1\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /schools/current/memberships/{id}/suspend\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//\n//  Run Sign In as a school admin, then List Memberships, which saves\n//  {{schoolMembershipDocsId}} (the newest row). Put that row's version below.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n//  AN OLD VERSION                                     -> 409 CONCURRENT_MODIFICATION\n//  NO VERSION                                         -> 400 VALIDATION_FAILED\n//  THE PERSON WHO SET UP THE SCHOOL                   -> 409 ACCOUNT_OWNER_PROTECTED\n//  YOUR OWN MEMBERSHIP                                -> 409 OWN_ACCESS\n//  SIGNED IN AS A TEACHER                             -> 403 NOT_ALLOWED\n//  AN ID THAT IS NOT IN YOUR SCHOOL                   -> 404 MEMBERSHIP_NOT_FOUND\n//\n// ---------------------------------------------------------------------------\n// 01  AN ACTIVE PERSON                                 -> 200 OK, status SUSPENDED\n//     Their sign-ins with this school open end at once.\n//\n// ---------------------------------------------------------------------------\n// 02  NO REASON                                        -> 400 REASON_REQUIRED\n// {\n//   \"version\": 1\n// }\n//\n// ---------------------------------------------------------------------------\n// 03  SOMEBODY ALREADY SUSPENDED, ENDED OR INVITED     -> 409 STATUS_CHANGE_NOT_ALLOWED\n//"
+        },
+        "url": {
+         "raw": "{{baseUrl}}/schools/current/memberships/{{schoolMembershipDocsId}}/suspend",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "schools",
+          "current",
+          "memberships",
+          "{{schoolMembershipDocsId}}",
+          "suspend"
+         ]
+        },
+        "description": "Identity #16 — suspend somebody's use of this school. Only a SCHOOL_ADMIN."
+       }
+      },
+      {
+       "name": "Resume Membership",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "pm.test('now ACTIVE', () => pm.expect(pm.response.json().status).to.eql('ACTIVE'));"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"version\": 2\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /schools/current/memberships/{id}/resume\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//\n//  Run Sign In as a school admin, then List Memberships, which saves\n//  {{schoolMembershipDocsId}} (the newest row). Put that row's version below.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n//  AN OLD VERSION                                     -> 409 CONCURRENT_MODIFICATION\n//  NO VERSION                                         -> 400 VALIDATION_FAILED\n//  THE PERSON WHO SET UP THE SCHOOL                   -> 409 ACCOUNT_OWNER_PROTECTED\n//  YOUR OWN MEMBERSHIP                                -> 409 OWN_ACCESS\n//  SIGNED IN AS A TEACHER                             -> 403 NOT_ALLOWED\n//  AN ID THAT IS NOT IN YOUR SCHOOL                   -> 404 MEMBERSHIP_NOT_FOUND\n//\n// ---------------------------------------------------------------------------\n// 01  A SUSPENDED PERSON                               -> 200 OK, status ACTIVE\n//     The reason is optional here. They sign in again to open the school.\n//\n// ---------------------------------------------------------------------------\n// 02  SOMEBODY ACTIVE OR ENDED                         -> 409 STATUS_CHANGE_NOT_ALLOWED\n//     Ended is final here: Invite Staff again to let them back in.\n//"
+        },
+        "url": {
+         "raw": "{{baseUrl}}/schools/current/memberships/{{schoolMembershipDocsId}}/resume",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "schools",
+          "current",
+          "memberships",
+          "{{schoolMembershipDocsId}}",
+          "resume"
+         ]
+        },
+        "description": "Identity #16 — resume somebody's use of this school. Only a SCHOOL_ADMIN."
+       }
+      },
+      {
+       "name": "End Membership",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "pm.test('now ENDED', () => pm.expect(pm.response.json().status).to.eql('ENDED'));"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"reason\": \"Left the school in December.\",\n  \"version\": 1\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /schools/current/memberships/{id}/end\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//\n//  Run Sign In as a school admin, then List Memberships, which saves\n//  {{schoolMembershipDocsId}} (the newest row). Put that row's version below.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n//  AN OLD VERSION                                     -> 409 CONCURRENT_MODIFICATION\n//  NO VERSION                                         -> 400 VALIDATION_FAILED\n//  THE PERSON WHO SET UP THE SCHOOL                   -> 409 ACCOUNT_OWNER_PROTECTED\n//  YOUR OWN MEMBERSHIP                                -> 409 OWN_ACCESS\n//  SIGNED IN AS A TEACHER                             -> 403 NOT_ALLOWED\n//  AN ID THAT IS NOT IN YOUR SCHOOL                   -> 404 MEMBERSHIP_NOT_FOUND\n//\n// ---------------------------------------------------------------------------\n// 01  AN ACTIVE OR SUSPENDED PERSON                    -> 200 OK, status ENDED\n//     Their sign-ins with this school open end. Invite Staff can bring them\n//     back on the same row.\n//\n// ---------------------------------------------------------------------------\n// 02  AN INVITE NOBODY ACCEPTED                        -> 200 OK, status ENDED\n//     The invite is withdrawn: its code stops working.\n//\n// ---------------------------------------------------------------------------\n// 03  NO REASON                                        -> 400 REASON_REQUIRED\n// {\n//   \"version\": 1\n// }\n//\n// ---------------------------------------------------------------------------\n// 04  SOMEBODY ALREADY ENDED                           -> 409 STATUS_CHANGE_NOT_ALLOWED\n//"
+        },
+        "url": {
+         "raw": "{{baseUrl}}/schools/current/memberships/{{schoolMembershipDocsId}}/end",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "schools",
+          "current",
+          "memberships",
+          "{{schoolMembershipDocsId}}",
+          "end"
+         ]
+        },
+        "description": "Identity #16 — end somebody's use of this school. Only a SCHOOL_ADMIN."
+       }
       }
      ]
     }

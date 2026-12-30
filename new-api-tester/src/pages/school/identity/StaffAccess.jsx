@@ -6,14 +6,13 @@ import Select from '../../../components/ui/Select.jsx'
 
 /**
  * School / Identity: who can use this school. #12 invites a staff member, #13 accepts the invite,
- * #15 lists who can use the school; #14, #16 and #17 are planned.
+ * #15 lists who can use the school, #16 suspends, resumes or ends access; #14 and #17 are planned.
  *
  * Needs a school admin signed in, with their school open: sign in on Global / Identity with the
  * account that set up the school. Nothing is disabled, so the 400, 401 and 403 can be tried too.
  */
 const PLANNED = [
   ['#14', 'POST /schools/current/memberships/{membershipId}/password-code', 'A reset code for somebody with no email, shown once to the admin.'],
-  ['#16', 'POST /schools/current/memberships/{membershipId}/suspend · resume · end', 'Stop, restart or finish somebody\'s use of this school.'],
   ['#17', 'POST /auth/switch-school', 'Open another of my schools.'],
 ]
 
@@ -304,6 +303,10 @@ function Memberships() {
   const [filters, setFilters] = useState({ status: '', roleKey: '', personType: '', page: '0', size: '20' })
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [reason, setReason] = useState('')
+  const [version, setVersion] = useState('')
+  const [busy, setBusy] = useState(null)
+  const [actionAnswer, setActionAnswer] = useState(null)
 
   const setFilter = (key, value) => setFilters({ ...filters, [key]: value })
   const when = (value) => (value ? new Date(value).toLocaleString() : '—')
@@ -319,6 +322,30 @@ function Memberships() {
   }
 
   const rows = result?.ok ? result.page.content || [] : []
+
+  // #16. Every button is always pressable, so each refusal (wrong status, owner, yourself, no reason)
+  // can be tried. A success patches the row in place rather than loading the list again.
+  const ACTIONS = { suspend: 'suspend-membership', resume: 'resume-membership', end: 'end-membership' }
+  const change = async (row, verb) => {
+    setActionAnswer(null)
+    setBusy(`${verb}-${row.schoolMembershipDocsId}`)
+    // The row's own version unless one is typed: typing an older one is how 409 is reached on purpose.
+    const body = { version: version.trim() === '' ? row.version : Number(version), ...(reason.trim() ? { reason } : {}) }
+    const answer = await call(ACTIONS[verb], {
+      label: `${verb[0].toUpperCase()}${verb.slice(1)} ${row.fullName || 'membership'}`,
+      pathParams: { membershipId: row.schoolMembershipDocsId },
+      body,
+    })
+    setBusy(null)
+    if (answer.ok) {
+      const next = answer.bodyJson
+      setResult((current) => ({ ...current, page: { ...current.page,
+        content: current.page.content.map((one) => (one.schoolMembershipDocsId === next.schoolMembershipDocsId ? next : one)) } }))
+      setActionAnswer({ ok: true, title: `${next.fullName} is now ${next.status}`, text: next.statusReason ? `Reason: ${next.statusReason}` : 'No reason kept.' })
+    } else {
+      setActionAnswer({ ok: false, title: answer.bodyJson?.code || 'No answer', text: answer.bodyJson?.message || 'Nothing came back. Is the backend running on 3456?' })
+    }
+  }
 
   return (
     <Card
@@ -356,6 +383,25 @@ function Memberships() {
 
         {result?.ok ? (
           <>
+            <div className="field-grid">
+              <Field label="Reason, for Suspend and End" hint="Required to suspend or end; optional to resume. Leave it empty to see REASON_REQUIRED.">
+                <Input value={reason} onChange={(event) => setReason(event.target.value)} />
+              </Field>
+              <Field label="Version to send" hint="Empty sends each row's own version (shown as v in the table). Type an older number to see CONCURRENT_MODIFICATION.">
+                <Input value={version} onChange={(event) => setVersion(event.target.value)} inputMode="numeric" />
+              </Field>
+            </div>
+            <div className="toolbar">
+              <EndpointTag id="suspend-membership" name="Suspend" />
+              <EndpointTag id="resume-membership" name="Resume" />
+              <EndpointTag id="end-membership" name="End" />
+            </div>
+            {actionAnswer ? (
+              <div className="resp" role="status">
+                <div className="resp-head"><span className="resp-status" data-ok={actionAnswer.ok}>{actionAnswer.title}</span></div>
+                <pre className="resp-body">{actionAnswer.text}</pre>
+              </div>
+            ) : null}
             <p className="muted">
               {result.page.totalElements} in all · page {Number(filters.page || 0) + 1} of {Math.max(result.page.totalPages || 1, 1)}
             </p>
@@ -365,6 +411,7 @@ function Memberships() {
                   <tr>
                     <th colSpan={7}>Membership in this school</th>
                     <th colSpan={4}>Login</th>
+                    <th />
                   </tr>
                   <tr>
                     <th>Status</th>
@@ -378,11 +425,12 @@ function Memberships() {
                     <th>Email · phone</th>
                     <th>Login status</th>
                     <th>Last sign-in</th>
+                    <th>Change access</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.length === 0 ? (
-                    <tr><td colSpan={11} className="muted">Nobody matches.</td></tr>
+                    <tr><td colSpan={12} className="muted">Nobody matches.</td></tr>
                   ) : rows.map((row) => (
                     <tr key={row.schoolMembershipDocsId}>
                       <td>{row.status}{row.accountOwner ? ' · owner' : ''}</td>
@@ -396,6 +444,17 @@ function Memberships() {
                       <td>{row.emailAddress || '—'}{row.phoneNumber ? ` · ${row.phoneCountryCode || ''}${row.phoneNumber}` : ''}</td>
                       <td>{row.loginStatus || '—'}</td>
                       <td>{when(row.lastLoginAt)}</td>
+                      <td>
+                        <div className="toolbar">
+                          {['suspend', 'resume', 'end'].map((verb) => (
+                            <Button key={verb} type="button" look={verb === 'end' ? 'danger' : undefined}
+                              busy={busy === `${verb}-${row.schoolMembershipDocsId}`}
+                              onClick={() => change(row, verb)}>
+                              {verb[0].toUpperCase() + verb.slice(1)}
+                            </Button>
+                          ))}
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

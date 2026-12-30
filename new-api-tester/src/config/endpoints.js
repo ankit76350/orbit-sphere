@@ -20147,6 +20147,129 @@ status. The newest come first. Not sortable by name: the name is on the login, i
       ],
       examples: [],
     },
+    {
+      id: "suspend-membership",
+      name: "Suspend Membership",
+      method: "POST",
+      path: "/schools/current/memberships/{membershipId}/suspend",
+      status: 'live',
+      summary: "Stop somebody using this school for now. Their sign-ins with this school open end.",
+      schoolSurface: true,
+      docs: `**POST** \`/schools/current/memberships/{membershipId}/suspend\` — endpoint #16 of the identity plan.
+
+**Suspend.** Only ACTIVE access. Every sign-in with this school open ends at once (an idtoken already given out works until it runs out, at most 15 minutes, and cannot be refreshed). Sign-in no longer opens this school for them. A reason is required.
+
+Only a SCHOOL_ADMIN. Never the person who set up the school, and never yourself. The \`version\` comes from
+List Memberships. The answer is the row, as List Memberships shows it.
+`,
+      bodyNotes: "Needs the idtoken cookie of a school admin. version from List Memberships.",
+      requiredFields: ["reason", "version"],
+      pathParams: [
+        { name: "membershipId", value: "{{schoolMembershipDocsId}}", description: "The schoolMembershipDocsId, from List Memberships." },
+      ],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: true,
+      body: { reason: "On leave until March.", version: 1 },
+      successStatus: 200,
+      successNote: "The row, as List Memberships shows it, with the new status.",
+      responseFields: ["schoolMembershipDocsId", "status", "statusReason", "statusChangedAt", "version", "fullName"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "version is missing, or reason is over 500 characters." },
+        { status: 400, code: "REASON_REQUIRED", when: "Suspend or end with no reason." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "The sign-in has ended." },
+        { status: 403, code: "NOT_ALLOWED", when: "Not an active SCHOOL_ADMIN of this school." },
+        { status: 404, code: "MEMBERSHIP_NOT_FOUND", when: "No membership with this id in this school." },
+        { status: 409, code: "CONCURRENT_MODIFICATION", when: "The version is not the latest: refresh the list." },
+        { status: 409, code: "STATUS_CHANGE_NOT_ALLOWED", when: "A move that makes no sense from where they are, such as resuming somebody ENDED." },
+        { status: 409, code: "ACCOUNT_OWNER_PROTECTED", when: "Suspend or end the person who set up the school." },
+        { status: 409, code: "OWN_ACCESS", when: "Suspend or end your own access." },
+      ],
+      examples: [],
+    },
+    {
+      id: "resume-membership",
+      name: "Resume Membership",
+      method: "POST",
+      path: "/schools/current/memberships/{membershipId}/resume",
+      status: 'live',
+      summary: "Let a suspended person use this school again.",
+      schoolSurface: true,
+      docs: `**POST** \`/schools/current/memberships/{membershipId}/resume\` — endpoint #16 of the identity plan.
+
+**Resume.** Only SUSPENDED access. They sign in again to open the school. The reason is optional.
+
+Only a SCHOOL_ADMIN. Never the person who set up the school, and never yourself. The \`version\` comes from
+List Memberships. The answer is the row, as List Memberships shows it.
+`,
+      bodyNotes: "Needs the idtoken cookie of a school admin. version from List Memberships.",
+      requiredFields: ["version"],
+      pathParams: [
+        { name: "membershipId", value: "{{schoolMembershipDocsId}}", description: "The schoolMembershipDocsId, from List Memberships." },
+      ],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: true,
+      body: { version: 2 },
+      successStatus: 200,
+      successNote: "The row, as List Memberships shows it, with the new status.",
+      responseFields: ["schoolMembershipDocsId", "status", "statusReason", "statusChangedAt", "version", "fullName"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "version is missing, or reason is over 500 characters." },
+        { status: 400, code: "REASON_REQUIRED", when: "Suspend or end with no reason." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "The sign-in has ended." },
+        { status: 403, code: "NOT_ALLOWED", when: "Not an active SCHOOL_ADMIN of this school." },
+        { status: 404, code: "MEMBERSHIP_NOT_FOUND", when: "No membership with this id in this school." },
+        { status: 409, code: "CONCURRENT_MODIFICATION", when: "The version is not the latest: refresh the list." },
+        { status: 409, code: "STATUS_CHANGE_NOT_ALLOWED", when: "A move that makes no sense from where they are, such as resuming somebody ENDED." },
+        { status: 409, code: "ACCOUNT_OWNER_PROTECTED", when: "Suspend or end the person who set up the school." },
+        { status: 409, code: "OWN_ACCESS", when: "Suspend or end your own access." },
+      ],
+      examples: [],
+    },
+    {
+      id: "end-membership",
+      name: "End Membership",
+      method: "POST",
+      path: "/schools/current/memberships/{membershipId}/end",
+      status: 'live',
+      summary: "Finish somebody's use of this school, or withdraw an invite.",
+      schoolSurface: true,
+      docs: `**POST** \`/schools/current/memberships/{membershipId}/end\` — endpoint #16 of the identity plan.
+
+**End.** ACTIVE, SUSPENDED or INVITED access. Their sign-ins with this school open end; an invite's code stops working. Ended is final here: to let them back in, Invite Staff again, which reuses the same row. A reason is required.
+
+Only a SCHOOL_ADMIN. Never the person who set up the school, and never yourself. The \`version\` comes from
+List Memberships. The answer is the row, as List Memberships shows it.
+`,
+      bodyNotes: "Needs the idtoken cookie of a school admin. version from List Memberships.",
+      requiredFields: ["reason", "version"],
+      pathParams: [
+        { name: "membershipId", value: "{{schoolMembershipDocsId}}", description: "The schoolMembershipDocsId, from List Memberships." },
+      ],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: true,
+      body: { reason: "On leave until March.", version: 1 },
+      successStatus: 200,
+      successNote: "The row, as List Memberships shows it, with the new status.",
+      responseFields: ["schoolMembershipDocsId", "status", "statusReason", "statusChangedAt", "version", "fullName"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "version is missing, or reason is over 500 characters." },
+        { status: 400, code: "REASON_REQUIRED", when: "Suspend or end with no reason." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "The sign-in has ended." },
+        { status: 403, code: "NOT_ALLOWED", when: "Not an active SCHOOL_ADMIN of this school." },
+        { status: 404, code: "MEMBERSHIP_NOT_FOUND", when: "No membership with this id in this school." },
+        { status: 409, code: "CONCURRENT_MODIFICATION", when: "The version is not the latest: refresh the list." },
+        { status: 409, code: "STATUS_CHANGE_NOT_ALLOWED", when: "A move that makes no sense from where they are, such as resuming somebody ENDED." },
+        { status: 409, code: "ACCOUNT_OWNER_PROTECTED", when: "Suspend or end the person who set up the school." },
+        { status: 409, code: "OWN_ACCESS", when: "Suspend or end your own access." },
+      ],
+      examples: [],
+    },
   ],
 };
 
