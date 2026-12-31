@@ -13,7 +13,7 @@ npm run build
 
 | Folder | URL | Who | Backend |
 |---|---|---|---|
-| `src/public/` | `/`, `/sign-in`, `/sign-up`, `/verify-email`, `/forgot-password` | anybody: marketing, sign in, sign up | `/auth/**` |
+| `src/public/` | `/`, `/sign-in`, `/sign-up`, `/verify-email`, `/forgot-password`, `/accept-invite` | anybody: marketing, sign in, sign up | `/auth/**` |
 | `src/platform/` | `/platform/**` | our team, running every school | `/platform/**` |
 | `src/school/` | `/school`, `/school/setup`, `/school/{schoolId}/**` | a school's principal, office and teachers | `/auth/me`, `/schools/current/**` |
 | `src/parent/` | `/parent/**` | a parent, seeing only their own children | to be built |
@@ -48,9 +48,11 @@ each endpoint **in web** in their tables.
 | Screen | Endpoints |
 |---|---|
 | Public: sign up, enter the code, send a new code, sign in, forgot and reset password | identity #1, #2, #3, #4, #9, #10 |
+| Public: accept a school's invite with the code and a password, and be signed in to that school; linked from the sign-in page | identity #13 |
 | Public: the top bar shows "Go to your school" and sign out when already signed in; sign-in and sign-up send a signed-in person to their school | identity #5, #6 |
 | Every area: the sign-in is renewed quietly about every 14 minutes, and a call is retried once after a stale cookie | identity #7 |
 | School: set up your school, the school profile, change password and sign out at the bottom of the profile | identity #8, core G4, identity #11, #6 |
+| School: the Who can sign in page, everybody with a login here or invited to one, the newest first, with their roles, status and login beside them, filtered by status, role and kind of person; a school administrator invites a staff member from it, picking one from the staff list and ticking their roles, and the box says where the code went | identity #15, #12, people/staff #7 |
 | Platform: the access key, then platform sign-in | identity #23, #18 |
 | Platform: the Platform users page, our own team, the oldest first, with who added each; a new one is added with a name, email and first password that is emailed with a code; an unverified one can have the invite sent again with a new password, and anyone but the last active one can be removed from the platform | identity #20, #19, #22, #21 |
 | Platform: schools (also the Schools tab of the Plans page), and one school's record with the history the school never sees | core G1, G2 |

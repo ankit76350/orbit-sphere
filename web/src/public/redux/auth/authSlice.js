@@ -69,6 +69,18 @@ export const signIn = createAsyncThunk('publicAuth/signIn', async ({ login, pass
   }
 })
 
+// POST /auth/accept-invite with { login, code, password } (identity #13): the email or phone a
+// school invited, the 6-digit code from the invite, and a password. A new login chooses its
+// password here; a login that already existed types its own. A 200 is the same body as /auth/me,
+// with the school open, and the cookies are set.
+export const acceptInvite = createAsyncThunk('publicAuth/acceptInvite', async ({ login, code, password }, { rejectWithValue }) => {
+  try {
+    return await api.post('/auth/accept-invite', { login, code, password })
+  } catch (err) {
+    return rejectWithValue({ code: err.code, message: err.message, fieldErrors: err.fieldErrors })
+  }
+})
+
 export const forgotPassword = createAsyncThunk('publicAuth/forgotPassword', async ({ emailAddress }, { rejectWithValue }) => {
   try {
     return { emailAddress, ...(await api.post('/auth/forgot-password', { emailAddress })) }
@@ -99,6 +111,7 @@ const authSlice = createSlice({
     verify: { busy: false, error: null, fieldErrors: {} },
     resend: { busy: false, message: null, ok: null },
     signIn: { busy: false, error: null, code: null, fieldErrors: {} },
+    accept: { busy: false, error: null, code: null, fieldErrors: {} },
     // sentTo is the email once a reset code has gone out; the page moves to the code step on it.
     forgot: { busy: false, sentTo: null, message: null, fieldErrors: {} },
     reset: { busy: false, error: null, fieldErrors: {} },
@@ -226,6 +239,26 @@ const authSlice = createSlice({
         state.signIn.fieldErrors = firstMessagePerField(refusal?.fieldErrors)
         state.signIn.error = refusal?.fieldErrors ? null : (refusal?.message || action.error?.message || 'Could not sign in.')
       })
+
+      .addCase(acceptInvite.pending, (state) => {
+        state.accept = { busy: true, error: null, code: null, fieldErrors: {} }
+      })
+      .addCase(acceptInvite.fulfilled, (state, action) => {
+        state.accept.busy = false
+        state.me = action.payload
+      })
+      .addCase(acceptInvite.rejected, (state, action) => {
+        state.accept.busy = false
+        const refusal = action.payload
+        state.accept.code = refusal?.code || null
+        state.accept.fieldErrors = firstMessagePerField(refusal?.fieldErrors)
+        // A weak password belongs under its own box, not above the button.
+        if (refusal?.code === 'PASSWORD_TOO_WEAK') {
+          state.accept.fieldErrors.password = refusal.message
+        } else {
+          state.accept.error = refusal?.fieldErrors ? null : (refusal?.message || action.error?.message || 'Could not accept the invite.')
+        }
+      })
   },
 })
 
@@ -234,6 +267,7 @@ export const selectSignUp = (state) => state.auth.signUp
 export const selectVerify = (state) => state.auth.verify
 export const selectResend = (state) => state.auth.resend
 export const selectSignIn = (state) => state.auth.signIn
+export const selectAccept = (state) => state.auth.accept
 export const selectForgot = (state) => state.auth.forgot
 export const selectReset = (state) => state.auth.reset
 export const selectMe = (state) => state.auth.me

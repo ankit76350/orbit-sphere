@@ -8,6 +8,7 @@ import Dashboard from './pages/Dashboard.jsx'
 import Profile from './pages/Profile.jsx'
 import SchoolSetup from './pages/SchoolSetup.jsx'
 import Students from './pages/Students.jsx'
+import SchoolAccess from './pages/SchoolAccess.jsx'
 import { store } from './redux/store.js'
 import { checkMe, selectAuthStatus, selectMe, signOut } from './redux/auth/authSlice.js'
 import { useKeepSignedIn } from './lib/keepSignedIn.js'
@@ -18,6 +19,7 @@ import { school as mockSchool } from './data/mock.js'
 const built = {
   '': <Dashboard />,
   students: <Students />,
+  access: <SchoolAccess />,
   profile: <Profile />,
 }
 

@@ -135,6 +135,7 @@ birth, a home address and an emergency contact; [#29](#e29) returns where somebo
 | Marker | Meaning |
 |---|---|
 | **built** | It exists and answers. 8 of them. |
+| **in web** | The web app (`web/`) calls it from a real screen. 1 of them: the staff list, behind the staff picker when a school invites a staff member (identity #12). |
 | **deferred** | Planned, not started, and not next. |
 | **optional** | A convenience nobody is waiting on. |
 | **not being built** | Decided against, struck through, and the reason is in its own section. |
@@ -152,7 +153,7 @@ Anything unmarked does not exist yet, and a request to it returns a 404.
 | <a id="t4"></a>~~#4~~ **absorbed** | ~~[`PUT /staff/{id}/emergency-contact`](#e4)~~ | **Folded into [#2](#t2) on 2026-09-15**, still replaced whole. | [`staff`](../../../models/people/staff/Staff.java) |
 | <a id="t5"></a>~~#5~~ **absorbed** | ~~[`PUT /staff/{id}/photo`](#e5)~~ | **Folded into [#2](#t2) on 2026-09-15.** The `DocumentRecord` check is owed. | [`staff`](../../../models/people/staff/Staff.java) |
 | <a id="t6"></a>#6 | [`POST /staff/{id}/archive`](#e6) | Remove a profile created by mistake. **Not** how somebody leaves. | [`staff`](../../../models/people/staff/Staff.java), [`employment_records`](../../../models/people/staff/EmploymentRecord.java) |
-| <a id="t7"></a>#7 — **built** | [`GET /staff`](#e7) | The list behind every teacher picker — **minus the four filters that need [#16](#e16)**. | [`staff`](../../../models/people/staff/Staff.java) |
+| <a id="t7"></a>#7 — **built** · **in web** | [`GET /staff`](#e7) | The list behind every teacher picker — **minus the four filters that need [#16](#e16)**. | [`staff`](../../../models/people/staff/Staff.java) |
 | <a id="t8"></a>#8 — **built** | [`GET /staff/{id}`](#e8) | One person, with their current employment folded in — **the block is absent until [#16](#e16)**. | [`staff`](../../../models/people/staff/Staff.java), [`employment_records`](../../../models/people/staff/EmploymentRecord.java) |
 
 ## 2. The job · [Build order ↓](#build-order)
@@ -880,7 +881,7 @@ shape.
 - **Not reversible through this endpoint.** Unarchiving is deliberately missing until somebody needs it.
 
 <a id="e7"></a>
-**[#7](#t7) · `GET /staff`** — built, **minus the employment filters**
+**[#7](#t7) · `GET /staff`** — built · in web, **minus the employment filters**
 
 - [`staff`](../../../models/people/staff/Staff.java) — *reads*: the filtered, **paged** set
 

@@ -80,7 +80,7 @@ quote them.
 | Marker | Meaning |
 |---|---|
 | **built** | It exists and answers. 20 of them. |
-| **in web** | The web app (`web/`) calls it from a real screen. 17 of them: sign-up, verify, resend, sign-in, me, sign-out, refresh, school setup, forgot, reset and change password, platform me, platform sign-in, and on the Platform users page the list, adding a platform user, sending an invite again and removing one. |
+| **in web** | The web app (`web/`) calls it from a real screen. 20 of them: sign-up, verify, resend, sign-in, me, sign-out, refresh, school setup, forgot, reset and change password, accepting an invite, platform me, platform sign-in, on the Platform users page the list, adding a platform user, sending an invite again and removing one, and on a school's Who can sign in page the list and inviting a staff member. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
 ## 1. Sign up and sign in · [Build order ↓](#build-order)
@@ -123,10 +123,10 @@ A school inviting its people and managing who can use it. The `/schools/current`
 
 | # | Method and endpoint | What this API is for | Collections it touches |
 |---|---|---|---|
-| <a id="t12"></a>#12 — **built** | [`POST /schools/current/staff/{staffId}/user-account`](#e12) | **Invite a staff member** and choose their roles. A code that works for 7 days goes to their email. Sent again for somebody still invited. | [`staff`](../../models/people/staff/Staff.java), [`roles`](../../models/identity/Role.java), [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
-| <a id="t13"></a>#13 — **built** | [`POST /auth/accept-invite`](#e13) | **Accept an invite** with the code. A new person chooses a password; somebody who already has a login uses their own. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t12"></a>#12 — **built** · **in web** | [`POST /schools/current/staff/{staffId}/user-account`](#e12) | **Invite a staff member** and choose their roles. A code that works for 7 days goes to their email. Sent again for somebody still invited. | [`staff`](../../models/people/staff/Staff.java), [`roles`](../../models/identity/Role.java), [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
+| <a id="t13"></a>#13 — **built** · **in web** | [`POST /auth/accept-invite`](#e13) | **Accept an invite** with the code. A new person chooses a password; somebody who already has a login uses their own. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t14"></a>#14 — planned | [`POST /schools/current/memberships/{membershipId}/password-code`](#e14) | **A reset code for somebody with no email**, shown once to the admin to pass on. They use it with [#10](#e10). | [`school_memberships`](../../models/identity/SchoolMembership.java), [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
-| <a id="t15"></a>#15 — **built** | [`GET /schools/current/memberships?status=&roleKey=`](#e15) | **Who can use this school**, with their roles and status. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`user_accounts`](../../models/identity/UserAccount.java) |
+| <a id="t15"></a>#15 — **built** · **in web** | [`GET /schools/current/memberships?status=&roleKey=`](#e15) | **Who can use this school**, with their roles and status. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`user_accounts`](../../models/identity/UserAccount.java) |
 | <a id="t16"></a>#16 — planned | [`POST /schools/current/memberships/{membershipId}/suspend`](#e16)<br>[`POST /schools/current/memberships/{membershipId}/resume`](#e16)<br>[`POST /schools/current/memberships/{membershipId}/end`](#e16) | **Stop, restart or finish** somebody's use of **this** school. Their other schools are not touched. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t17"></a>#17 — planned | [`POST /auth/switch-school`](#e17) | **Open another of my schools**, or my parent view of the same one. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 
@@ -1191,7 +1191,7 @@ account. There are no automated tests.
 ## Staff access  ·  #12–#17
 
 <a id="e12"></a>
-**[#12](#t12) · `POST /schools/current/staff/{staffId}/user-account`** — built 2026-12-28
+**[#12](#t12) · `POST /schools/current/staff/{staffId}/user-account`** — built 2026-12-28 · in web
 
 - [`auth_sessions`](../../models/identity/AuthSession.java) — *reads*: the caller's session, open, and the membership it has open
 - [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: the caller's, which must be `ACTIVE` with `SCHOOL_ADMIN`; the staff member's, if they have one; every school of the login the invite joins
@@ -1270,7 +1270,7 @@ staff member with no email (`inviteCode` shown, not in the log), email and phone
 the login of another staff member (409), and no password in the log. There are no automated tests.
 
 <a id="e13"></a>
-**[#13](#t13) · `POST /auth/accept-invite`** — built 2026-12-29
+**[#13](#t13) · `POST /auth/accept-invite`** — built 2026-12-29 · in web
 
 - [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: by `normalizedEmail` or `normalizedPhone`; `status`, `passwordHash`, the lock
 - [`one_time_codes`](../../models/identity/OneTimeCode.java) — *reads*: every waiting `INVITE` code of that login; *updates* `wrongTries` on a wrong code; *deleted* once used
@@ -1380,7 +1380,7 @@ No body — POST with nothing.
 without one.
 
 <a id="e15"></a>
-**[#15](#t15) · `GET /schools/current/memberships?status=&roleKey=&personType=`** — built 2026-12-29
+**[#15](#t15) · `GET /schools/current/memberships?status=&roleKey=&personType=`** — built 2026-12-29 · in web
 
 - [`auth_sessions`](../../models/identity/AuthSession.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: the caller's session, login and membership, for the admin gate
 - [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: one page of this school's rows, filtered by `status`, `roleKeys` and `personType`

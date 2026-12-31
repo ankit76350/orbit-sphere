@@ -6,6 +6,7 @@ import SignIn from './pages/SignIn.jsx'
 import SignUp from './pages/SignUp.jsx'
 import VerifyEmail from './pages/VerifyEmail.jsx'
 import ForgotPassword from './pages/ForgotPassword.jsx'
+import AcceptInvite from './pages/AcceptInvite.jsx'
 import { store } from './redux/store.js'
 import { selectMe, selectMeStatus } from './redux/auth/authSlice.js'
 import { homeFor } from './lib/home.js'
@@ -40,6 +41,7 @@ export function publicRoutes() {
         <Route path="/sign-up" element={<GuestOnly><SignUp /></GuestOnly>} />
         <Route path="/verify-email" element={<GuestOnly><VerifyEmail /></GuestOnly>} />
         <Route path="/forgot-password" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
+        <Route path="/accept-invite" element={<GuestOnly><AcceptInvite /></GuestOnly>} />
       </Route>
     </Route>
   )

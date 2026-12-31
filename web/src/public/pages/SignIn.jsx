@@ -31,7 +31,7 @@ export default function SignIn() {
     <AuthCard
       title="Welcome back"
       sub="Sign in to your school's account."
-      footer={<>New here? <Link to="/sign-up" className="font-medium text-orange-700 hover:underline">Create an account</Link></>}
+      footer={<>New here? <Link to="/sign-up" className="font-medium text-orange-700 hover:underline">Create an account</Link>. Invited by a school? <Link to="/accept-invite" className="font-medium text-orange-700 hover:underline">Accept the invite</Link></>}
     >
       <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
         <Field label="Email or phone" error={fieldErrors.login}>

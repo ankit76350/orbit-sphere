@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Users, UserRound, CalendarCheck, BookOpen, Wallet,
-  UserPlus, CalendarDays, Megaphone, Building2, Settings,
+  UserPlus, CalendarDays, Megaphone, Building2, Settings, KeyRound,
 } from 'lucide-react'
 
 // The school's own staff: principal, admin office, teachers. One entry per screen.
@@ -31,6 +31,7 @@ export const nav = [
 ]
 
 export const bottomNav = [
+  { path: 'access', label: 'Who can sign in', icon: KeyRound, hint: 'People who can use the school, and inviting staff' },
   { path: 'profile', label: 'School profile', icon: Building2, hint: 'Name, address, contact and web address' },
   { path: 'settings', label: 'Settings', icon: Settings, hint: 'Academic year and other preferences' },
 ]

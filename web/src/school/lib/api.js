@@ -35,7 +35,8 @@ async function request(method, path, body) {
 // them means a wrong password or no session, not a stale idtoken.
 const NO_REFRESH = new Set([
   '/auth/refresh', '/auth/sign-out', '/auth/sign-in', '/auth/sign-up', '/auth/verify-email',
-  '/auth/resend-code', '/auth/forgot-password', '/auth/reset-password', '/platform/auth/sign-in',
+  '/auth/resend-code', '/auth/forgot-password', '/auth/reset-password', '/auth/accept-invite',
+  '/platform/auth/sign-in',
 ])
 
 /** A refusal that a fresh idtoken would fix: none at all (the cookie ran out), or one too old. */

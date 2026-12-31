@@ -24,6 +24,12 @@ export function longDate(date = new Date()) {
   return date.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 }
 
+/** "2026-09-07T07:09:06.130Z" -> "7 Sept 2026"; a missing date -> "—" */
+export function shortDate(iso) {
+  if (!iso) return '—'
+  return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
 export function greeting(date = new Date()) {
   const h = date.getHours()
   if (h < 12) return 'Good morning'
