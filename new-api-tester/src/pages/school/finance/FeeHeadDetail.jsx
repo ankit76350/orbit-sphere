@@ -19,8 +19,7 @@ import { readableDateTime } from '../../../lib/dates.js'
 
 const CATEGORIES = ['TUITION', 'ADMISSION', 'EXAMINATION', 'TRANSPORT', 'HOSTEL', 'MESS', 'LIBRARY', 'LABORATORY', 'ACTIVITY', 'MATERIAL', 'DEPOSIT', 'LATE_FEE', 'FINE', 'OTHER']
 const FREQUENCIES = ['ONE_TIME', 'MONTHLY', 'BI_MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'ANNUAL', 'ON_DEMAND']
-// '' means "leave it as it is": the box is not sent.
-const KEEP_YES_NO = ['', 'true', 'false']
+const YES_NO = ['true', 'false']
 
 export default function FeeHeadDetail() {
   const { call } = useApi()
@@ -102,22 +101,23 @@ export default function FeeHeadDetail() {
 
 function EditFeeHead({ id, head, onClose, onSaved }) {
   const { call } = useApi()
-  // Text boxes start with what the head has, and only a changed box is sent. The version box
+  // EVERY BOX STARTS WITH WHAT THE HEAD HAS, the choice boxes too, and only a box that differs
+  // from it is sent. The version box
   // starts with the current one and can be typed over to send a stale one on purpose.
   const [name, setName] = useState(head?.name ?? '')
   const [description, setDescription] = useState(head?.description ?? '')
-  const [category, setCategory] = useState('')
-  const [frequency, setFrequency] = useState('')
+  const [category, setCategory] = useState(head?.category ?? 'TUITION')
+  const [frequency, setFrequency] = useState(head?.frequency ?? 'MONTHLY')
   const [defaultAmount, setDefaultAmount] = useState(head?.defaultAmount != null ? String(head.defaultAmount) : '')
-  const [currencyCode, setCurrencyCode] = useState('')
-  const [taxable, setTaxable] = useState('')
+  const [currencyCode, setCurrencyCode] = useState(head?.currencyCode ?? 'INR')
+  const [taxable, setTaxable] = useState(String(head?.taxable ?? false))
   const [taxRatePercent, setTaxRatePercent] = useState(head?.taxRatePercent != null ? String(head.taxRatePercent) : '')
-  const [refundable, setRefundable] = useState('')
-  const [concessionAllowed, setConcessionAllowed] = useState('')
+  const [refundable, setRefundable] = useState(String(head?.refundable ?? false))
+  const [concessionAllowed, setConcessionAllowed] = useState(String(head?.concessionAllowed ?? true))
   const [maximumConcessionPerYear, setMaximumConcessionPerYear] = useState(head?.maximumConcessionPerYear != null ? String(head.maximumConcessionPerYear) : '')
-  const [lateFeeApplicable, setLateFeeApplicable] = useState('')
+  const [lateFeeApplicable, setLateFeeApplicable] = useState(String(head?.lateFeeApplicable ?? true))
   const [sortOrder, setSortOrder] = useState(head?.sortOrder != null ? String(head.sortOrder) : '')
-  const [active, setActive] = useState('')
+  const [active, setActive] = useState(String(head?.active ?? true))
   const [version, setVersion] = useState(head?.version != null ? String(head.version) : '0')
   const [sending, setSending] = useState(false)
   const [result, setResult] = useState(null)
@@ -125,25 +125,24 @@ function EditFeeHead({ id, head, onClose, onSaved }) {
   const was = (value) => (value != null ? String(value) : '')
   const changedText = (now, before) => (now !== was(before) ? now : undefined)
   const changedNumber = (now, before) => (now.trim() !== was(before) && now.trim() !== '' ? Number(now) : undefined)
-  const picked = (text) => (text === '' ? undefined : text)
-  const pickedYesNo = (text) => (text === '' ? undefined : text === 'true')
+  const changedYesNo = (now, before) => (now !== String(before ?? '') ? now === 'true' : undefined)
   const put = (key, value) => (value === undefined ? {} : { [key]: value })
 
   const body = {
     ...put('name', changedText(name, head?.name)),
     ...put('description', changedText(description, head?.description)),
-    ...put('category', picked(category)),
-    ...put('frequency', picked(frequency)),
+    ...put('category', changedText(category, head?.category)),
+    ...put('frequency', changedText(frequency, head?.frequency)),
     ...put('defaultAmount', changedNumber(defaultAmount, head?.defaultAmount)),
-    ...put('currencyCode', picked(currencyCode)),
-    ...put('taxable', pickedYesNo(taxable)),
+    ...put('currencyCode', changedText(currencyCode, head?.currencyCode)),
+    ...put('taxable', changedYesNo(taxable, head?.taxable)),
     ...put('taxRatePercent', changedNumber(taxRatePercent, head?.taxRatePercent)),
-    ...put('refundable', pickedYesNo(refundable)),
-    ...put('concessionAllowed', pickedYesNo(concessionAllowed)),
+    ...put('refundable', changedYesNo(refundable, head?.refundable)),
+    ...put('concessionAllowed', changedYesNo(concessionAllowed, head?.concessionAllowed)),
     ...put('maximumConcessionPerYear', changedNumber(maximumConcessionPerYear, head?.maximumConcessionPerYear)),
-    ...put('lateFeeApplicable', pickedYesNo(lateFeeApplicable)),
+    ...put('lateFeeApplicable', changedYesNo(lateFeeApplicable, head?.lateFeeApplicable)),
     ...put('sortOrder', changedNumber(sortOrder, head?.sortOrder)),
-    ...put('active', pickedYesNo(active)),
+    ...put('active', changedYesNo(active, head?.active)),
     version: version.trim() === '' ? undefined : Number(version),
   }
 
@@ -159,7 +158,7 @@ function EditFeeHead({ id, head, onClose, onSaved }) {
       open
       onClose={onClose}
       title="Edit the fee head"
-      description={`Code ${head?.headCode ?? ""}: the code never changes; switch the head off and add a new one instead. Only a changed box is sent; an empty choice means leave it. Clear the description box to remove it.`}
+      description={`Code ${head?.headCode ?? ""}: the code never changes; switch the head off and add a new one instead. Every box shows what the head has now, and only a box you change is sent. Clear the description box to remove it.`}
       endpoint={<EndpointTag id="update-fee-head" name="Save" look="primary" pathParams={{ feeHeadDocsId: id }} />}
       previewLabel={result ? 'THE ANSWER' : 'WHAT WILL BE SENT'}
       preview={result ? <ModalAnswer result={result} /> : body}
@@ -171,41 +170,41 @@ function EditFeeHead({ id, head, onClose, onSaved }) {
         <Field label="Name" hint="Blank is 400 FEE_HEAD_NAME_REQUIRED.">
           <Input value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="Category" hint="Empty keeps the current one.">
-          <Select label="edit-category" value={category} options={['', ...CATEGORIES]} onChange={setCategory} />
+        <Field label="Category" hint="Sent only when changed.">
+          <Select label="edit-category" value={category} options={CATEGORIES} onChange={setCategory} />
         </Field>
-        <Field label="How often" hint="Empty keeps the current one.">
-          <Select label="edit-frequency" value={frequency} options={['', ...FREQUENCIES]} onChange={setFrequency} />
+        <Field label="How often" hint="Sent only when changed.">
+          <Select label="edit-frequency" value={frequency} options={FREQUENCIES} onChange={setFrequency} />
         </Field>
         <Field label="Starting amount" hint="0 or more, two places. There is no clearing; send 0.">
           <Input value={defaultAmount} onChange={(e) => setDefaultAmount(e.target.value)} />
         </Field>
-        <Field label="Currency" hint="Empty keeps the current one.">
+        <Field label="Currency" hint="Sent only when changed.">
           <Input value={currencyCode} placeholder="INR" onChange={(e) => setCurrencyCode(e.target.value)} />
         </Field>
         <Field label="Taxable" hint="True with no rate anywhere is 400 TAX_RATE_REQUIRED. False drops the rate.">
-          <Select label="edit-taxable" value={taxable} options={KEEP_YES_NO} onChange={setTaxable} />
+          <Select label="edit-taxable" value={taxable} options={YES_NO} onChange={setTaxable} />
         </Field>
         <Field label="Tax rate %" hint="0 to 100, two places.">
           <Input value={taxRatePercent} onChange={(e) => setTaxRatePercent(e.target.value)} />
         </Field>
         <Field label="Refundable">
-          <Select label="edit-refundable" value={refundable} options={KEEP_YES_NO} onChange={setRefundable} />
+          <Select label="edit-refundable" value={refundable} options={YES_NO} onChange={setRefundable} />
         </Field>
         <Field label="Discount allowed" hint="False drops the yearly limit.">
-          <Select label="edit-concessionAllowed" value={concessionAllowed} options={KEEP_YES_NO} onChange={setConcessionAllowed} />
+          <Select label="edit-concessionAllowed" value={concessionAllowed} options={YES_NO} onChange={setConcessionAllowed} />
         </Field>
         <Field label="Most discount a year" hint="0 or more, two places.">
           <Input value={maximumConcessionPerYear} onChange={(e) => setMaximumConcessionPerYear(e.target.value)} />
         </Field>
         <Field label="Late fee can be added">
-          <Select label="edit-lateFeeApplicable" value={lateFeeApplicable} options={KEEP_YES_NO} onChange={setLateFeeApplicable} />
+          <Select label="edit-lateFeeApplicable" value={lateFeeApplicable} options={YES_NO} onChange={setLateFeeApplicable} />
         </Field>
         <Field label="Sort order" hint="0 or more.">
           <Input value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} />
         </Field>
         <Field label="Switched on" hint="False: no new fee structure may use it; old bills stay. True switches it back on.">
-          <Select label="edit-active" value={active} options={KEEP_YES_NO} onChange={setActive} />
+          <Select label="edit-active" value={active} options={YES_NO} onChange={setActive} />
         </Field>
         <Field label="Version" required hint="The head's current version. Type an old one to see 409 CONCURRENT_MODIFICATION.">
           <Input value={version} onChange={(e) => setVersion(e.target.value)} />
