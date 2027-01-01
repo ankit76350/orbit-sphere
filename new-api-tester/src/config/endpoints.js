@@ -27379,6 +27379,83 @@ school can do this.
           body: { description: "Just a note." } },
       ],
     },
+    {
+      id: "list-fee-heads",
+      name: "List Fee Heads",
+      method: "GET",
+      path: "/schools/current/fee-heads",
+      status: 'live',
+      summary: "The school's fee heads in sortOrder, one page at a time. Filter by category, on or off, and a word in the name or code.",
+      schoolSurface: true,
+      docs: `**GET** \`/schools/current/fee-heads\` — finance endpoint #2.
+
+One page of the school's fee heads, in \`sortOrder\` then name unless \`sort\` says otherwise. Every
+filter is optional and absent means "do not filter on this": \`active\` left off returns heads switched
+off as well as on.
+
+\`category\` takes any case (\`tuition\` works). \`search\` looks in the name and the code, ignoring
+case. \`sort\` is one of sortOrder, name, headCode, category, createdAt, updatedAt, with \`,desc\` to
+reverse; anything else is 400 INVALID_SORT_FIELD. \`size\` is at most 100.
+
+No gate runs on a read, so a suspended or unpaid school still sees its list. Each row is the same
+shape #1 answers, without nextStep.
+`,
+      bodyNotes: "Needs the idtoken cookie with the school open. Every query parameter is optional.",
+      requiredFields: [],
+      pathParams: [],
+      queryParams: [
+        { name: "category", value: "", description: "One FeeCategory, any case. Absent returns all." },
+        { name: "active", value: "", description: "true or false. Absent returns both." },
+        { name: "search", value: "", description: "In the name or code, ignoring case." },
+        { name: "page", value: "0", description: "First page is 0." },
+        { name: "size", value: "20", description: "At most 100." },
+        { name: "sort", value: "", description: "sortOrder (default), name, headCode, category, createdAt, updatedAt; add ,desc to reverse." },
+      ],
+      headers: [],
+      bodyAllowed: false,
+      body: null,
+      successStatus: 200,
+      successNote: "A page of fee heads.",
+      responseFields: ["content", "page", "size", "totalElements", "totalPages"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "category is not a FeeCategory, or active is not true or false. fieldErrors names the parameter and lists what is accepted." },
+        { status: 400, code: "INVALID_SORT_FIELD", when: "sort names a field that is not in the list." },
+        { status: 400, code: "INVALID_PAGE_SIZE", when: "size is above 100 or below 1." },
+        { status: 400, code: "TENANT_NOT_RESOLVED", when: "No idtoken, or the sign-in has no school open." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "The sign-in has ended." },
+        { status: 403, code: "MEMBERSHIP_NOT_ACTIVE", when: "The caller's access to this school was suspended or ended." },
+      ],
+      examples: [
+        { id: "01", name: "EVERYTHING, IN SORT ORDER", expect: "200 OK",
+          notes: `No filters. OUT: sortOrder ascending, then name; page 0 of size 20.`,
+          query: {} },
+        { id: "02", name: "ONE CATEGORY IN SMALL LETTERS", expect: "200 OK",
+          notes: `?category=tuition. The query parameter takes the same spellings a body does.`,
+          query: { category: "tuition" } },
+        { id: "03", name: "ONLY THE ONES SWITCHED ON", expect: "200 OK",
+          notes: `?active=true. Leave it off to see heads switched off as well.`,
+          query: { active: "true" } },
+        { id: "04", name: "A WORD IN THE NAME OR CODE", expect: "200 OK",
+          notes: `?search=late finds LIBRARY_LATE_FINE by its code and "Late fee" by its name.`,
+          query: { search: "late" } },
+        { id: "05", name: "BY NAME, Z TO A", expect: "200 OK",
+          notes: `?sort=name,desc.`,
+          query: { sort: "name,desc" } },
+        { id: "06", name: "TWO AT A TIME", expect: "200 OK",
+          notes: `?size=2&page=1: the second pair. totalPages says how many pairs there are.`,
+          query: { size: "2", page: "1" } },
+        { id: "07", name: "A CATEGORY THAT DOES NOT EXIST", expect: "400 Bad Request",
+          notes: `?category=sports. OUT: { "code": "VALIDATION_FAILED" }, fieldErrors.category naming it and the fourteen that exist.`,
+          query: { category: "sports" } },
+        { id: "08", name: "A SORT FIELD THAT DOES NOT EXIST", expect: "400 Bad Request",
+          notes: `?sort=price. OUT: { "code": "INVALID_SORT_FIELD" } listing the six that do.`,
+          query: { sort: "price" } },
+        { id: "09", name: "A PAGE TOO BIG", expect: "400 Bad Request",
+          notes: `?size=500. OUT: { "code": "INVALID_PAGE_SIZE" }: at most 100.`,
+          query: { size: "500" } },
+      ],
+    },
   ],
 };
 

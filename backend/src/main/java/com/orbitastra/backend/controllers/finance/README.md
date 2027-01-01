@@ -1,6 +1,6 @@
 # controllers/finance — API plan
 
-**Plan written on 2026-12-30. Building started on 2027-01-01: #1 is built; the rest are planned.** The
+**Plan written on 2026-12-30. Building started on 2027-01-01: #1 and #2 are built; the rest are planned.** The
 field-by-field detail of each built endpoint is at the [end of this page](#what-every-api-touches-field-by-field).
 
 School fees: what a school charges, the bills it sends to each student, and the money it takes at the
@@ -88,7 +88,7 @@ All paths start with `/schools/current`. Anything unmarked does not exist yet.
 | # | Method and endpoint | What it is for | Collections |
 |---|---|---|---|
 | <a id="t1"></a>#1 — **built** | [`POST /fee-heads`](#e1) | **Add a fee head**: code, name, category, how often, starting amount, tax, refundable, discount allowed. | [`fee_heads`](../../models/finance/config/FeeHead.java) |
-| <a id="t2"></a>#2 | `GET /fee-heads?category=&active=&search=` | **The school's fee heads**, in `sortOrder`. | [`fee_heads`](../../models/finance/config/FeeHead.java) |
+| <a id="t2"></a>#2 — **built** | [`GET /fee-heads?category=&active=&search=&page=&size=&sort=`](#e2) | **The school's fee heads**, in `sortOrder`, one page at a time. | [`fee_heads`](../../models/finance/config/FeeHead.java) |
 | <a id="t3"></a>#3 | `GET /fee-heads/{feeHeadDocsId}` | **One fee head.** | [`fee_heads`](../../models/finance/config/FeeHead.java) |
 | <a id="t4"></a>#4 | `PATCH /fee-heads/{feeHeadDocsId}` | **Edit** the name, amount, tax and flags, or turn it off (`active: false`). The code can be changed only while no bill uses it. | [`fee_heads`](../../models/finance/config/FeeHead.java), reads [`fee_invoices`](../../models/finance/billing/FeeInvoice.java) |
 
@@ -276,3 +276,66 @@ sent dropped), a tax rate without tax (dropped), `active` and `schoolId` in the 
 code in small letters with spaces (409), a space in the code (400), taxable with no rate (400), a
 negative amount with a three-place rate (400, both fields named), a category that does not exist (400
 naming the value), and nothing required sent (400 naming the four). There are no automated tests.
+
+<a id="e2"></a>
+**[#2](#t2) · `GET /schools/current/fee-heads`** — built 2027-01-01
+
+- [`auth_sessions`](../../models/identity/AuthSession.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`schools`](../../models/core/School.java) — *reads*: the sign-in, the membership and the school
+- [`fee_heads`](../../models/finance/config/FeeHead.java) — *reads*: one page of this school's heads, filtered and ordered in the database
+
+### Request and response
+
+<table>
+<tr><th align="left">Request</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+Cookie:  idtoken=…
+
+GET /schools/current/fee-heads
+      ?category=TUITION      // optional, FeeCategory
+      &active=true           // optional, true or false
+      &search=tui            // optional, in the name or code
+      &page=0&size=20        // optional, size at most 100
+      &sort=name,desc        // optional, see below
+</pre></td>
+<td><pre>
+200 OK — PageResponse of FeeHeadResponse
+
+{
+  "content": [ { …the row, as #1 answers it,
+                 without nextStep… } ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 6,
+  "totalPages": 1
+}
+
+400 VALIDATION_FAILED    — fieldErrors names the parameter:
+                           a category that does not exist
+                           (the sentence lists the fourteen),
+                           or active not true/false
+400 INVALID_SORT_FIELD   — a sort field not in the list
+400 INVALID_PAGE_SIZE    — size above 100 or below 1
+</pre></td>
+</tr>
+</table>
+
+**Every query parameter**
+
+| Parameter | What it accepts, and what its absence means |
+|---|---|
+| `category` | One of [FeeCategory](../../models/finance/enums/FeeCategory.java), any case. Absent returns every category. Anything else → `400 VALIDATION_FAILED` with `fieldErrors.category` listing the fourteen. |
+| `active` | `true` for heads in use, `false` for heads switched off. Absent returns both. Anything else → `400 VALIDATION_FAILED` with `fieldErrors.active`. |
+| `search` | Ignoring case, anywhere in the name or the code. Blank is absent. |
+| `page`, `size` | Page 0 first; size 20 unless given, at most 100. |
+| `sort` | `sortOrder` (the default), `name`, `headCode`, `category`, `createdAt` or `updatedAt`, with `,desc` to reverse. The name breaks every tie. |
+
+**The order is the order of a bill**: `sortOrder` first, so tuition can sit above a small fine, then the name. **No gate runs**: a suspended or unpaid school can still see its own list. The page shape is the same `PageResponse` every list in the backend answers.
+
+**Tests.** 11 cases were run on 2027-01-01 against a copy of the app on a scratch database (dropped
+afterwards; the real counts were the same before and after): the whole list in sortOrder then name (two
+heads on 90 came by name), `?category=tuition` in small letters, `?active=true`, `?search=fee` matching
+four names and `?search=LATE` matching two codes, `?sort=name,desc`, `?size=2&page=1` (page 2 of 3),
+a category that does not exist and `?active=x` (400 VALIDATION_FAILED naming the parameter), `?sort=price`
+(400 INVALID_SORT_FIELD listing the six) and `?size=500` (400 INVALID_PAGE_SIZE). There are no automated
+tests.

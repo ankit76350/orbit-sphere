@@ -1,5 +1,11 @@
 package com.orbitastra.backend.models.finance.enums;
 
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.stream.Collectors;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+
 /**
  * How often a fee head is charged to a student.
  *
@@ -27,5 +33,21 @@ public enum FeeFrequency {
     ANNUAL,
 
     /** Charged only when someone raises it, such as a fine. */
-    ON_DEMAND
+    ON_DEMAND;
+
+    /**
+     * Reads a value the way a person types it: spaces around it are dropped and small letters
+     * are fine, so "tuition" means TUITION. Used for a body (Jackson) and for a query parameter
+     * (EnumQueryParamConfig), so a wrong value is refused with the same sentence on both.
+     */
+    @JsonCreator
+    public static FeeFrequency fromValue(String value) {
+        String candidate = value == null ? "" : value.trim().toUpperCase(Locale.ENGLISH);
+        try {
+            return valueOf(candidate);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("'" + value + "' is not a fee frequency. Use "
+                    + Arrays.stream(values()).map(Enum::name).collect(Collectors.joining(", ")) + ".");
+        }
+    }
 }

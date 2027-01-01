@@ -7,6 +7,7 @@ import org.springframework.core.convert.converter.Converter;
 import com.orbitastra.backend.models.academics.grading.enums.GradingScaleType;
 import com.orbitastra.backend.models.common.enums.CountryCode;
 import com.orbitastra.backend.models.common.enums.SchoolLocale;
+import com.orbitastra.backend.models.finance.enums.FeeCategory;
 
 /**
  * Teaches query parameters to accept the same spellings a request body does.
@@ -49,5 +50,11 @@ public class EnumQueryParamConfig {
     @Bean
     Converter<String, GradingScaleType> gradingScaleTypeQueryParamConverter() {
         return GradingScaleType::fromValue;
+    }
+
+    /** {@code ?category=tuition} and {@code =TUITION} both work on finance #2. Added 2027-01-01. */
+    @Bean
+    Converter<String, FeeCategory> feeCategoryQueryParamConverter() {
+        return FeeCategory::fromValue;
     }
 }

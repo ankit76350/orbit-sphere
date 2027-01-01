@@ -1,12 +1,19 @@
 package com.orbitastra.backend.services.finance;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.stream.Collectors;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import com.orbitastra.backend.common.error.exception.ApiException;
 import com.orbitastra.backend.common.text.TextHelper;
+import com.orbitastra.backend.common.web.PageResponse;
 import com.orbitastra.backend.dto.finance.feehead.request.FeeHeadCreateRequest;
+import com.orbitastra.backend.dto.finance.feehead.request.FeeHeadSearchRequest;
 import com.orbitastra.backend.dto.finance.feehead.response.FeeHeadResponse;
 import com.orbitastra.backend.models.common.enums.CurrencyCode;
 import com.orbitastra.backend.models.core.School;
@@ -18,7 +25,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * The school's list of things it charges for. Finance endpoints #1 to #4; #1 is built.
+ * The school's list of things it charges for. Finance endpoints #1 to #4; #1 and #2 are built.
  *
  * <p>A fee head is only a setting. What a class really pays is decided in a fee structure, and a
  * bill keeps its own copy of the head's name and code, so changing a head later never changes an
@@ -31,6 +38,25 @@ public class FeeHeadService {
 
     private final FeeHeadRepository feeHeads;
     private final FeeHeadServiceUtils utils;
+
+    /** What #2 can sort by, as typed (any case) -> the field in the database. */
+    private static final Map<String, String> SORTABLE_FEE_HEAD_FIELDS = new LinkedHashMap<>();
+
+    static {
+        SORTABLE_FEE_HEAD_FIELDS.put("sortorder", "sortOrder");
+        SORTABLE_FEE_HEAD_FIELDS.put("name", "name");
+        SORTABLE_FEE_HEAD_FIELDS.put("headcode", "headCode");
+        SORTABLE_FEE_HEAD_FIELDS.put("category", "category");
+        SORTABLE_FEE_HEAD_FIELDS.put("createdat", "createdAt");
+        SORTABLE_FEE_HEAD_FIELDS.put("updatedat", "updatedAt");
+    }
+
+    /** The same set as a sentence, for the refusal to list. */
+    private static final String SORTABLE_FEE_HEAD_FIELD_NAMES =
+            SORTABLE_FEE_HEAD_FIELDS.values().stream().collect(Collectors.joining(", "));
+
+    /** The order a list and a printed bill use: sortOrder first, then the name to break ties. */
+    private static final Sort FEE_HEAD_ORDER = Sort.by(Sort.Order.asc("sortOrder"), Sort.Order.asc("name"));
 
     /**
      * Endpoint #1 — add a fee head.
@@ -99,5 +125,25 @@ public class FeeHeadService {
         return FeeHeadResponse.fromFeeHead(saved,
                 "Fee head " + headCode + " is ready to use. Next, put it on a class's fee structure for the "
                         + "year (#5) with the amount that class pays.");
+    }
+
+    /**
+     * Endpoint #2 — the school's fee heads, one page at a time, in sortOrder then name unless
+     * another order is asked for. Filtered by category, by switched on or off, and by a word in
+     * the name or code.
+     *
+     * @param school the school open in the sign-in; no gate runs on a read
+     */
+    public PageResponse<FeeHeadResponse> listFeeHeads(School school, FeeHeadSearchRequest request) {
+
+        //! Step 1 - the paging and the order, checked before anything is read
+        Pageable pageable = PageResponse.pageableOf(request.page(), request.size(), request.sort(),
+                SORTABLE_FEE_HEAD_FIELDS, SORTABLE_FEE_HEAD_FIELD_NAMES, FEE_HEAD_ORDER);
+
+        //! Step 2 - one page, filtered and ordered in the database. No nextStep on a row: a read
+        //! changed nothing.
+        log.info("[listFeeHeads] Step 1: Reading fee heads of school {}", school.getId());
+        // TODO: search fee heads
+        return PageResponse.from(feeHeads.search(school.getId(), request, pageable), FeeHeadResponse::fromFeeHead);
     }
 }

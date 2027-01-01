@@ -12,7 +12,7 @@ import com.orbitastra.backend.models.finance.config.FeeHead;
  * <p>Every query carries {@code schoolId}. A head code is unique only inside one school, so a
  * lookup by code alone could find another school's head.
  */
-public interface FeeHeadRepository extends MongoRepository<FeeHead, String> {
+public interface FeeHeadRepository extends MongoRepository<FeeHead, String>, FeeHeadRepositoryCustom {
 
     /** Whether this school already uses a head code. Asked before an insert. */
     boolean existsBySchoolIdAndHeadCode(String schoolId, String headCode);

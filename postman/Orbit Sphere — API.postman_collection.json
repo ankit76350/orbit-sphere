@@ -12681,6 +12681,75 @@
         "description": "Finance #1 — add a fee head: one thing the school charges for. Required: headCode (letters, digits, underscores; upper-cased), name, category, frequency. Optional: description, defaultAmount (2 places), currencyCode (INR), taxable + taxRatePercent (0-100, needed when taxable), refundable, concessionAllowed + maximumConcessionPerYear, lateFeeApplicable, sortOrder. Ignored if sent: active, schoolId. Gates 1 and 2; any active member in phase 1."
        },
        "response": []
+      },
+      {
+       "name": "List Fee Heads",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "const b = pm.response.json();",
+           "pm.test('a page of fee heads', () => pm.expect(b.content).to.be.an('array'));",
+           "pm.test('in sortOrder then name', () => { const k = b.content.map((h) => [h.sortOrder, h.name]); for (let i = 1; i < k.length; i++) pm.expect(k[i][0] > k[i-1][0] || (k[i][0] === k[i-1][0] && k[i][1] >= k[i-1][1])).to.eql(true); });",
+           "const first = b.content?.[0]; if (first) pm.collectionVariables.set('feeHeadDocsId', first.feeHeadDocsId);"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+         "raw": "{{baseUrl}}/schools/current/fee-heads?page=0&size=20",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "schools",
+          "current",
+          "fee-heads"
+         ],
+         "query": [
+          {
+           "key": "page",
+           "value": "0"
+          },
+          {
+           "key": "size",
+           "value": "20"
+          },
+          {
+           "key": "category",
+           "value": "tuition",
+           "disabled": true,
+           "description": "One FeeCategory, any case"
+          },
+          {
+           "key": "active",
+           "value": "true",
+           "disabled": true,
+           "description": "true or false; absent returns both"
+          },
+          {
+           "key": "search",
+           "value": "late",
+           "disabled": true,
+           "description": "In the name or code, ignoring case"
+          },
+          {
+           "key": "sort",
+           "value": "name,desc",
+           "disabled": true,
+           "description": "sortOrder (default), name, headCode, category, createdAt, updatedAt"
+          }
+         ]
+        },
+        "description": "Finance #2 — the school's fee heads in sortOrder then name, one page at a time. Optional: category (any case), active (true/false), search (name or code), page, size (max 100), sort. Turn a query row on to try it. 400 VALIDATION_FAILED (fieldErrors naming the parameter) for a category that does not exist or active not true/false, 400 INVALID_SORT_FIELD for a sort field not in the list, 400 INVALID_PAGE_SIZE above 100. No gate on a read."
+       },
+       "response": []
       }
      ]
     }

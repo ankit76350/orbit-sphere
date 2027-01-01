@@ -3,6 +3,7 @@ package com.orbitastra.backend.controllers.finance;
 import java.net.URI;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -10,7 +11,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.orbitastra.backend.common.access.ActionGate;
 import com.orbitastra.backend.common.current.CurrentSchoolResolver;
+import com.orbitastra.backend.common.web.PageResponse;
 import com.orbitastra.backend.dto.finance.feehead.request.FeeHeadCreateRequest;
+import com.orbitastra.backend.dto.finance.feehead.request.FeeHeadSearchRequest;
 import com.orbitastra.backend.dto.finance.feehead.response.FeeHeadResponse;
 import com.orbitastra.backend.models.core.School;
 import com.orbitastra.backend.services.finance.FeeHeadService;
@@ -20,7 +23,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * The school's list of things it charges for. Finance endpoints #1 to #4 of the plan in this
- * package's README; #1 is built.
+ * package's README; #1 and #2 are built.
  *
  * <p><b>School surface only.</b> The school comes from the sign-in ({@link CurrentSchoolResolver}),
  * never from the URL.
@@ -59,5 +62,17 @@ public class FeeHeadController {
         return ResponseEntity
                 .created(URI.create("/schools/current/fee-heads/" + response.feeHeadDocsId()))
                 .body(response);
+    }
+
+    /**
+     * Endpoint #2 — the school's fee heads, in sortOrder, filtered by category, switched on or
+     * off, and a word in the name or code. One page at a time.
+     *
+     * <p><b>No gate runs on a read</b>: a suspended or unpaid school can still see its own list.
+     */
+    @GetMapping("/fee-heads")
+    public ResponseEntity<PageResponse<FeeHeadResponse>> listFeeHeads(FeeHeadSearchRequest request) {
+        School school = currentSchool.require();
+        return ResponseEntity.ok(feeHeadService.listFeeHeads(school, request));
     }
 }
