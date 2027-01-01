@@ -191,6 +191,7 @@ src/pages/
   school/plans/Subscription.jsx        ← built: 2
   school/finance/FeeHeads.jsx          ← finance #1 add a fee head, #2 the list
   school/finance/FeeHeadDetail.jsx     ← finance #3 one fee head, #4 edit it or switch it off
+  school/finance/FeeStructures.jsx     ← finance #5 make a fee structure draft for the year in the navbar; #6 to #11 planned
 ```
 
 **All 45 endpoints are reachable from a screen**, and `npm test` asserts it — an endpoint no

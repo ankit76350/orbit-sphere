@@ -27589,6 +27589,167 @@ naming both. Gates 1 and 2.
   ],
 };
 
+const GROUP_FINANCE_FEE_STRUCTURES = {
+  module: "Finance / Fee structures",
+  description: "What one class pays in one year, and when: the lines (a fee head and the amount) and the parts (a due date with a share or a fixed amount). A structure starts as a draft. Finance #5 to #11; #5 is built.",
+  docs: "backend/src/main/java/com/orbitastra/backend/controllers/finance/README.md",
+  endpoints: [
+    {
+      id: "create-fee-structure",
+      name: "Create Fee Structure",
+      method: "POST",
+      path: "/schools/current/academic-years/{year}/fee-structures",
+      status: 'live',
+      summary: "Make a draft: code, name, class (or every class), the lines and the parts.",
+      schoolSurface: true,
+      docs: `**POST** \`/schools/current/academic-years/{year}/fee-structures\` — finance endpoint #5.
+
+The year in the path only has to exist: next year's fees are set before it starts (no gate 4).
+
+**Lines** say what is charged: a fee head of the school that is switched on, and the amount this class
+pays **each time the charge comes round**. The year's total adds every line up by its frequency
+(MONTHLY 12, QUARTERLY 4, ONE_TIME 1 and so on); a line that ends up ON_DEMAND is refused.
+
+**Parts** say when it is paid: a label, a due date inside the year and later than the part before, and
+either a share of the year's total or a fixed amount, every part the same way. Whether they add up is
+checked when the draft is switched on (#9), so a half-done draft can be saved; the nextStep says now
+whether they do.
+
+The code is tidied like a fee head's, unique in the year, and never changes. Gates 1 and 2.
+`,
+      bodyNotes: "Needs the idtoken cookie with the school open. feeHeadDocsId from Create or List Fee Head; classDocsId from the class list, or leave it out for every class.",
+      requiredFields: ["structureCode", "name", "lines", "installments"],
+      pathParams: [
+        { name: "year", value: "{{academicYearName}}", description: "The academic year. Unknown is 404 ACADEMIC_YEAR_NOT_FOUND. It need not be the running one." },
+      ],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: true,
+      body: {
+        structureCode: "CLASS_5_DAY",
+        name: "Class 5 day scholar fees",
+        lines: [
+          { feeHeadDocsId: "{{feeHeadDocsId}}", amount: 2500, frequency: "MONTHLY" },
+        ],
+        installments: [
+          { label: "Term 1", dueDate: "2026-04-10", sharePercent: 25, graceDays: 7, lateFeeAmount: 100 },
+          { label: "Term 2", dueDate: "2026-07-10", sharePercent: 25 },
+          { label: "Term 3", dueDate: "2026-10-10", sharePercent: 25 },
+          { label: "Term 4", dueDate: "2027-01-10", sharePercent: 25 },
+        ],
+      },
+      successStatus: 201,
+      successNote: "The draft with each line's head code and name, the year's total, and a nextStep saying whether the parts add up. Location points at #7.",
+      responseFields: ["feeStructureDocsId", "academicYear", "structureCode", "name", "classDocsId", "className", "status", "currencyCode", "effectiveFrom", "effectiveUntil", "annualTotal", "lines", "installments", "version", "createdAt", "updatedAt", "nextStep"],
+      captures: [
+        { variable: "feeStructureDocsId", from: "feeStructureDocsId" },
+      ],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "A required field missing; no lines or no parts; an amount below 0 or with more than two decimal places; a share above 100." },
+        { status: 400, code: "INVALID_VALUE", when: "A frequency or currencyCode that does not exist." },
+        { status: 400, code: "FEE_STRUCTURE_CODE_INVALID", when: "The code has a space or symbol." },
+        { status: 400, code: "EFFECTIVE_DATES_INVALID", when: "effectiveFrom or effectiveUntil outside the year, or from after until." },
+        { status: 400, code: "FEE_HEAD_REPEATED", when: "One head on two lines." },
+        { status: 400, code: "LINE_FREQUENCY_ON_DEMAND", when: "A line's frequency, or its head's when none is sent, is ON_DEMAND." },
+        { status: 400, code: "INSTALLMENT_SPLIT_INVALID", when: "A part has both or neither of sharePercent and fixedAmount, or the parts mix the two." },
+        { status: 400, code: "DUE_DATE_OUTSIDE_ACADEMIC_YEAR", when: "A part's dueDate is outside the year." },
+        { status: 400, code: "DUE_DATES_OUT_OF_ORDER", when: "A part is not due later than the one before it." },
+        { status: 400, code: "INVOICE_DATE_AFTER_DUE_DATE", when: "A part's invoiceDate is after its dueDate." },
+        { status: 400, code: "TENANT_NOT_RESOLVED", when: "No idtoken, or the sign-in has no school open." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "The sign-in has ended." },
+        { status: 403, code: "MEMBERSHIP_NOT_ACTIVE", when: "The caller's access to this school was suspended or ended." },
+        { status: 403, code: "SCHOOL_NOT_ACTIVE", when: "Gate 1: the school is suspended or closed." },
+        { status: 404, code: "ACADEMIC_YEAR_NOT_FOUND", when: "No year of that name in this school." },
+        { status: 404, code: "CLASS_NOT_FOUND", when: "classDocsId is not a class of this year." },
+        { status: 404, code: "FEE_HEAD_NOT_FOUND", when: "A line's head is not this school's." },
+        { status: 404, code: "TERM_NOT_FOUND", when: "A part's termDocsId is not a term of this year." },
+        { status: 409, code: "SUBSCRIPTION_NOT_USABLE", when: "Gate 2: the school is not paying." },
+        { status: 409, code: "FEE_STRUCTURE_CODE_TAKEN", when: "The code is already used in this year." },
+        { status: 409, code: "CLASS_SWITCHED_OFF", when: "The class is switched off." },
+        { status: 409, code: "FEE_HEAD_SWITCHED_OFF", when: "A line's head is switched off." },
+      ],
+      examples: [
+        { id: "01", name: "TUITION MONTHLY IN FOUR EQUAL PARTS", expect: "201 Created",
+          notes: `One line, four shares of 25. OUT: annualTotal 30000.00 (2500 × 12), the head's code and name on the line, nextStep "The shares add up to 100%".`,
+          body: { structureCode: "CLASS_5_DAY", name: "Class 5 day scholar fees",
+            lines: [{ feeHeadDocsId: "{{feeHeadDocsId}}", amount: 2500, frequency: "MONTHLY" }],
+            installments: [
+              { label: "Term 1", dueDate: "2026-04-10", sharePercent: 25, graceDays: 7, lateFeeAmount: 100 },
+              { label: "Term 2", dueDate: "2026-07-10", sharePercent: 25 },
+              { label: "Term 3", dueDate: "2026-10-10", sharePercent: 25 },
+              { label: "Term 4", dueDate: "2027-01-10", sharePercent: 25 }] } },
+        { id: "02", name: "FIXED AMOUNTS THAT DO NOT ADD UP YET", expect: "201 Created",
+          notes: `Saved anyway: a draft may be half done. OUT: nextStep says the fixed amounts reach 20000.00, not the year's total, and must match before #9.`,
+          body: { structureCode: "CLASS_5_HALF_DONE", name: "Half-done draft",
+            lines: [{ feeHeadDocsId: "{{feeHeadDocsId}}", amount: 2500, frequency: "MONTHLY" }],
+            installments: [
+              { label: "First half", dueDate: "2026-04-10", fixedAmount: 10000 },
+              { label: "Second half", dueDate: "2026-10-10", fixedAmount: 10000 }] } },
+        { id: "03", name: "THE SAME CODE AGAIN", expect: "409 Conflict",
+          notes: `Send 01 twice. OUT: { "code": "FEE_STRUCTURE_CODE_TAKEN" }. Lower case is the same code.`,
+          body: { structureCode: "class_5_day", name: "Again",
+            lines: [{ feeHeadDocsId: "{{feeHeadDocsId}}", amount: 1 }],
+            installments: [{ label: "Once", dueDate: "2026-04-10", sharePercent: 100 }] } },
+        { id: "04", name: "A CODE WITH A SPACE", expect: "400 Bad Request",
+          notes: `OUT: { "code": "FEE_STRUCTURE_CODE_INVALID" }.`,
+          body: { structureCode: "CLASS 5", name: "Bad code",
+            lines: [{ feeHeadDocsId: "{{feeHeadDocsId}}", amount: 1 }],
+            installments: [{ label: "Once", dueDate: "2026-04-10", sharePercent: 100 }] } },
+        { id: "05", name: "A MADE-UP HEAD ID", expect: "404 Not Found",
+          notes: `OUT: { "code": "FEE_HEAD_NOT_FOUND" } naming line 1.`,
+          body: { structureCode: "BAD_HEAD", name: "Bad head",
+            lines: [{ feeHeadDocsId: "000000000000000000000000", amount: 1 }],
+            installments: [{ label: "Once", dueDate: "2026-04-10", sharePercent: 100 }] } },
+        { id: "06", name: "ONE HEAD ON TWO LINES", expect: "400 Bad Request",
+          notes: `OUT: { "code": "FEE_HEAD_REPEATED" }.`,
+          body: { structureCode: "TWICE", name: "Twice",
+            lines: [{ feeHeadDocsId: "{{feeHeadDocsId}}", amount: 1 }, { feeHeadDocsId: "{{feeHeadDocsId}}", amount: 2 }],
+            installments: [{ label: "Once", dueDate: "2026-04-10", sharePercent: 100 }] } },
+        { id: "07", name: "A LINE CHARGED ONLY WHEN ASKED", expect: "400 Bad Request",
+          notes: `OUT: { "code": "LINE_FREQUENCY_ON_DEMAND" }. Such a charge goes on a one-off bill (#13), not a year's plan.`,
+          body: { structureCode: "ON_DEMAND", name: "On demand",
+            lines: [{ feeHeadDocsId: "{{feeHeadDocsId}}", amount: 1, frequency: "ON_DEMAND" }],
+            installments: [{ label: "Once", dueDate: "2026-04-10", sharePercent: 100 }] } },
+        { id: "08", name: "A SHARE AND A FIXED AMOUNT MIXED", expect: "400 Bad Request",
+          notes: `OUT: { "code": "INSTALLMENT_SPLIT_INVALID" } naming part 2.`,
+          body: { structureCode: "MIXED", name: "Mixed",
+            lines: [{ feeHeadDocsId: "{{feeHeadDocsId}}", amount: 1 }],
+            installments: [{ label: "Half", dueDate: "2026-04-10", sharePercent: 50 }, { label: "Rest", dueDate: "2026-10-10", fixedAmount: 6 }] } },
+        { id: "09", name: "A PART DUE OUTSIDE THE YEAR", expect: "400 Bad Request",
+          notes: `OUT: { "code": "DUE_DATE_OUTSIDE_ACADEMIC_YEAR" } with the year's first and last day.`,
+          body: { structureCode: "OUTSIDE", name: "Outside",
+            lines: [{ feeHeadDocsId: "{{feeHeadDocsId}}", amount: 1 }],
+            installments: [{ label: "Too late", dueDate: "2030-01-01", sharePercent: 100 }] } },
+        { id: "10", name: "PARTS OUT OF DATE ORDER", expect: "400 Bad Request",
+          notes: `OUT: { "code": "DUE_DATES_OUT_OF_ORDER" }.`,
+          body: { structureCode: "ORDER", name: "Order",
+            lines: [{ feeHeadDocsId: "{{feeHeadDocsId}}", amount: 1 }],
+            installments: [{ label: "Second", dueDate: "2026-10-10", sharePercent: 50 }, { label: "First", dueDate: "2026-04-10", sharePercent: 50 }] } },
+        { id: "11", name: "BILLS SENT AFTER THEY ARE DUE", expect: "400 Bad Request",
+          notes: `OUT: { "code": "INVOICE_DATE_AFTER_DUE_DATE" }.`,
+          body: { structureCode: "LATE_BILL", name: "Late bill",
+            lines: [{ feeHeadDocsId: "{{feeHeadDocsId}}", amount: 1 }],
+            installments: [{ label: "Once", dueDate: "2026-04-10", invoiceDate: "2026-04-20", sharePercent: 100 }] } },
+        { id: "12", name: "A MADE-UP TERM ID", expect: "404 Not Found",
+          notes: `OUT: { "code": "TERM_NOT_FOUND" } naming part 1.`,
+          body: { structureCode: "BAD_TERM", name: "Bad term",
+            lines: [{ feeHeadDocsId: "{{feeHeadDocsId}}", amount: 1 }],
+            installments: [{ label: "Once", termDocsId: "000000000000000000000000", dueDate: "2026-04-10", sharePercent: 100 }] } },
+        { id: "13", name: "NO LINES AT ALL", expect: "400 Bad Request",
+          notes: `OUT: { "code": "VALIDATION_FAILED", "fieldErrors": { "lines": "…" } }.`,
+          body: { structureCode: "EMPTY", name: "Empty", lines: [],
+            installments: [{ label: "Once", dueDate: "2026-04-10", sharePercent: 100 }] } },
+        { id: "14", name: "AN UNKNOWN YEAR", expect: "404 Not Found",
+          notes: `Set the year path param to 1999-2000. OUT: { "code": "ACADEMIC_YEAR_NOT_FOUND" }.`,
+          body: { structureCode: "NO_YEAR", name: "No year",
+            lines: [{ feeHeadDocsId: "{{feeHeadDocsId}}", amount: 1 }],
+            installments: [{ label: "Once", dueDate: "2026-04-10", sharePercent: 100 }] },
+          pathParams: { year: "1999-2000" } },
+      ],
+    },
+  ],
+};
+
 export const API_CATALOG = [
   GROUP_CORE_ACADEMIC_YEAR,
   GROUP_CORE_SCHOOL_PROFILE,
@@ -27614,6 +27775,7 @@ export const API_CATALOG = [
   GROUP_IDENTITY_PLATFORM_USERS,
   GROUP_IDENTITY_STAFF_ACCESS,
   GROUP_FINANCE_FEE_HEADS,
+  GROUP_FINANCE_FEE_STRUCTURES,
 ];
 
 /** Flat list, handy for searching and for finding an endpoint by id from the history. */

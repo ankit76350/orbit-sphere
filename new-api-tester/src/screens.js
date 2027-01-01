@@ -53,6 +53,7 @@ import SignUp from './pages/global/identity/SignUp.jsx'
 import PlatformUsers from './pages/platform/identity/PlatformUsers.jsx'
 import StaffAccess from './pages/school/identity/StaffAccess.jsx'
 import FeeHeads from './pages/school/finance/FeeHeads.jsx'
+import FeeStructures from './pages/school/finance/FeeStructures.jsx'
 import FeeHeadDetail from './pages/school/finance/FeeHeadDetail.jsx'
 import { moduleSlug, screenPath, tabPath } from './paths.js'
 
@@ -776,6 +777,14 @@ export const SURFACES = [
             screen: FeeHeads,
             // A head is addressed by its document id, what a fee structure line will store. #3 fills the page.
             detail: { param: 'id', screen: FeeHeadDetail },
+          },
+          {
+            id: 'fee-structures',
+            readme: 'backend/src/main/java/com/orbitastra/backend/controllers/finance/README.md',
+            label: 'Fee structures',
+            endpoints: 1,
+            group: 'Finance / Fee structures',
+            screen: FeeStructures,
           },
         ],
       },

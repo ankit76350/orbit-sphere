@@ -1,6 +1,6 @@
 # controllers/finance — API plan
 
-**Plan written on 2026-12-30. Building started on 2027-01-01: #1 to #4, the fee heads, are built; the rest are planned.** The
+**Plan written on 2026-12-30. Building started on 2027-01-01: #1 to #5 are built (the fee heads, and a fee structure draft); the rest are planned.** The
 field-by-field detail of each built endpoint is at the [end of this page](#what-every-api-touches-field-by-field).
 
 School fees: what a school charges, the bills it sends to each student, and the money it takes at the
@@ -96,7 +96,7 @@ All paths start with `/schools/current`. Anything unmarked does not exist yet.
 
 | # | Method and endpoint | What it is for | Collections |
 |---|---|---|---|
-| <a id="t5"></a>#5 | `POST /academic-years/{year}/fee-structures` | **Make a draft**: code, name, class (or every class), the lines (fee head and amount) and the parts (label, due date, share or fixed amount). | [`fee_structures`](../../models/finance/config/FeeStructure.java), reads [`fee_heads`](../../models/finance/config/FeeHead.java), [`school_classes`](../../models/academics/structure/SchoolClass.java), [`academic_terms`](../../models/academics/structure/AcademicTerm.java) |
+| <a id="t5"></a>#5 — **built** | [`POST /academic-years/{year}/fee-structures`](#e5) | **Make a draft**: code, name, class (or every class), the lines (fee head and amount) and the parts (label, due date, share or fixed amount). | [`fee_structures`](../../models/finance/config/FeeStructure.java), reads [`fee_heads`](../../models/finance/config/FeeHead.java), [`school_classes`](../../models/academics/structure/SchoolClass.java), [`academic_terms`](../../models/academics/structure/AcademicTerm.java) |
 | <a id="t6"></a>#6 | `GET /academic-years/{year}/fee-structures?classDocsId=&status=` | **The year's structures**, newest version of each first. | [`fee_structures`](../../models/finance/config/FeeStructure.java) |
 | <a id="t7"></a>#7 | `GET /academic-years/{year}/fee-structures/{feeStructureDocsId}` | **One structure**, with each line's fee head name and how many bills it has made per part. | [`fee_structures`](../../models/finance/config/FeeStructure.java), [`fee_heads`](../../models/finance/config/FeeHead.java), [`fee_invoices`](../../models/finance/billing/FeeInvoice.java) |
 | <a id="t8"></a>#8 | `PATCH /academic-years/{year}/fee-structures/{feeStructureDocsId}` | **Edit a draft.** Lines and parts are sent whole and replace the old ones. Refused once it is switched on. | [`fee_structures`](../../models/finance/config/FeeStructure.java), reads [`fee_heads`](../../models/finance/config/FeeHead.java) |
@@ -456,3 +456,174 @@ saved), taxable with no rate (400, nothing saved), taxable with 18 then `taxable
 `concessionAllowed: false` with a limit sent (the limit dropped), `active: false` (the nextStep says it is
 switched off) then `true`, no version at all (400 VALIDATION_FAILED) and another id (404). There are no
 automated tests.
+
+<a id="e5"></a>
+**[#5](#t5) · `POST /schools/current/academic-years/{year}/fee-structures`** — built 2027-01-01
+
+- [`auth_sessions`](../../models/identity/AuthSession.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`schools`](../../models/core/School.java), [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: the sign-in, the membership and the school, for gates 1 and 2
+- [`academic_years`](../../models/core/AcademicYear.java) — *reads*: the year in the path, for its first and last day
+- [`fee_structures`](../../models/finance/config/FeeStructure.java) — *reads*: whether the code is already used in this year
+- [`school_classes`](../../models/academics/structure/SchoolClass.java) — *reads*, only when `classDocsId` is sent: that it is this year's and switched on, and its name for the answer
+- [`fee_heads`](../../models/finance/config/FeeHead.java) — *reads*: every head the lines point at, in one read, for its frequency, that it is switched on, and its code and name for the answer
+- [`academic_terms`](../../models/academics/structure/AcademicTerm.java) — *reads*, only when a part names a `termDocsId`: that the terms are this year's
+- [`fee_structures`](../../models/finance/config/FeeStructure.java) — *insert*: `schoolId`, `academicYear`, `structureCode` tidied, `name`, `classDocsId`, `status` = DRAFT, `currencyCode`, `effectiveFrom`, `effectiveUntil`, `annualTotal` added up, `lines` numbered from 1, `installments` numbered from 1
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+Cookie:  idtoken=…
+Path:    {year}   such as 2026-2027
+
+{
+  "structureCode": "CLASS_5_DAY",   // REQUIRED, max 40
+  "name": "Class 5 day scholar fees",
+                                    // REQUIRED, max 120
+  "classDocsId": "6b37…",           // optional: every class
+                                    // when left out
+  "currencyCode": "INR",            // optional, INR
+  "effectiveFrom": "2026-04-01",    // optional, year's first day
+  "effectiveUntil": "2027-03-31",   // optional, year's last day
+  "lines": [                        // REQUIRED, 1 or more
+    { "feeHeadDocsId": "6b37…",     // REQUIRED, switched on
+      "amount": 2500,               // REQUIRED, >= 0, 2 places
+      "frequency": "MONTHLY",       // optional: the head's own
+      "mandatory": true,            // optional, true
+      "concessionAllowed": true,    // optional, true
+      "remarks": "…" },             // optional, max 300
+    { "feeHeadDocsId": "6b38…", "amount": 1000,
+      "frequency": "QUARTERLY" }
+  ],
+  "installments": [                 // REQUIRED, 1 or more
+    { "label": "Term 1",            // REQUIRED, max 80
+      "termDocsId": "6b39…",        // optional, this year's
+      "dueDate": "2026-04-10",      // REQUIRED, inside the year,
+                                    // later than the part before
+      "invoiceDate": "2026-04-01",  // optional, not after dueDate
+      "sharePercent": 25,           // one of the two, and every
+      "fixedAmount": 8500,          //   part the same way
+      "graceDays": 7,               // optional
+      "lateFeeAmount": 100 }        // optional
+  ]
+}
+</pre></td>
+<td><pre>
+201 Created — FeeStructureResponse
+Location: /schools/current/academic-years/{year}
+          /fee-structures/{id}
+
+{
+  "feeStructureDocsId": "6b37…",
+  "academicYear": "2026-2027",
+  "structureCode": "CLASS_5_DAY",
+  "name": "Class 5 day scholar fees",
+  "classDocsId": "6b37…",         // absent: every class
+  "className": "Class 5",         // from school_classes
+  "status": "DRAFT",
+  "currencyCode": "INR",
+  "effectiveFrom": "2026-04-01",
+  "effectiveUntil": "2027-03-31",
+  "annualTotal": 34000.00,        // 2500×12 + 1000×4
+  "lines": [
+    { "lineNo": 1,
+      "feeHeadDocsId": "6b37…",
+      "feeHeadCode": "TUITION",   // from fee_heads
+      "feeHeadName": "Tuition Fee",
+      "amount": 2500.00,
+      "frequency": "MONTHLY",
+      "timesAYear": 12,
+      "yearlyAmount": 30000.00,
+      "mandatory": true,
+      "concessionAllowed": true }, …
+  ],
+  "installments": [
+    { "installmentNo": 1, "label": "Term 1",
+      "dueDate": "2026-04-10",
+      "sharePercent": 25.00, "graceDays": 7,
+      "lateFeeAmount": 100.00 }, …
+  ],
+  "version": 0,
+  "createdAt": "…", "updatedAt": "…",
+  "nextStep": "Draft CLASS_5_DAY saved for
+    2026-2027 with 2 lines and 4 parts. The
+    shares add up to 100%. Check it, then
+    switch it on (#9) so it can make bills."
+}
+
+400 VALIDATION_FAILED          — a required field missing,
+                                 no lines or no parts, an
+                                 amount below 0 or with 3
+                                 places, a share above 100
+400 INVALID_VALUE              — a frequency or currency
+                                 that does not exist
+400 FEE_STRUCTURE_CODE_INVALID — a space or symbol in it
+400 EFFECTIVE_DATES_INVALID    — outside the year, or
+                                 from after until
+400 FEE_HEAD_REPEATED          — one head on two lines
+400 LINE_FREQUENCY_ON_DEMAND   — a line ends up ON_DEMAND
+400 INSTALLMENT_SPLIT_INVALID  — share and fixed mixed, or
+                                 a part with neither or both
+400 DUE_DATE_OUTSIDE_ACADEMIC_YEAR
+400 DUE_DATES_OUT_OF_ORDER     — a part not later than the
+                                 one before
+400 INVOICE_DATE_AFTER_DUE_DATE
+403 SCHOOL_NOT_ACTIVE          — gate 1
+404 ACADEMIC_YEAR_NOT_FOUND    — no such year here
+404 CLASS_NOT_FOUND            — not this year's class
+404 FEE_HEAD_NOT_FOUND         — a line's head is not
+                                 this school's
+404 TERM_NOT_FOUND             — a part's term is not
+                                 this year's
+409 SUBSCRIPTION_NOT_USABLE    — gate 2
+409 FEE_STRUCTURE_CODE_TAKEN   — the code is used in this
+                                 year already
+409 CLASS_SWITCHED_OFF
+409 FEE_HEAD_SWITCHED_OFF      — a line's head is off
+</pre></td>
+</tr>
+</table>
+
+**Every field on the request**
+
+| Field | Required | What it accepts, and what its absence means |
+|---|---|---|
+| `structureCode` | **yes** | The school's own key, unique in the year. Trimmed and put in capitals. Only letters, digits and underscores → otherwise `400 FEE_STRUCTURE_CODE_INVALID`. Never changed once made ([a code is never edited](../../../../../../../../../memory/backend/code-writing-rules/model/a-code-is-never-edited.md)). |
+| `name` | **yes** | What staff read. Can be reworded any time. |
+| `classDocsId` | no | One class of this year, by id, and it must be switched on. Left out means the plan is for every class in the year. |
+| `currencyCode` | no | One of [CurrencyCode](../../models/common/enums/CurrencyCode.java). Left out means `INR`. |
+| `effectiveFrom`, `effectiveUntil` | no | The dates bills may be made between. Left out means the year's first and last day. Both inside the year, from not after until. |
+| `lines[]` | **yes**, 1 or more | What is charged. Numbered 1, 2, 3 in the order sent. |
+| `lines[].feeHeadDocsId` | **yes** | A head of this school, switched on, from #2. The same head on two lines → `400 FEE_HEAD_REPEATED`. |
+| `lines[].amount` | **yes** | What this class pays **each time the charge comes round**: 2500 a month, 1000 a quarter. 0 or more, two places. |
+| `lines[].frequency` | no | One of [FeeFrequency](../../models/finance/enums/FeeFrequency.java), when this class differs from the head. Left out means the head's own. Whichever it ends up, `ON_DEMAND` is refused: such a charge cannot be planned for a year. |
+| `lines[].mandatory` | no | Left out means `true`. `false` for a charge a family may refuse, such as transport. |
+| `lines[].concessionAllowed` | no | Left out means `true`. |
+| `lines[].remarks` | no | Why this class pays a different amount. Blank is stored as nothing. |
+| `installments[]` | **yes**, 1 or more | When it is paid. Numbered 1, 2, 3 in the order sent, which must be date order. |
+| `installments[].label` | **yes** | What parents see on the bill. |
+| `installments[].termDocsId` | no | A term of this year, when the part lines up with one. |
+| `installments[].dueDate` | **yes** | Inside the year, and later than the part before it. |
+| `installments[].invoiceDate` | no | When the bills for this part go out. Not after the due date. |
+| `installments[].sharePercent` / `fixedAmount` | one of them | Either this part's share of the year's total (0 to 100), or its exact amount. **Every part the same way.** Whether they add up is checked by #9, not here. |
+| `installments[].graceDays`, `lateFeeAmount` | no | For the late fee a later phase adds. Stored as sent. |
+
+**The year's total** (`annualTotal`) is every line's amount times how many times a year its frequency comes round: `MONTHLY` 12, `BI_MONTHLY` 6, `QUARTERLY` 4, `HALF_YEARLY` 2, `ANNUAL` and `ONE_TIME` 1. The answer shows the count and the yearly amount on each line, so a person can see how the total was reached.
+
+**Ignored if sent:** `status` (a new plan is always a draft; #9 switches it on), `lineNo` and `installmentNo` (the position in the list), `schoolId` and `version`.
+
+**Gates 1 and 2**, as every write. **No gate 4**: a school sets next year's fees before the year starts, so the year only has to exist. **The code check is the enforcement**, as for fee heads: `school_year_structure_code_uniq` is built on demand.
+
+**Tests.** 18 cases were run on 2027-01-01 against a copy of the app on a scratch database (dropped
+afterwards; the real counts were the same before and after): a two-line plan for one class with four
+shares of 25 (201, total 34000.00 from 2500×12 and 1000×4, the class name and head codes filled in, a
+blank remark dropped, the nextStep saying the shares reach 100%), a plan for every class by fixed
+amounts that do not add up, billed from June (201, the nextStep says 20000.00 is not the total), the
+same code again in capitals (409), a code with a space (400), an unknown year (404), another year's
+class id (404), a made-up head id (404), a head switched off (409), one head on two lines (400), a head
+charged on demand with no frequency on the line (400), a share and a fixed amount mixed (400), a part due
+outside the year (400), parts out of date order (400), bills sent after they are due (400), a made-up
+term id (404), a body with no lines (400 VALIDATION_FAILED), bills until after the year's end (400
+EFFECTIVE_DATES_INVALID) and an amount with three decimal places (400 VALIDATION_FAILED). A real term on
+a part was not tried. There are no automated tests.

@@ -1,5 +1,7 @@
 package com.orbitastra.backend.repositories.finance.feehead;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.mongodb.repository.MongoRepository;
@@ -19,4 +21,7 @@ public interface FeeHeadRepository extends MongoRepository<FeeHead, String>, Fee
 
     /** One fee head of this school, by its document id. */
     Optional<FeeHead> findByIdAndSchoolId(String id, String schoolId);
+
+    /** The heads of this school with these ids, in one read. A fee structure's lines point at several (#5). */
+    List<FeeHead> findBySchoolIdAndIdIn(String schoolId, Collection<String> ids);
 }

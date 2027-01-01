@@ -12838,6 +12838,65 @@
        "response": []
       }
      ]
+    },
+    {
+     "name": "Fee structures",
+     "item": [
+      {
+       "name": "Create Fee Structure",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "// These tests assert case 01, the active body.",
+           "pm.test('201 as documented', () => pm.response.to.have.status(201));",
+           "const b = pm.response.json();",
+           "pm.test('a draft', () => pm.expect(b.status).to.eql('DRAFT'));",
+           "pm.test('the year total, 2500 x 12', () => pm.expect(b.annualTotal).to.eql(30000));",
+           "pm.test('the shares reach 100%', () => pm.expect(b.nextStep).to.include('100%'));",
+           "// For Get Fee Structure and the rest of the group.",
+           "if (b.feeStructureDocsId) pm.collectionVariables.set('feeStructureDocsId', b.feeStructureDocsId);"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"structureCode\": \"CLASS_5_DAY\",\n  \"name\": \"Class 5 day scholar fees\",\n  \"lines\": [\n    {\n      \"feeHeadDocsId\": \"{{feeHeadDocsId}}\",\n      \"amount\": 2500,\n      \"frequency\": \"MONTHLY\"\n    }\n  ],\n  \"installments\": [\n    {\n      \"label\": \"Term 1\",\n      \"dueDate\": \"2026-04-10\",\n      \"sharePercent\": 25,\n      \"graceDays\": 7,\n      \"lateFeeAmount\": 100\n    },\n    {\n      \"label\": \"Term 2\",\n      \"dueDate\": \"2026-07-10\",\n      \"sharePercent\": 25\n    },\n    {\n      \"label\": \"Term 3\",\n      \"dueDate\": \"2026-10-10\",\n      \"sharePercent\": 25\n    },\n    {\n      \"label\": \"Term 4\",\n      \"dueDate\": \"2027-01-10\",\n      \"sharePercent\": 25\n    }\n  ]\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /schools/current/academic-years/{{academicYearName}}/fee-structures\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending. Dates assume a year\n//  2026-04-01 to 2027-03-31; move them into yours.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n// 02  FIXED AMOUNTS THAT DO NOT ADD UP YET                   -> 201 Created\n//     Saved anyway. OUT: nextStep says 20000.00 is not the year's total.\n// {\n//   \"structureCode\": \"CLASS_5_HALF_DONE\",\n//   \"name\": \"Half-done draft\",\n//   \"lines\": [\n//     {\n//       \"feeHeadDocsId\": \"{{feeHeadDocsId}}\",\n//       \"amount\": 2500,\n//       \"frequency\": \"MONTHLY\"\n//     }\n//   ],\n//   \"installments\": [\n//     {\n//       \"label\": \"First half\",\n//       \"dueDate\": \"2026-04-10\",\n//       \"fixedAmount\": 10000\n//     },\n//     {\n//       \"label\": \"Second half\",\n//       \"dueDate\": \"2026-10-10\",\n//       \"fixedAmount\": 10000\n//     }\n//   ]\n// }\n// ---------------------------------------------------------------------------\n// 03  THE SAME CODE AGAIN                                    -> 409 Conflict\n//     Send 01 twice. OUT: { \"code\": \"FEE_STRUCTURE_CODE_TAKEN\" }\n// {\n//   \"structureCode\": \"class_5_day\",\n//   \"name\": \"Again\",\n//   \"lines\": [\n//     {\n//       \"feeHeadDocsId\": \"{{feeHeadDocsId}}\",\n//       \"amount\": 1\n//     }\n//   ],\n//   \"installments\": [\n//     {\n//       \"label\": \"Once\",\n//       \"dueDate\": \"2026-04-10\",\n//       \"sharePercent\": 100\n//     }\n//   ]\n// }\n// ---------------------------------------------------------------------------\n// 04  A CODE WITH A SPACE                                    -> 400 Bad Request\n//     OUT: { \"code\": \"FEE_STRUCTURE_CODE_INVALID\" }\n// {\n//   \"structureCode\": \"CLASS 5\",\n//   \"name\": \"Bad code\",\n//   \"lines\": [\n//     {\n//       \"feeHeadDocsId\": \"{{feeHeadDocsId}}\",\n//       \"amount\": 1\n//     }\n//   ],\n//   \"installments\": [\n//     {\n//       \"label\": \"Once\",\n//       \"dueDate\": \"2026-04-10\",\n//       \"sharePercent\": 100\n//     }\n//   ]\n// }\n// ---------------------------------------------------------------------------\n// 05  A MADE-UP HEAD ID                                      -> 404 Not Found\n//     OUT: { \"code\": \"FEE_HEAD_NOT_FOUND\" } naming line 1\n// {\n//   \"structureCode\": \"BAD_HEAD\",\n//   \"name\": \"Bad head\",\n//   \"lines\": [\n//     {\n//       \"feeHeadDocsId\": \"000000000000000000000000\",\n//       \"amount\": 1\n//     }\n//   ],\n//   \"installments\": [\n//     {\n//       \"label\": \"Once\",\n//       \"dueDate\": \"2026-04-10\",\n//       \"sharePercent\": 100\n//     }\n//   ]\n// }\n// ---------------------------------------------------------------------------\n// 06  ONE HEAD ON TWO LINES                                  -> 400 Bad Request\n//     OUT: { \"code\": \"FEE_HEAD_REPEATED\" }\n// {\n//   \"structureCode\": \"TWICE\",\n//   \"name\": \"Twice\",\n//   \"lines\": [\n//     {\n//       \"feeHeadDocsId\": \"{{feeHeadDocsId}}\",\n//       \"amount\": 1\n//     },\n//     {\n//       \"feeHeadDocsId\": \"{{feeHeadDocsId}}\",\n//       \"amount\": 2\n//     }\n//   ],\n//   \"installments\": [\n//     {\n//       \"label\": \"Once\",\n//       \"dueDate\": \"2026-04-10\",\n//       \"sharePercent\": 100\n//     }\n//   ]\n// }\n// ---------------------------------------------------------------------------\n// 07  A LINE CHARGED ONLY WHEN ASKED                         -> 400 Bad Request\n//     OUT: { \"code\": \"LINE_FREQUENCY_ON_DEMAND\" }\n// {\n//   \"structureCode\": \"ON_DEMAND\",\n//   \"name\": \"On demand\",\n//   \"lines\": [\n//     {\n//       \"feeHeadDocsId\": \"{{feeHeadDocsId}}\",\n//       \"amount\": 1,\n//       \"frequency\": \"ON_DEMAND\"\n//     }\n//   ],\n//   \"installments\": [\n//     {\n//       \"label\": \"Once\",\n//       \"dueDate\": \"2026-04-10\",\n//       \"sharePercent\": 100\n//     }\n//   ]\n// }\n// ---------------------------------------------------------------------------\n// 08  A SHARE AND A FIXED AMOUNT MIXED                       -> 400 Bad Request\n//     OUT: { \"code\": \"INSTALLMENT_SPLIT_INVALID\" } naming part 2\n// {\n//   \"structureCode\": \"MIXED\",\n//   \"name\": \"Mixed\",\n//   \"lines\": [\n//     {\n//       \"feeHeadDocsId\": \"{{feeHeadDocsId}}\",\n//       \"amount\": 1\n//     }\n//   ],\n//   \"installments\": [\n//     {\n//       \"label\": \"Half\",\n//       \"dueDate\": \"2026-04-10\",\n//       \"sharePercent\": 50\n//     },\n//     {\n//       \"label\": \"Rest\",\n//       \"dueDate\": \"2026-10-10\",\n//       \"fixedAmount\": 6\n//     }\n//   ]\n// }\n// ---------------------------------------------------------------------------\n// 09  A PART DUE OUTSIDE THE YEAR                            -> 400 Bad Request\n//     OUT: { \"code\": \"DUE_DATE_OUTSIDE_ACADEMIC_YEAR\" }\n// {\n//   \"structureCode\": \"OUTSIDE\",\n//   \"name\": \"Outside\",\n//   \"lines\": [\n//     {\n//       \"feeHeadDocsId\": \"{{feeHeadDocsId}}\",\n//       \"amount\": 1\n//     }\n//   ],\n//   \"installments\": [\n//     {\n//       \"label\": \"Too late\",\n//       \"dueDate\": \"2030-01-01\",\n//       \"sharePercent\": 100\n//     }\n//   ]\n// }\n// ---------------------------------------------------------------------------\n// 10  PARTS OUT OF DATE ORDER                                -> 400 Bad Request\n//     OUT: { \"code\": \"DUE_DATES_OUT_OF_ORDER\" }\n// {\n//   \"structureCode\": \"ORDER\",\n//   \"name\": \"Order\",\n//   \"lines\": [\n//     {\n//       \"feeHeadDocsId\": \"{{feeHeadDocsId}}\",\n//       \"amount\": 1\n//     }\n//   ],\n//   \"installments\": [\n//     {\n//       \"label\": \"Second\",\n//       \"dueDate\": \"2026-10-10\",\n//       \"sharePercent\": 50\n//     },\n//     {\n//       \"label\": \"First\",\n//       \"dueDate\": \"2026-04-10\",\n//       \"sharePercent\": 50\n//     }\n//   ]\n// }\n// ---------------------------------------------------------------------------\n// 11  BILLS SENT AFTER THEY ARE DUE                          -> 400 Bad Request\n//     OUT: { \"code\": \"INVOICE_DATE_AFTER_DUE_DATE\" }\n// {\n//   \"structureCode\": \"LATE_BILL\",\n//   \"name\": \"Late bill\",\n//   \"lines\": [\n//     {\n//       \"feeHeadDocsId\": \"{{feeHeadDocsId}}\",\n//       \"amount\": 1\n//     }\n//   ],\n//   \"installments\": [\n//     {\n//       \"label\": \"Once\",\n//       \"dueDate\": \"2026-04-10\",\n//       \"invoiceDate\": \"2026-04-20\",\n//       \"sharePercent\": 100\n//     }\n//   ]\n// }\n// ---------------------------------------------------------------------------\n// 12  A MADE-UP TERM ID                                      -> 404 Not Found\n//     OUT: { \"code\": \"TERM_NOT_FOUND\" } naming part 1\n// {\n//   \"structureCode\": \"BAD_TERM\",\n//   \"name\": \"Bad term\",\n//   \"lines\": [\n//     {\n//       \"feeHeadDocsId\": \"{{feeHeadDocsId}}\",\n//       \"amount\": 1\n//     }\n//   ],\n//   \"installments\": [\n//     {\n//       \"label\": \"Once\",\n//       \"termDocsId\": \"000000000000000000000000\",\n//       \"dueDate\": \"2026-04-10\",\n//       \"sharePercent\": 100\n//     }\n//   ]\n// }\n// ---------------------------------------------------------------------------\n// 13  NO LINES AT ALL                                        -> 400 Bad Request\n//     OUT: { \"code\": \"VALIDATION_FAILED\", \"fieldErrors\": { \"lines\": … } }\n// {\n//   \"structureCode\": \"EMPTY\",\n//   \"name\": \"Empty\",\n//   \"lines\": [],\n//   \"installments\": [\n//     {\n//       \"label\": \"Once\",\n//       \"dueDate\": \"2026-04-10\",\n//       \"sharePercent\": 100\n//     }\n//   ]\n// }\n// ---------------------------------------------------------------------------\n// 14  AN UNKNOWN YEAR                                          -> 404 Not Found\n//     Change the year in the address to 1999-2000 and send 01.\n//     OUT: { \"code\": \"ACADEMIC_YEAR_NOT_FOUND\" }\n// ---------------------------------------------------------------------------\n",
+         "options": {
+          "raw": {
+           "language": "json"
+          }
+         }
+        },
+        "url": {
+         "raw": "{{baseUrl}}/schools/current/academic-years/{{academicYearName}}/fee-structures",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "schools",
+          "current",
+          "academic-years",
+          "{{academicYearName}}",
+          "fee-structures"
+         ]
+        },
+        "description": "Finance #5 — make a draft fee structure for the year in the address. Required: structureCode (letters, digits, underscores; unique in the year; never changes), name, lines (1 or more: feeHeadDocsId of a head switched on, amount each time the charge comes round, optional frequency / mandatory / concessionAllowed / remarks), installments (1 or more, in date order: label, dueDate inside the year, optional termDocsId / invoiceDate / graceDays / lateFeeAmount, and either sharePercent or fixedAmount, every part the same way). Optional: classDocsId (leave out for every class), currencyCode (INR), effectiveFrom / effectiveUntil (the year's). Whether the parts add up is checked by #9; the nextStep says now whether they do. Gates 1 and 2, no gate 4."
+       },
+       "response": []
+      }
+     ]
     }
    ]
   }
@@ -13062,6 +13121,11 @@
   {
    "key": "feeHeadDocsId",
    "value": ""
+  },
+  {
+   "key": "feeStructureDocsId",
+   "value": "",
+   "type": "string"
   }
  ]
 }

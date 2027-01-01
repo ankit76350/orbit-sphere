@@ -1,5 +1,6 @@
 package com.orbitastra.backend.repositories.academics.academicterm;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,6 +30,9 @@ public interface AcademicTermRepository
      * rules be answered without four round trips — and answered against the same snapshot, so
      * they cannot disagree with each other.
      */
+    /** The terms of this school's year with these ids, in one read. A fee structure's parts may name several (finance #5). */
+    List<AcademicTerm> findBySchoolIdAndAcademicYearAndIdIn(String schoolId, String academicYear, Collection<String> ids);
+
     List<AcademicTerm> findBySchoolIdAndAcademicYearOrderBySequenceAsc(String schoolId,
             String academicYear);
 
