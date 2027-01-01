@@ -1,4 +1,5 @@
 - [Rules and decisions are written in `memory/`](where-rules-and-decisions-are-written.md) — every rule or decision goes in this repo folder, one file each, with a line here; never in an agent's private memory, so every colleague and their agent reads the same thing
+- [Commits are made by a person](commits-are-made-by-a-person.md) — an agent stages and hands over a one-sentence lowercase first-person message with no trailer of any kind; it never runs `git commit`
 - [Backend Foundation Review](backend-foundation-review.md) — 2026-07-18 review: critical gaps (committed DB creds, no auth, no tenant isolation) to fix before new modules
 - [Code Comment & Log Style](backend/code-writing-rules/code-comment-and-log-style.md) — write all comments and logs in simple, plain, beginner-friendly language; no jargon
 - [MongoDB Document ID Naming](backend/code-writing-rules/model/mongodb-document-id-naming.md) — fields that store another MongoDB document's ObjectId must use the `DocsId` suffix
@@ -13,6 +14,9 @@
 - [Dates in API messages are always readable](backend/api/readable-dates-in-api-messages.md) — every date in a human-read message goes through `common/time/Dates.java`; response fields stay ISO-8601
 - [Dates on screen are always readable](frontend/readable-dates-on-screen.md) — the frontend shows dates as `Friday 8 October 2027 11:59 PM`, never a raw ISO instant; request bodies stay ISO-8601
 - [Modals in web are landscape](frontend/web-modal-shape.md) — every box in `web/` is wide: a form is `max-w-4xl` with its fields in one row of three, a one-field confirm `max-w-2xl`, a yes-or-no `max-w-lg` or smaller; never a narrow tall box
+- [One section per collection](frontend/one-section-per-collection.md) — an answer that joins collections is shown as one section per collection, parent first, titled in plain words; tables group their columns the same way; `web/` and `new-api-tester/`
+- [No back links in web](frontend/no-back-links-in-web.md) — no "← All schools" link or breadcrumb on a detail page in `web/`; the top row holds only the page's actions, right-aligned; the sidebar and browser back are the way back
+- [No unnecessary API calls](frontend/no-unnecessary-api-calls.md) — every call is billed: a slice keeps answers 5 minutes keyed by the exact query, skips a call in flight, debounces search 400 ms, forces only on Refresh, and patches the kept list after an action
 - [Every school gets every feature](product/plans-give-every-feature-with-limits.md) — 2026-12-30: all modules for every school; the plan's feature list stays only to carry limits (students, SMS, storage); roles are the main permission check
 - [Roles and permissions](product/roles-and-permissions.md) — 2026-12-30: the six starting roles (School Admin, Principal, Teacher, Accountant, Front Office, Guardian) and what each may do, the rules for roles, and how the permission check will work (not built yet)
 - [Gates go in the controller](backend/code-writing-rules/controller/gates-go-in-the-controller.md) — `ActionGate` checks are called in the controller under `//! Gate N` banners, never in the service

@@ -15,7 +15,7 @@ file there disagree, the file in `memory/` wins and this page needs fixing.
 ## Working rules
 
 - **Nothing leaves this machine.** No artifacts, no links, no uploads, no publishing, no pasting code into outside services. Keep every output on disk in the repo or the scratchpad.
-- **Never run `git commit`.** Stage the files and hand over a commit message. The message is one plain sentence, first person, lowercase, in the style of `git log`. No `Co-Authored-By`, no `Signed-off-by`, no trailer of any kind.
+- **Never run `git commit`.** Stage the files and hand over a commit message. The message is one plain sentence, first person, lowercase, in the style of `git log`. No `Co-Authored-By`, no `Signed-off-by`, no trailer of any kind. Full rule: `memory/commits-are-made-by-a-person.md`.
 - **Build before handing over.** Backend compiles, `web/` builds, `new-api-tester/` builds if touched.
 - **Simple words everywhere.** Comments, logs, README prose, labels and hints are written for a non-technical reader. Follow `memory/backend/code-writing-rules/`.
 - **Every rule and decision goes in `memory/`, in the repo.** Never in an agent's own private memory (such as `~/.claude/...`), so every colleague and every colleague's agent reads the same thing. One file per rule, added to `memory/MEMORY.md` in the same change. Full rule: `memory/where-rules-and-decisions-are-written.md`.
@@ -31,13 +31,13 @@ enums for closed sets, `version` required on writes, readable dates in messages.
 - **Four areas, four folders, nothing shared.** `src/public`, `src/platform`, `src/school`, `src/parent` each have their own `nav.js`, `routes.jsx`, `pages/`, `components/`, `layout/`, `lib/`, `redux/`. No `shared/` folder. An area never imports from another area; reuse inside one area is fine.
 - **Tailwind utilities only.** No custom CSS, no CSS modules, no inline style objects.
 - **Redux Toolkit per area.** Each area has `redux/store.js` and one `redux/<thing>/<thing>Slice.js` per thing. Thunks call the area's `lib/api.js`; errors carry `status`, `code`, `message`, `fieldErrors`.
-- **No unnecessary API calls. This is billed.** A slice keeps an answer for 5 minutes keyed by the exact query or id, skips a call already in flight (thunk `condition`), debounces search 400 ms, and asks again only on Refresh or Try again. After an action, patch the kept list with the answer instead of asking for the list again.
+- **No unnecessary API calls. This is billed.** A slice keeps an answer for 5 minutes keyed by the exact query or id, skips a call already in flight (thunk `condition`), debounces search 400 ms, and asks again only on Refresh or Try again. After an action, patch the kept list with the answer instead of asking for the list again. Full rule: `memory/frontend/no-unnecessary-api-calls.md`.
 - **URLs.** Platform is `/platform/**`. School is `/school`, `/school/setup`, `/school/{schoolId}/**`; one helper in `src/school/nav.js` builds every school link. Tabs on a page are `?tab=` search params.
 - **Minimal, professional UI.** Orange only on the one main action and on focus; everything else grey. Plain labels a non-technical person understands. Dates shown as `Friday 8 October 2027 11:59 PM`, never raw ISO (`memory/frontend/readable-dates-on-screen.md`).
 - **Modals are landscape.** A form box is `max-w-4xl` with its fields in one row of three; a one-field confirm is `max-w-2xl`; a yes-or-no is `max-w-lg` or smaller. Never a narrow tall box with stacked fields. Full rule: `memory/frontend/web-modal-shape.md`.
 - **A disabled action is greyed out with a tooltip saying why**, via `title=`. No visible explanatory note next to it.
-- **No back links.** No "← All schools" style link at the top of a detail page. The sidebar and the browser's back button are the way back. The top row of a detail page holds only its actions, right-aligned.
-- **One section per collection.** When an endpoint returns data from more than one collection (the README's "reads:" list), the screen shows one section per collection, parent first, each titled in plain words. A table keeps one row per record and groups its columns in the same order. Applies to `web/` and `new-api-tester/`.
+- **No back links.** No "← All schools" style link at the top of a detail page. The sidebar and the browser's back button are the way back. The top row of a detail page holds only its actions, right-aligned. Full rule: `memory/frontend/no-back-links-in-web.md`.
+- **One section per collection.** When an endpoint returns data from more than one collection (the README's "reads:" list), the screen shows one section per collection, parent first, each titled in plain words. A table keeps one row per record and groups its columns in the same order. Applies to `web/` and `new-api-tester/`. Full rule: `memory/frontend/one-section-per-collection.md`.
 - **The signed-in person.** The platform area keeps `userAgent` and `ipAddress` on sessions. The platform needs the access key from `web/.env` (`VITE_PLATFORM_ACCESS_KEY`) and then platform sign-in.
 
 ## When an API is put on a screen
