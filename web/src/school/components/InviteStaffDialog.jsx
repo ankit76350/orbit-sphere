@@ -13,9 +13,13 @@ import { inviteStaff, loadStaffMenu, resetAct, selectAct, selectStaffMenu } from
  * The third column says, before anything is sent, how the code will reach the person: by email,
  * or shown here once when they have no email. The answer is shown in the box before it closes.
  */
+// The six roles every school starts with, in the backend's order (core: DefaultRoles).
 export const roles = [
-  ['SCHOOL_ADMIN', 'School administrator', 'Everything, including this page.'],
-  ['TEACHER', 'Teacher', 'Their own classes: attendance, homework, marks.'],
+  ['SCHOOL_ADMIN', 'School administrator', 'Everything, for the whole school. The only role that can invite people and change roles.'],
+  ['PRINCIPAL', 'Principal', 'Sees everything, runs the academic side, approves what others raise.'],
+  ['TEACHER', 'Teacher', 'Their own classes: attendance, homework and marks.'],
+  ['ACCOUNTANT', 'Accountant', 'Fees, payroll and vendor bills.'],
+  ['FRONT_OFFICE', 'Front office', 'Reception: inquiries, admissions, visitors, certificates.'],
   ['GUARDIAN', 'Parent or guardian', 'Their own child only.'],
 ]
 
@@ -116,7 +120,7 @@ export default function InviteStaffDialog({ onClose }) {
               </Field>
 
               <Field label="Roles" hint="What they may do here. More than one is fine." error={fieldErrors.roleKeys}>
-                <div className="flex flex-col gap-2">
+                <div className="flex max-h-64 flex-col gap-2 overflow-y-auto pr-1">
                   {roles.map(([key, name, what]) => (
                     <label key={key} className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 ${roleKeys.includes(key) ? 'border-orange-600 bg-orange-50' : 'border-gray-200 hover:bg-gray-50'}`}>
                       <input type="checkbox" className="mt-0.5 accent-orange-600" checked={roleKeys.includes(key)} onChange={() => toggleRole(key)} />
