@@ -14,7 +14,7 @@ import { readableDateTime } from '../../../lib/dates.js'
  *
  * The id in the address is sent as typed, so a made-up or malformed one shows the 404 here. The
  * edit box sends only the boxes you changed, plus the version, which is typed so a stale one can
- * be sent on purpose.
+ * be sent on purpose. There is no code box: the code never changes.
  */
 
 const CATEGORIES = ['TUITION', 'ADMISSION', 'EXAMINATION', 'TRANSPORT', 'HOSTEL', 'MESS', 'LIBRARY', 'LABORATORY', 'ACTIVITY', 'MATERIAL', 'DEPOSIT', 'LATE_FEE', 'FINE', 'OTHER']
@@ -104,7 +104,6 @@ function EditFeeHead({ id, head, onClose, onSaved }) {
   const { call } = useApi()
   // Text boxes start with what the head has, and only a changed box is sent. The version box
   // starts with the current one and can be typed over to send a stale one on purpose.
-  const [headCode, setHeadCode] = useState(head?.headCode ?? '')
   const [name, setName] = useState(head?.name ?? '')
   const [description, setDescription] = useState(head?.description ?? '')
   const [category, setCategory] = useState('')
@@ -131,7 +130,6 @@ function EditFeeHead({ id, head, onClose, onSaved }) {
   const put = (key, value) => (value === undefined ? {} : { [key]: value })
 
   const body = {
-    ...put('headCode', changedText(headCode, head?.headCode)),
     ...put('name', changedText(name, head?.name)),
     ...put('description', changedText(description, head?.description)),
     ...put('category', picked(category)),
@@ -162,16 +160,13 @@ function EditFeeHead({ id, head, onClose, onSaved }) {
       open
       onClose={onClose}
       title="Edit the fee head"
-      description="Only a changed box is sent; an empty choice means leave it. The code can change only while no bill uses this head. Clear the description box to remove it."
+      description={`Code ${head?.headCode ?? ""}: the code never changes; switch the head off and add a new one instead. Only a changed box is sent; an empty choice means leave it. Clear the description box to remove it.`}
       endpoint={<EndpointTag id="update-fee-head" name="Save" look="primary" pathParams={{ feeHeadDocsId: id }} />}
       previewLabel="WHAT WILL BE SENT"
       preview={body}
       footer={<Button look="primary" onClick={send} busy={sending}>Save</Button>}
     >
       <div className="field-grid">
-        <Field label="Code" hint="Letters, digits, underscores. Once a bill uses the head: 409 FEE_HEAD_CODE_IN_USE.">
-          <Input value={headCode} onChange={(e) => setHeadCode(e.target.value)} />
-        </Field>
         <Field label="Name" hint="Blank is 400 FEE_HEAD_NAME_REQUIRED.">
           <Input value={name} onChange={(e) => setName(e.target.value)} />
         </Field>

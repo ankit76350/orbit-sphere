@@ -27507,16 +27507,16 @@ nothing says whether an id exists elsewhere. No gate runs on a read.
       method: "PATCH",
       path: "/schools/current/fee-heads/{feeHeadDocsId}",
       status: 'live',
-      summary: "Edit the name, amount, tax and flags, or switch the head off. The code only while no bill uses it. version required.",
+      summary: "Edit the name, amount, tax and flags, or switch the head off. The code never changes. version required.",
       schoolSurface: true,
       docs: `**PATCH** \`/schools/current/fee-heads/{feeHeadDocsId}\` — finance endpoint #4.
 
 Every field but \`version\` is optional and absent means unchanged. Only a version is 400
 NOTHING_TO_UPDATE. \`description: ""\` clears it; \`name: ""\` is refused.
 
-**The code** can change only while no bill of the school has a line under this head (409
-FEE_HEAD_CODE_IN_USE): a bill keeps its own copy of the code. It is tidied like #1 and must be free
-(409 FEE_HEAD_CODE_TAKEN).
+**The code never changes**: it is the head's key, and every bill and fee structure keeps its own
+copy. Sending the code the head already has is ignored; a different one is 400 FEE_HEAD_CODE_FIXED.
+To change a code, switch the head off and add a new one.
 
 **Tax and discounts are checked as the head ends up**: taxable with no rate is 400
 TAX_RATE_REQUIRED; not taxable drops the rate; no concession drops the yearly limit.
@@ -27543,7 +27543,7 @@ naming both. Gates 1 and 2.
         { status: 400, code: "INVALID_VALUE", when: "category, frequency or currencyCode is not one of the allowed values." },
         { status: 400, code: "NOTHING_TO_UPDATE", when: "Only version was sent." },
         { status: 400, code: "FEE_HEAD_NAME_REQUIRED", when: "name sent blank." },
-        { status: 400, code: "FEE_HEAD_CODE_INVALID", when: "headCode has a space or symbol." },
+        { status: 400, code: "FEE_HEAD_CODE_FIXED", when: "headCode sent and it is not the code the head already has." },
         { status: 400, code: "TAX_RATE_REQUIRED", when: "The head ends up taxable with no rate." },
         { status: 400, code: "TENANT_NOT_RESOLVED", when: "No idtoken, or the sign-in has no school open." },
         { status: 401, code: "NOT_SIGNED_IN", when: "The sign-in has ended." },
@@ -27552,8 +27552,6 @@ naming both. Gates 1 and 2.
         { status: 404, code: "FEE_HEAD_NOT_FOUND", when: "Not one of this school's heads." },
         { status: 409, code: "SUBSCRIPTION_NOT_USABLE", when: "Gate 2: the school is not paying." },
         { status: 409, code: "CONCURRENT_MODIFICATION", when: "version is not the head's current one. The message names both." },
-        { status: 409, code: "FEE_HEAD_CODE_IN_USE", when: "headCode sent, and a bill of the school already has a line under this head." },
-        { status: 409, code: "FEE_HEAD_CODE_TAKEN", when: "The new code is already another head's here." },
       ],
       examples: [
         { id: "01", name: "A RENAME AND A NEW AMOUNT", expect: "200 OK",
@@ -27571,24 +27569,21 @@ naming both. Gates 1 and 2.
         { id: "05", name: "CLEAR THE DESCRIPTION", expect: "200 OK",
           notes: `"" removes it. OUT: no description key.`,
           body: { description: "", version: 1 } },
-        { id: "06", name: "A NEW CODE WHILE NO BILL USES IT", expect: "200 OK",
-          notes: `Allowed until #12 makes a bill under it, then 409 FEE_HEAD_CODE_IN_USE. OUT: TUITION_FEE, upper-cased.`,
-          body: { headCode: "tuition_fee", version: 2 } },
-        { id: "07", name: "A CODE WITH A SPACE", expect: "400 Bad Request",
-          notes: `OUT: { "code": "FEE_HEAD_CODE_INVALID" }.`,
-          body: { headCode: "TUITION FEE", version: 3 } },
-        { id: "08", name: "TAXABLE WITH NO RATE", expect: "400 Bad Request",
+        { id: "06", name: "THE CODE CANNOT CHANGE", expect: "400 Bad Request",
+          notes: `OUT: { "code": "FEE_HEAD_CODE_FIXED" }. Nothing is saved. The same code as the head has would be ignored.`,
+          body: { headCode: "TUITION_FEE", version: 2 } },
+        { id: "07", name: "TAXABLE WITH NO RATE", expect: "400 Bad Request",
           notes: `The head had no rate. OUT: { "code": "TAX_RATE_REQUIRED" }. Nothing is saved.`,
-          body: { taxable: true, version: 3 } },
-        { id: "09", name: "A RATE, THEN NO TAX", expect: "200 OK",
+          body: { taxable: true, version: 2 } },
+        { id: "08", name: "A RATE, THEN NO TAX", expect: "200 OK",
           notes: `Send { taxable: true, taxRatePercent: 18 } first, then this. OUT: taxable false and no taxRatePercent key: the rate is dropped.`,
-          body: { taxable: false, version: 4 } },
-        { id: "10", name: "NO DISCOUNT DROPS THE LIMIT", expect: "200 OK",
+          body: { taxable: false, version: 3 } },
+        { id: "09", name: "NO DISCOUNT DROPS THE LIMIT", expect: "200 OK",
           notes: `OUT: concessionAllowed false and no maximumConcessionPerYear key, even though one was sent.`,
-          body: { concessionAllowed: false, maximumConcessionPerYear: 500, version: 5 } },
-        { id: "11", name: "SWITCH IT OFF", expect: "200 OK",
+          body: { concessionAllowed: false, maximumConcessionPerYear: 500, version: 4 } },
+        { id: "10", name: "SWITCH IT OFF", expect: "200 OK",
           notes: `OUT: active false, nextStep says no new fee structure can use it. Send { active: true } to switch it back on.`,
-          body: { active: false, version: 6 } },
+          body: { active: false, version: 5 } },
       ],
     },
   ],

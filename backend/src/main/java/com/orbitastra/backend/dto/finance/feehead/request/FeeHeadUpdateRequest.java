@@ -22,7 +22,7 @@ import jakarta.validation.constraints.Size;
  * <pre>
  * "description": ""    clears it
  * "name": ""           400 FEE_HEAD_NAME_REQUIRED
- * "headCode": "X"      only while no bill uses this head, else 409 FEE_HEAD_CODE_IN_USE
+ * "headCode": "X"      400 FEE_HEAD_CODE_FIXED unless it is the code the head already has
  * "active": false      switches it off: no new fee structure may use it; old bills stay
  * any field: null      leaves it (same as absent)
  * </pre>
@@ -33,7 +33,7 @@ import jakarta.validation.constraints.Size;
  */
 public record FeeHeadUpdateRequest(
 
-        /** A new code, letters, digits and underscores, put in capitals. Refused once a bill uses this head. */
+        /** The code cannot change. Sent back as it is, it is ignored; a different one is 400 FEE_HEAD_CODE_FIXED. */
         @Size(max = 40) String headCode,
 
         /** A new name. Blank is refused, not a clear. */

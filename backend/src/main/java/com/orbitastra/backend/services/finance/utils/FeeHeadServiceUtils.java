@@ -23,7 +23,6 @@ public class FeeHeadServiceUtils {
      *
      * Used by:
      * - createFeeHead()
-     * - updateFeeHead()
      */
     public String tidyHeadCode(String typed) {
         String code = typed.trim().toUpperCase();

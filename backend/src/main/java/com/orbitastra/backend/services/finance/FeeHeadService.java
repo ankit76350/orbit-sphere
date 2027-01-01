@@ -20,7 +20,6 @@ import com.orbitastra.backend.models.common.enums.CurrencyCode;
 import com.orbitastra.backend.models.core.School;
 import com.orbitastra.backend.models.finance.config.FeeHead;
 import com.orbitastra.backend.repositories.finance.feehead.FeeHeadRepository;
-import com.orbitastra.backend.repositories.finance.feeinvoice.FeeInvoiceRepository;
 import com.orbitastra.backend.services.finance.utils.FeeHeadServiceUtils;
 
 import lombok.RequiredArgsConstructor;
@@ -39,7 +38,6 @@ import lombok.extern.slf4j.Slf4j;
 public class FeeHeadService {
 
     private final FeeHeadRepository feeHeads;
-    private final FeeInvoiceRepository feeInvoices;
     private final FeeHeadServiceUtils utils;
 
     /** What #2 can sort by, as typed (any case) -> the field in the database. */
@@ -172,7 +170,7 @@ public class FeeHeadService {
 
     /**
      * Endpoint #4 — edit a fee head: the name, amount, tax and flags, or switch it off. The code
-     * can be changed only while no bill uses the head.
+     * never changes: it is the head's key, and every bill and fee structure keeps its own copy.
      *
      * <p>Absent means unchanged. After the edit the head must still make sense: taxable needs a
      * rate, a head with no tax keeps no rate, and a head with no concession keeps no yearly limit.
@@ -188,7 +186,7 @@ public class FeeHeadService {
                     "Send at least one field to change besides version: name, description, category, "
                             + "frequency, defaultAmount, currencyCode, taxable, taxRatePercent, refundable, "
                             + "concessionAllowed, maximumConcessionPerYear, lateFeeApplicable, sortOrder, "
-                            + "active, or headCode while no bill uses the head.");
+                            + "active. The code cannot change.");
         }
 
         //! Step 2 - the head, in this school only
@@ -205,25 +203,13 @@ public class FeeHeadService {
                             + ", you sent " + request.version() + "). Read it again and try again.");
         }
 
-        //! Step 4 - the code: tidied, free in the school, and only while no bill points at this
-        //! head, since every bill keeps its own copy of the code and would disagree with it after.
-        if (request.headCode() != null) {
-            String newCode = utils.tidyHeadCode(request.headCode());
-            if (!newCode.equals(head.getHeadCode())) {
-                log.info("[updateFeeHead] Step 2: Checking whether code {} can become {}", head.getHeadCode(), newCode);
-                // TODO: check fee invoice exists
-                if (feeInvoices.existsBySchoolIdAndLines_FeeHeadDocsId(school.getId(), head.getId())) {
-                    throw ApiException.conflict("FEE_HEAD_CODE_IN_USE",
-                            "Bills already use fee head " + head.getHeadCode() + ", so its code cannot change. "
-                                    + "Reword the name instead, or switch this head off and add a new one.");
-                }
-                // TODO: check fee head exists
-                if (feeHeads.existsBySchoolIdAndHeadCode(school.getId(), newCode)) {
-                    throw ApiException.conflict("FEE_HEAD_CODE_TAKEN",
-                            "This school already has a fee head coded " + newCode + ". Pick another code.");
-                }
-                head.setHeadCode(newCode);
-            }
+        //! Step 4 - the code is fixed. A form that sends the same code back is fine; a different
+        //! one is refused, since bills and fee structures keep their own copy of the code.
+        if (request.headCode() != null
+                && !request.headCode().trim().toUpperCase().equals(head.getHeadCode())) {
+            throw ApiException.badRequest("FEE_HEAD_CODE_FIXED",
+                    "The code of fee head " + head.getHeadCode() + " cannot be changed. Reword the name "
+                            + "instead, or switch this head off and add a new one with the code you want.");
         }
 
         //! Step 5 - the name, which can change but never go blank, and the description, which

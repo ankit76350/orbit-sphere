@@ -91,7 +91,7 @@ public class FeeHeadController {
 
     /**
      * Endpoint #4 — edit the name, amount, tax and flags, or switch the head off with
-     * {@code active: false}. The code can be changed only while no bill uses it.
+     * {@code active: false}. The code never changes.
      */
     @PatchMapping("/fee-heads/{feeHeadDocsId}")
     public ResponseEntity<FeeHeadResponse> updateFeeHead(@PathVariable String feeHeadDocsId,
