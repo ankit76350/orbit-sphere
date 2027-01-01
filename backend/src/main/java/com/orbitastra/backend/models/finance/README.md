@@ -115,14 +115,14 @@ The full set of charges one class pays in one year, plus the due dates.
 | Field | Meaning |
 |---|---|
 | `academicYear` | `AcademicYear.name`, never its document id. |
-| `structureCode` + `structureVersion` | Stable key and version; unique per year. |
+| `structureCode` | The plan's key; unique per year. |
 | `classDocsId` | Null means the structure applies to every class. |
 | `status` | Only `ACTIVE` may produce invoices. |
 | `lines[]` | Embedded `FeeStructureLine` — what is charged. |
 | `installments[]` | Embedded `FeeInstallment` — when it is due. |
 
-A mid-year fee change creates `structureVersion + 1` and marks the old version
-`SUPERSEDED`. Invoices already issued are never touched.
+A mid-year fee change saves a new structure and marks the old one `SUPERSEDED`.
+Invoices already issued are never touched.
 
 ### ConcessionPolicy / ConcessionRequest — [`concession_policies`](config/ConcessionPolicy.java), [`concession_requests`](config/ConcessionRequest.java)
 

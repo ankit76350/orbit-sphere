@@ -37,22 +37,18 @@ import lombok.experimental.SuperBuilder;
  *
  * <p>A plan that has already made bills must never be changed. Parents were given
  * those bills, so the plan behind them has to stay exactly as it was. To change
- * fees in the middle of the year, save a new copy with the next version number,
- * mark the old copy SUPERSEDED, and leave the bills already sent alone.
- *
- * <p>Think of a school textbook. The title "Maths Class 5" stays the same, and
- * only the edition number changes when it is printed again. Here
- * {@code structureCode} is the title and {@code structureVersion} is the edition.
+ * fees in the middle of the year, save a new plan, mark the old one SUPERSEDED,
+ * and leave the bills already sent alone.
  *
  * <p>Before saving, the service makes sure the installment shares add up to 100,
- * the due dates fall inside the school year, every fee head used is still active,
- * and only one version of a plan is ACTIVE at a time.
+ * the due dates fall inside the school year, and every fee head used is still
+ * active.
  */
 @Document(collection = "fee_structures")
 @CompoundIndexes({
         @CompoundIndex(
-                name = "school_year_structure_version_uniq",
-                def = "{'schoolId': 1, 'academicYear': 1, 'structureCode': 1, 'structureVersion': 1}",
+                name = "school_year_structure_code_uniq",
+                def = "{'schoolId': 1, 'academicYear': 1, 'structureCode': 1}",
                 unique = true),
         @CompoundIndex(
                 name = "school_year_class_structure_status_idx",
@@ -73,20 +69,12 @@ public class FeeStructure extends SchoolBase {
     @NotBlank
     private String academicYear;
 
-    // The short name you give this fee plan. It stays the same in every version,
-    // like a book title that does not change when a new edition is printed. It is
-    // what tells the system that version 1 and version 2 are the same plan.
-    // The class cannot be used for this, because one class can have two plans,
-    // such as one for day scholars and one for hostel students.
+    // The short name you give this fee plan, unique in the year. The class cannot
+    // be used for this, because one class can have two plans, such as one for day
+    // scholars and one for hostel students.
     // Example: "PRIMARY_DAY"
     @NotBlank
     private String structureCode;
-
-    // Edition number of this plan, starting at 1. It goes up by one every time
-    // the fees change during the year. Example: 1
-    @NotNull
-    @Builder.Default
-    private Integer structureVersion = 1;
 
     // Full name staff see on screen. This one may be reworded any time.
     // Example: "Primary Day Scholar Fees"
