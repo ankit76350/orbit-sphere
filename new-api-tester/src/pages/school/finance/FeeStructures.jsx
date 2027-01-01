@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
+import { ChevronRight, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { useApi, useApiState } from '../../../api/apiContext.js'
 import EndpointTag from '../../../components/EndpointTag.jsx'
 import { Badge, Button, Card, Empty, Field, Input, Modal, ModalAnswer } from '../../../components/ui/Kit.jsx'
 import Select from '../../../components/ui/Select.jsx'
+import { detailPath } from '../../../paths.js'
 
 /**
  * School / Finance: what one class pays in one year, and when. Finance #6 lists the plans of THE
  * YEAR SELECTED IN THE NAVBAR, by code with the newest of a code first, filtered by class, status
- * and a word; #5 drafts one. #7 to #11 are planned.
+ * and a word; #5 drafts one. Opening a row is #7. #8 to #11 are planned.
  *
  * The fee heads and the classes of the year are read once so a line's head and the class can be
  * picked by name; the id is what gets sent. Nothing is disabled, so a code with a space, a part due
@@ -23,7 +25,6 @@ const STATUSES = ['', 'DRAFT', 'PENDING_APPROVAL', 'ACTIVE', 'SUPERSEDED', 'RETI
 const SORTS = ['', 'structureCode', 'name', 'status', 'annualTotal,desc', 'effectiveFrom', 'createdAt,desc', 'updatedAt,desc']
 
 const PLANNED = [
-  ['#7', 'GET /academic-years/{year}/fee-structures/{feeStructureDocsId}', 'One structure, with bills made per part.'],
   ['#8', 'PATCH /academic-years/{year}/fee-structures/{feeStructureDocsId}', 'Edit a draft. Refused once switched on.'],
   ['#9', 'POST …/{feeStructureDocsId}/activate', 'Switch it on, so it can make bills. The parts must add up.'],
   ['#10', 'POST …/{feeStructureDocsId}/new-version', 'Change the fees mid-year as a new draft.'],
@@ -37,12 +38,12 @@ export default function FeeStructures() {
   const { call } = useApi()
   const { environment, actingSubdomain, actingAcademicYear } = useApiState()
   const year = actingAcademicYear ?? ''
+  const navigate = useNavigate()
 
   const [heads, setHeads] = useState([])
   const [classes, setClasses] = useState([])
   const [lookupProblem, setLookupProblem] = useState(null)
   const [making, setMaking] = useState(false)
-  const [saved, setSaved] = useState(null)
 
   const [classFilter, setClassFilter] = useState('')
   const [status, setStatus] = useState('')
@@ -113,7 +114,7 @@ export default function FeeStructures() {
         </Card>
       ) : null}
 
-      {making ? <AddFeeStructure year={year} heads={heads} classes={classes} onClose={() => setMaking(false)} onSaved={(answer) => { setSaved(answer); load() }} /> : null}
+      {making ? <AddFeeStructure year={year} heads={heads} classes={classes} onClose={() => setMaking(false)} onSaved={(answer) => { load(); navigate(detailPath('school', 'finance', 'fee-structures', answer.feeStructureDocsId)) }} /> : null}
 
       <Card title="Filters" description="All optional. Empty sends nothing, so the backend's own defaults are what you see.">
         <div className="field-grid">
@@ -151,7 +152,7 @@ export default function FeeStructures() {
           <div className="table-scroll">
             <table className="data-table">
               <thead>
-                <tr><th>Code</th><th>Name</th><th>Class</th><th>Status</th><th>Year's total</th><th>Lines</th><th>Parts</th><th>Bills between</th><th>Version</th></tr>
+                <tr><th>Code</th><th>Name</th><th>Class</th><th>Status</th><th>Year's total</th><th>Lines</th><th>Parts</th><th>Bills between</th><th>Version</th><th /></tr>
               </thead>
               <tbody>
                 {(data?.content ?? []).map((one) => (
@@ -165,6 +166,7 @@ export default function FeeStructures() {
                     <td className="mono">{one.installmentCount}</td>
                     <td>{one.effectiveFrom} to {one.effectiveUntil}</td>
                     <td className="mono">{one.version}</td>
+                    <td><Button icon={ChevronRight} onClick={() => navigate(detailPath('school', 'finance', 'fee-structures', one.feeStructureDocsId))}>Open</Button></td>
                   </tr>
                 ))}
               </tbody>
@@ -180,7 +182,6 @@ export default function FeeStructures() {
         ) : null}
       </Card>
 
-      {saved ? <SavedFeeStructure saved={saved} /> : null}
 
       <Card title="Planned" description="The rest of the fee structure group, in the order the README builds them.">
         <div className="table-scroll">
@@ -263,7 +264,7 @@ function AddFeeStructure({ year, heads, classes, onClose, onSaved }) {
   const classOptions = [{ value: '', label: 'every class in the year' }, ...classes.map((c) => ({ value: c.schoolClassId, label: c.name }))]
 
   //! A WRITE OPENS A SPLIT BOX: the boxes on the left, the JSON they make on the right, and the
-  //! answer in its place once sent. The page shows the draft as soon as it is saved.
+  //! answer in its place once sent. The draft's own page opens as soon as it is saved.
   return (
     <Modal
       open
@@ -348,67 +349,5 @@ function AddFeeStructure({ year, heads, classes, onClose, onSaved }) {
           <Button icon={Plus} onClick={() => setParts([...parts, emptyPart(`Part ${parts.length + 1}`, '')])}>Add a part</Button>
         </div>
     </Modal>
-  )
-}
-
-/* ------------------------------------------------------------ the draft, one section per collection */
-
-function SavedFeeStructure({ saved }) {
-  return (
-        <>
-          <Card title={`Saved: ${saved.structureCode}`} description={saved.nextStep}>
-            <div className="table-scroll">
-              <table className="data-table">
-                <tbody>
-                  <tr><th>Name</th><td>{saved.name}</td></tr>
-                  <tr><th>Year</th><td>{saved.academicYear}</td></tr>
-                  <tr><th>Status</th><td><Badge>{saved.status}</Badge></td></tr>
-                  <tr><th>Year's total</th><td>{saved.currencyCode} {saved.annualTotal}</td></tr>
-                  <tr><th>Bills between</th><td>{saved.effectiveFrom} and {saved.effectiveUntil}</td></tr>
-                  <tr><th>Version</th><td className="mono">{saved.version}</td></tr>
-                  <tr><th>Id</th><td className="mono muted">{saved.feeStructureDocsId}</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </Card>
-          <Card title="The class" description="From school_classes. Absent when the plan is for every class.">
-            {saved.classDocsId ? <p><b>{saved.className}</b> <span className="mono muted">{saved.classDocsId}</span></p> : <p className="muted">Every class in the year.</p>}
-          </Card>
-          <Card title="The lines, with their fee heads" description="The head's code and name come from fee_heads. Yearly amount is the amount times how many times a year it comes round.">
-            <div className="table-scroll">
-              <table className="data-table">
-                <thead><tr><th>#</th><th>Head</th><th>Amount</th><th>How often</th><th>Times a year</th><th>Yearly</th><th>Flags</th><th>Remarks</th></tr></thead>
-                <tbody>
-                  {saved.lines.map((l) => (
-                    <tr key={l.lineNo}>
-                      <td className="mono">{l.lineNo}</td>
-                      <td><b>{l.feeHeadCode}</b> {l.feeHeadName}<div className="mono muted">{l.feeHeadDocsId}</div></td>
-                      <td>{l.amount}</td><td>{l.frequency}</td><td className="mono">{l.timesAYear}</td><td>{l.yearlyAmount}</td>
-                      <td>{l.mandatory ? <Badge>must pay</Badge> : <Badge tone="warn">optional</Badge>} {l.concessionAllowed ? <Badge>discount allowed</Badge> : <Badge tone="warn">no discount</Badge>}</td>
-                      <td>{l.remarks ?? <span className="muted">—</span>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-          <Card title="The parts">
-            <div className="table-scroll">
-              <table className="data-table">
-                <thead><tr><th>#</th><th>Label</th><th>Due</th><th>Bills go out</th><th>Share %</th><th>Fixed</th><th>Grace days</th><th>Late fee</th><th>Term</th></tr></thead>
-                <tbody>
-                  {saved.installments.map((p) => (
-                    <tr key={p.installmentNo}>
-                      <td className="mono">{p.installmentNo}</td><td>{p.label}</td><td>{p.dueDate}</td><td>{p.invoiceDate ?? <span className="muted">—</span>}</td>
-                      <td>{p.sharePercent ?? <span className="muted">—</span>}</td><td>{p.fixedAmount ?? <span className="muted">—</span>}</td>
-                      <td>{p.graceDays ?? <span className="muted">—</span>}</td><td>{p.lateFeeAmount ?? <span className="muted">—</span>}</td>
-                      <td className="mono muted">{p.termDocsId ?? '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        </>
   )
 }

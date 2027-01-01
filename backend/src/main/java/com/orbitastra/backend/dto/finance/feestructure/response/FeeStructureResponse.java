@@ -22,7 +22,8 @@ import com.orbitastra.backend.models.finance.enums.FeeStructureStatus;
  * <p>Each line carries the head's code and name read from {@code fee_heads}, so a screen can show
  * "TUITION · Tuition Fee" without a second call, and {@code yearlyAmount}: the line's amount
  * times how many times a year its frequency comes round. {@code className} is read from
- * {@code school_classes}, and is absent when the plan is for every class.
+ * {@code school_classes}, and is absent when the plan is for every class. On #7 each part also
+ * carries {@code invoiceCount}: how many bills it has made, voided ones left out.
  */
 public record FeeStructureResponse(
         String feeStructureDocsId,
@@ -108,7 +109,10 @@ public record FeeStructureResponse(
             Integer graceDays,
 
             @JsonInclude(JsonInclude.Include.NON_NULL)
-            BigDecimal lateFeeAmount) {
+            BigDecimal lateFeeAmount,
+
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            Long invoiceCount) {
     }
 
     /**
@@ -121,8 +125,17 @@ public record FeeStructureResponse(
      */
     public static FeeStructureResponse fromFeeStructure(FeeStructure structure, Map<String, FeeHead> headsById,
             Map<Integer, Integer> timesAYear, String className, String nextStep) {
+        return fromFeeStructure(structure, headsById, timesAYear, className, null, nextStep);
+    }
+
+    /**
+     * The same, with how many bills each part has made (#7). A null map leaves the counts out.
+     */
+    public static FeeStructureResponse fromFeeStructure(FeeStructure structure, Map<String, FeeHead> headsById,
+            Map<Integer, Integer> timesAYear, String className, Map<Integer, Long> invoicesByPart, String nextStep) {
         List<LineResponse> lines = structure.getLines().stream().map(line -> toLine(line, headsById, timesAYear)).toList();
-        List<InstallmentResponse> parts = structure.getInstallments().stream().map(FeeStructureResponse::toPart).toList();
+        List<InstallmentResponse> parts = structure.getInstallments().stream()
+                .map(part -> toPart(part, invoicesByPart)).toList();
         return new FeeStructureResponse(
                 structure.getId(),
                 structure.getAcademicYear(),
@@ -166,7 +179,8 @@ public record FeeStructureResponse(
                 line.getRemarks());
     }
 
-    private static InstallmentResponse toPart(FeeInstallment part) {
+    private static InstallmentResponse toPart(FeeInstallment part, Map<Integer, Long> invoicesByPart) {
+        Long bills = invoicesByPart == null ? null : invoicesByPart.getOrDefault(part.getInstallmentNo(), 0L);
         return new InstallmentResponse(
                 part.getInstallmentNo(),
                 part.getLabel(),
@@ -176,6 +190,7 @@ public record FeeStructureResponse(
                 part.getSharePercent(),
                 part.getFixedAmount(),
                 part.getGraceDays(),
-                part.getLateFeeAmount());
+                part.getLateFeeAmount(),
+                bills);
     }
 }

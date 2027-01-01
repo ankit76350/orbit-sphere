@@ -18,7 +18,7 @@ import com.orbitastra.backend.models.finance.billing.FeeInvoice;
  * missing one: an offer pointing at an invoice that does not exist is a broken reference whether
  * the collection is empty because the module is unbuilt or because somebody typed a number.
  */
-public interface FeeInvoiceRepository extends MongoRepository<FeeInvoice, String> {
+public interface FeeInvoiceRepository extends MongoRepository<FeeInvoice, String>, FeeInvoiceRepositoryCustom {
 
     /**
      * One invoice, for #29's deposit check.

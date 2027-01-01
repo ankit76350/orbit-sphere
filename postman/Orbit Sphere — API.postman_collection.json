@@ -12966,6 +12966,44 @@
         "description": "Finance #6 — the year's fee structures by code, the newest of a code first, one page at a time. Rows only: lineCount and installmentCount stand in for the lines and parts (#7). Optional: classDocsId, status (any case), search (name or code), page, size (max 100), sort. Turn a query row on to try it. 400 VALIDATION_FAILED (fieldErrors.status) for a status that does not exist; 400 INVALID_SORT_FIELD; 400 INVALID_PAGE_SIZE; 404 ACADEMIC_YEAR_NOT_FOUND for an unknown year (not an empty page). No gate runs on a read."
        },
        "response": []
+      },
+      {
+       "name": "Get Fee Structure",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "const b = pm.response.json();",
+           "pm.test('the plan with its lines and parts', () => { pm.expect(b.lines).to.be.an('array'); pm.expect(b.installments).to.be.an('array'); });",
+           "pm.test('every part says how many bills it made', () => b.installments.forEach((p) => pm.expect(p.invoiceCount).to.be.a('number')));",
+           "pm.test('every line names its head', () => b.lines.forEach((l) => pm.expect(l.feeHeadCode).to.be.a('string')));"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+         "raw": "{{baseUrl}}/schools/current/academic-years/{{academicYearName}}/fee-structures/{{feeStructureDocsId}}",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "schools",
+          "current",
+          "academic-years",
+          "{{academicYearName}}",
+          "fee-structures",
+          "{{feeStructureDocsId}}"
+         ]
+        },
+        "description": "Finance #7 — one fee structure in full: the plan as Create answers it, each line with its head's code and name, each part with invoiceCount (bills made, voided ones left out), and the class name for a one-class plan. Looked up with the school and the year: another year's or another school's id is 404 FEE_STRUCTURE_NOT_FOUND; an unknown year is 404 ACADEMIC_YEAR_NOT_FOUND first. No gate runs on a read. feeStructureDocsId is set by List or Create Fee Structure."
+       },
+       "response": []
       }
      ]
     }

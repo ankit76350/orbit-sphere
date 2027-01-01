@@ -27591,7 +27591,7 @@ naming both. Gates 1 and 2.
 
 const GROUP_FINANCE_FEE_STRUCTURES = {
   module: "Finance / Fee structures",
-  description: "What one class pays in one year, and when: the lines (a fee head and the amount) and the parts (a due date with a share or a fixed amount). A structure starts as a draft. Finance #5 to #11; #5 is built.",
+  description: "What one class pays in one year, and when: the lines (a fee head and the amount) and the parts (a due date with a share or a fixed amount). A structure starts as a draft. Finance #5 to #11; #5 to #7 are built.",
   docs: "backend/src/main/java/com/orbitastra/backend/controllers/finance/README.md",
   endpoints: [
     {
@@ -27823,6 +27823,60 @@ matches nothing. **No gate runs on a read.**
         { id: "09", name: "AN UNKNOWN YEAR", expect: "404 Not Found",
           notes: `Set the year path param to 1999-2000. OUT: { "code": "ACADEMIC_YEAR_NOT_FOUND" }, not an empty page.`,
           query: {}, pathParams: { year: "1999-2000" } },
+      ],
+    },
+    {
+      id: "get-fee-structure",
+      name: "Get Fee Structure",
+      method: "GET",
+      path: "/schools/current/academic-years/{year}/fee-structures/{feeStructureDocsId}",
+      status: 'live',
+      summary: "One fee structure in full: each line with its fee head, each part with how many bills it has made.",
+      schoolSurface: true,
+      docs: `**GET** \`/schools/current/academic-years/{year}/fee-structures/{feeStructureDocsId}\` — finance endpoint #7.
+
+The plan as #5 answers it, plus \`invoiceCount\` on every part: how many bills that part has made,
+voided ones left out. Each line carries its head's code and name read from fee_heads; a one-class
+plan carries the class name.
+
+**Looked up with the school and the year**: another school's id, or the same id under another
+year, is 404 FEE_STRUCTURE_NOT_FOUND. An unknown year is 404 ACADEMIC_YEAR_NOT_FOUND first. No gate
+runs on a read.
+`,
+      bodyNotes: "Needs the idtoken cookie with the school open.",
+      requiredFields: [],
+      pathParams: [
+        { name: "year", value: "{{academicYearName}}", description: "The academic year the plan belongs to." },
+        { name: "feeStructureDocsId", value: "{{feeStructureDocsId}}", description: "The feeStructureDocsId, from List or Create Fee Structure." },
+      ],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: false,
+      body: null,
+      successStatus: 200,
+      successNote: "The plan in full, with invoiceCount on each part.",
+      responseFields: ["feeStructureDocsId", "academicYear", "structureCode", "name", "classDocsId", "className", "status", "currencyCode", "effectiveFrom", "effectiveUntil", "annualTotal", "lines", "installments", "version", "createdAt", "updatedAt"],
+      captures: [],
+      errors: [
+        { status: 400, code: "TENANT_NOT_RESOLVED", when: "No idtoken, or the sign-in has no school open." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "The sign-in has ended." },
+        { status: 403, code: "MEMBERSHIP_NOT_ACTIVE", when: "The caller's access to this school was suspended or ended." },
+        { status: 404, code: "ACADEMIC_YEAR_NOT_FOUND", when: "No year of that name in this school." },
+        { status: 404, code: "FEE_STRUCTURE_NOT_FOUND", when: "Not a plan of this school's year: another school's id, another year's, or a made-up one." },
+      ],
+      examples: [
+        { id: "01", name: "THE PLAN IN FULL", expect: "200 OK",
+          notes: `The id from List or Create Fee Structure. OUT: lines with head code and name, parts with invoiceCount (0 until #12 makes bills).`,
+          pathParams: { year: "{{academicYearName}}", feeStructureDocsId: "{{feeStructureDocsId}}" } },
+        { id: "02", name: "THE SAME ID UNDER ANOTHER YEAR", expect: "404 Not Found",
+          notes: `Set the year to one the plan does not belong to. OUT: { "code": "FEE_STRUCTURE_NOT_FOUND" }: looked up with the year, never by id alone.`,
+          pathParams: { year: "2027-2028", feeStructureDocsId: "{{feeStructureDocsId}}" } },
+        { id: "03", name: "A MADE-UP ID", expect: "404 Not Found",
+          notes: `OUT: { "code": "FEE_STRUCTURE_NOT_FOUND" }.`,
+          pathParams: { year: "{{academicYearName}}", feeStructureDocsId: "000000000000000000000000" } },
+        { id: "04", name: "AN UNKNOWN YEAR", expect: "404 Not Found",
+          notes: `OUT: { "code": "ACADEMIC_YEAR_NOT_FOUND" }, checked before the plan.`,
+          pathParams: { year: "1999-2000", feeStructureDocsId: "{{feeStructureDocsId}}" } },
       ],
     },
   ],

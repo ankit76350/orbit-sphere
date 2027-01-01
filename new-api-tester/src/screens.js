@@ -54,6 +54,7 @@ import PlatformUsers from './pages/platform/identity/PlatformUsers.jsx'
 import StaffAccess from './pages/school/identity/StaffAccess.jsx'
 import FeeHeads from './pages/school/finance/FeeHeads.jsx'
 import FeeStructures from './pages/school/finance/FeeStructures.jsx'
+import FeeStructureDetail from './pages/school/finance/FeeStructureDetail.jsx'
 import FeeHeadDetail from './pages/school/finance/FeeHeadDetail.jsx'
 import { moduleSlug, screenPath, tabPath } from './paths.js'
 
@@ -782,9 +783,11 @@ export const SURFACES = [
             id: 'fee-structures',
             readme: 'backend/src/main/java/com/orbitastra/backend/controllers/finance/README.md',
             label: 'Fee structures',
-            endpoints: 2,
+            endpoints: 3,
             group: 'Finance / Fee structures',
             screen: FeeStructures,
+            // A plan is addressed by its document id under its year. #7 fills the page.
+            detail: { param: 'id', screen: FeeStructureDetail },
           },
         ],
       },

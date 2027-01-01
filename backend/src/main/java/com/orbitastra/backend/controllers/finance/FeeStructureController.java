@@ -25,7 +25,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * What one class pays in one year, and when. Finance endpoints #5 to #11 of the plan in this
- * package's README; #5 and #6 are built.
+ * package's README; #5 to #7 are built.
  *
  * <p><b>School surface only.</b> The school comes from the sign-in ({@link CurrentSchoolResolver}),
  * never from the URL. <b>Under the year</b>: a structure is a year's, so the year is in the path.
@@ -81,5 +81,19 @@ public class FeeStructureController {
             FeeStructureSearchRequest request) {
         School school = currentSchool.require();
         return ResponseEntity.ok(feeStructureService.listFeeStructures(school, year, request));
+    }
+
+    /**
+     * Endpoint #7 — one fee structure in full: the plan, each line with its fee head, and each
+     * part with how many bills it has made.
+     *
+     * <p><b>No gate runs on a read.</b> Looked up with the school and the year, so another
+     * school's or another year's id is a 404.
+     */
+    @GetMapping("/{feeStructureDocsId}")
+    public ResponseEntity<FeeStructureResponse> getFeeStructure(@PathVariable String year,
+            @PathVariable String feeStructureDocsId) {
+        School school = currentSchool.require();
+        return ResponseEntity.ok(feeStructureService.getFeeStructure(school, year, feeStructureDocsId));
     }
 }

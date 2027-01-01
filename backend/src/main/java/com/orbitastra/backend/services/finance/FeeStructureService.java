@@ -39,6 +39,7 @@ import com.orbitastra.backend.repositories.academics.academicterm.AcademicTermRe
 import com.orbitastra.backend.repositories.academics.schoolclass.SchoolClassRepository;
 import com.orbitastra.backend.repositories.core.academicyear.AcademicYearRepository;
 import com.orbitastra.backend.repositories.finance.feehead.FeeHeadRepository;
+import com.orbitastra.backend.repositories.finance.feeinvoice.FeeInvoiceRepository;
 import com.orbitastra.backend.repositories.finance.feestructure.FeeStructureRepository;
 import com.orbitastra.backend.services.finance.utils.FeeStructureServiceUtils;
 
@@ -47,7 +48,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * What one class pays in one year, and when. Finance endpoints #5 to #11 of the plan in
- * {@code controllers/finance/README.md}; #5 and #6 are built.
+ * {@code controllers/finance/README.md}; #5 to #7 are built.
  *
  * <p>Only the endpoint methods live here. The small jobs around the database calls are in
  * {@link FeeStructureServiceUtils}.
@@ -59,6 +60,7 @@ public class FeeStructureService {
 
     private final FeeStructureRepository feeStructures;
     private final FeeHeadRepository feeHeads;
+    private final FeeInvoiceRepository feeInvoices;
     private final AcademicYearRepository academicYears;
     private final SchoolClassRepository schoolClasses;
     private final AcademicTermRepository academicTerms;
@@ -339,5 +341,66 @@ public class FeeStructureService {
         // TODO: search fee structures
         return PageResponse.from(feeStructures.search(school.getId(), year, request, pageable),
                 FeeStructureRowResponse::fromFeeStructure);
+    }
+
+    /**
+     * Endpoint #7 — one fee structure in full: the plan, each line with the fee head it charges,
+     * and each part with how many bills it has made.
+     *
+     * <p>Looked up with the school and the year, never by id alone: another school's id, or
+     * another year's, answers 404 here rather than that plan.
+     *
+     * @param school the school open in the sign-in; no gate runs on a read
+     * @param yearName the academic year in the path
+     */
+    public FeeStructureResponse getFeeStructure(School school, String yearName, String feeStructureDocsId) {
+
+        //! Step 1 - the year must exist, so an unknown year says so rather than "no such plan"
+        String year = yearName == null ? "" : yearName.trim();
+        log.info("[getFeeStructure] Step 1: Reading academic year '{}' of school {}", year, school.getId());
+        // TODO: read academic year
+        if (!academicYears.existsBySchoolIdAndName(school.getId(), year)) {
+            throw ApiException.notFound("ACADEMIC_YEAR_NOT_FOUND",
+                    "No academic year called '" + year + "' in this school.");
+        }
+
+        //! Step 2 - the plan, in this school's year only
+        log.info("[getFeeStructure] Step 2: Reading fee structure {} of year '{}'", feeStructureDocsId, year);
+        // TODO: read fee structure
+        FeeStructure structure = feeStructures.findByIdAndSchoolIdAndAcademicYear(feeStructureDocsId, school.getId(), year)
+                .orElseThrow(() -> ApiException.notFound("FEE_STRUCTURE_NOT_FOUND",
+                        "No fee structure with this id in '" + year + "' of your school. The list (#6) has every id."));
+
+        //! Step 3 - the fee heads the lines point at, in one read, for their code and name. A
+        //! head that has since been deleted leaves its line with the id alone.
+        Set<String> headIds = new LinkedHashSet<>();
+        for (FeeStructureLine line : structure.getLines()) {
+            headIds.add(line.getFeeHeadDocsId());
+        }
+        log.info("[getFeeStructure] Step 3: Reading the {} fee heads the lines point at", headIds.size());
+        // TODO: read fee heads
+        Map<String, FeeHead> headsById = headIds.isEmpty() ? Map.of()
+                : feeHeads.findBySchoolIdAndIdIn(school.getId(), headIds).stream()
+                        .collect(Collectors.toMap(FeeHead::getId, Function.identity()));
+        Map<Integer, Integer> timesAYear = new HashMap<>();
+        for (FeeStructureLine line : structure.getLines()) {
+            timesAYear.put(line.getLineNo(), utils.timesAYear(line.getFrequency(), line.getLineNo()));
+        }
+
+        //! Step 4 - the class's name, when the plan is for one class
+        String className = null;
+        if (structure.getClassDocsId() != null) {
+            log.info("[getFeeStructure] Step 4: Reading class {} for its name", structure.getClassDocsId());
+            // TODO: read school class
+            className = schoolClasses.findByIdAndSchoolIdAndAcademicYear(structure.getClassDocsId(), school.getId(), year)
+                    .map(SchoolClass::getName).orElse(null);
+        }
+
+        //! Step 5 - how many bills each part has made, counted in the database
+        log.info("[getFeeStructure] Step 5: Counting the bills of fee structure {} per part", structure.getId());
+        // TODO: count fee invoices
+        Map<Integer, Long> invoicesByPart = feeInvoices.countByInstallment(school.getId(), structure.getId());
+
+        return FeeStructureResponse.fromFeeStructure(structure, headsById, timesAYear, className, invoicesByPart, null);
     }
 }

@@ -1,6 +1,6 @@
 # controllers/finance — API plan
 
-**Plan written on 2026-12-30. Building started on 2027-01-01: #1 to #6 are built (the fee heads, a fee structure draft and the year's list); the rest are planned.** The
+**Plan written on 2026-12-30. Building started on 2027-01-01: #1 to #7 are built (the fee heads; a fee structure draft, the year's list and one plan in full); the rest are planned.** The
 field-by-field detail of each built endpoint is at the [end of this page](#what-every-api-touches-field-by-field).
 
 School fees: what a school charges, the bills it sends to each student, and the money it takes at the
@@ -98,7 +98,7 @@ All paths start with `/schools/current`. Anything unmarked does not exist yet.
 |---|---|---|---|
 | <a id="t5"></a>#5 — **built** | [`POST /academic-years/{year}/fee-structures`](#e5) | **Make a draft**: code, name, class (or every class), the lines (fee head and amount) and the parts (label, due date, share or fixed amount). | [`fee_structures`](../../models/finance/config/FeeStructure.java), reads [`fee_heads`](../../models/finance/config/FeeHead.java), [`school_classes`](../../models/academics/structure/SchoolClass.java), [`academic_terms`](../../models/academics/structure/AcademicTerm.java) |
 | <a id="t6"></a>#6 — **built** | [`GET /academic-years/{year}/fee-structures?classDocsId=&status=&search=`](#e6) | **The year's structures**, by code, the newest of a code first. | [`fee_structures`](../../models/finance/config/FeeStructure.java) |
-| <a id="t7"></a>#7 | `GET /academic-years/{year}/fee-structures/{feeStructureDocsId}` | **One structure**, with each line's fee head name and how many bills it has made per part. | [`fee_structures`](../../models/finance/config/FeeStructure.java), [`fee_heads`](../../models/finance/config/FeeHead.java), [`fee_invoices`](../../models/finance/billing/FeeInvoice.java) |
+| <a id="t7"></a>#7 — **built** | [`GET /academic-years/{year}/fee-structures/{feeStructureDocsId}`](#e7) | **One structure**, with each line's fee head name and how many bills it has made per part. | [`fee_structures`](../../models/finance/config/FeeStructure.java), [`fee_heads`](../../models/finance/config/FeeHead.java), [`fee_invoices`](../../models/finance/billing/FeeInvoice.java) |
 | <a id="t8"></a>#8 | `PATCH /academic-years/{year}/fee-structures/{feeStructureDocsId}` | **Edit a draft.** Lines and parts are sent whole and replace the old ones. Refused once it is switched on. | [`fee_structures`](../../models/finance/config/FeeStructure.java), reads [`fee_heads`](../../models/finance/config/FeeHead.java) |
 | <a id="t9"></a>#9 | `POST /academic-years/{year}/fee-structures/{feeStructureDocsId}/activate` | **Switch it on**, so it can make bills. Checks the parts add up to the year's total (shares to 100%, or fixed amounts to the total) and every fee head is still active. If it is a new version, the old one becomes `SUPERSEDED` in the same step. | [`fee_structures`](../../models/finance/config/FeeStructure.java), reads [`fee_heads`](../../models/finance/config/FeeHead.java) |
 | <a id="t10"></a>#10 | `POST /academic-years/{year}/fee-structures/{feeStructureDocsId}/new-version` | **Change the fees mid-year**: copies an active structure into a draft with version + 1 and a reason. Bills already made are never touched. | [`fee_structures`](../../models/finance/config/FeeStructure.java) |
@@ -705,3 +705,63 @@ three), a class id of another year (an empty page), `?status=draft` in small let
 `?size=2&page=1` (page 2 of 2), `?status=open` (400 VALIDATION_FAILED with `fieldErrors.status` listing
 the five), `?sort=price` (400 INVALID_SORT_FIELD listing the seven), an unknown year (404) and `?size=500`
 (400 INVALID_PAGE_SIZE). There are no automated tests.
+
+<a id="e7"></a>
+**[#7](#t7) · `GET /schools/current/academic-years/{year}/fee-structures/{feeStructureDocsId}`** — built 2027-01-01
+
+- [`auth_sessions`](../../models/identity/AuthSession.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`schools`](../../models/core/School.java) — *reads*: the sign-in, the membership and the school
+- [`academic_years`](../../models/core/AcademicYear.java) — *reads*: that the year in the path exists
+- [`fee_structures`](../../models/finance/config/FeeStructure.java) — *reads*: the one named, in this school's year only
+- [`fee_heads`](../../models/finance/config/FeeHead.java) — *reads*: every head the lines point at, in one read, for its code and name
+- [`school_classes`](../../models/academics/structure/SchoolClass.java) — *reads*, only when the plan is for one class: its name
+- [`fee_invoices`](../../models/finance/billing/FeeInvoice.java) — *counts*, in the database, grouped by part: how many bills this plan has made, voided ones left out
+
+### Request and response
+
+<table>
+<tr><th align="left">Request</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+Cookie:  idtoken=…
+Path:    {year}                such as 2026-2027
+         {feeStructureDocsId}  from #5 or #6
+
+GET /schools/current/academic-years/{year}
+      /fee-structures/{feeStructureDocsId}
+</pre></td>
+<td><pre>
+200 OK — FeeStructureResponse, as #5 answers it,
+without nextStep, and on every part:
+
+  "installments": [
+    { "installmentNo": 1, "label": "Term 1",
+      "dueDate": "2026-04-10", "sharePercent": 25.00,
+      "invoiceCount": 0 },    // bills made, voided
+    …                         //   ones left out
+  ]
+
+Each line carries feeHeadCode, feeHeadName,
+timesAYear and yearlyAmount; className is
+filled in for a one-class plan.
+
+404 ACADEMIC_YEAR_NOT_FOUND  — no such year here
+404 FEE_STRUCTURE_NOT_FOUND  — not this school's,
+                               or another year's
+</pre></td>
+</tr>
+</table>
+
+**Looked up with the school and the year.** Another school's id, or the same school's id under
+another year, is a `404`, never that plan. **The year is checked first**, so an unknown year says
+so rather than "no such plan". **No gate runs**: a suspended or unpaid school can still read its own
+plans. **A head deleted since** leaves its line with the id alone and no code or name; nothing
+deletes heads yet, so this is only a safety.
+
+**Tests.** 6 cases were run on 2027-01-01 against a copy of the app on a scratch database (dropped
+afterwards; the real counts were the same before and after): a two-line, four-part plan for one class
+(200 with the class name, each line's head code and name, 2500×12 and 1000×4, and `invoiceCount` 0 on
+every part since nothing makes bills yet), a plan for every class (200, no class), the plan's id under
+another year of the same school (404 FEE_STRUCTURE_NOT_FOUND), a made-up id (404), an unknown year
+(404 ACADEMIC_YEAR_NOT_FOUND), and the same id after the head was switched off (200, the line still
+names it). The bill counts above zero could not be tried until #12 makes bills. There are no automated
+tests.
