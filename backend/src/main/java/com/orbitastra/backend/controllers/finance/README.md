@@ -1,6 +1,6 @@
 # controllers/finance — API plan
 
-**Plan written on 2026-12-30. Building started on 2027-01-01: #1 to #3 are built; the rest are planned.** The
+**Plan written on 2026-12-30. Building started on 2027-01-01: #1 to #4, the fee heads, are built; the rest are planned.** The
 field-by-field detail of each built endpoint is at the [end of this page](#what-every-api-touches-field-by-field).
 
 School fees: what a school charges, the bills it sends to each student, and the money it takes at the
@@ -90,7 +90,7 @@ All paths start with `/schools/current`. Anything unmarked does not exist yet.
 | <a id="t1"></a>#1 — **built** | [`POST /fee-heads`](#e1) | **Add a fee head**: code, name, category, how often, starting amount, tax, refundable, discount allowed. | [`fee_heads`](../../models/finance/config/FeeHead.java) |
 | <a id="t2"></a>#2 — **built** | [`GET /fee-heads?category=&active=&search=&page=&size=&sort=`](#e2) | **The school's fee heads**, in `sortOrder`, one page at a time. | [`fee_heads`](../../models/finance/config/FeeHead.java) |
 | <a id="t3"></a>#3 — **built** | [`GET /fee-heads/{feeHeadDocsId}`](#e3) | **One fee head.** | [`fee_heads`](../../models/finance/config/FeeHead.java) |
-| <a id="t4"></a>#4 | `PATCH /fee-heads/{feeHeadDocsId}` | **Edit** the name, amount, tax and flags, or turn it off (`active: false`). The code can be changed only while no bill uses it. | [`fee_heads`](../../models/finance/config/FeeHead.java), reads [`fee_invoices`](../../models/finance/billing/FeeInvoice.java) |
+| <a id="t4"></a>#4 — **built** | [`PATCH /fee-heads/{feeHeadDocsId}`](#e4) | **Edit** the name, amount, tax and flags, or turn it off (`active: false`). The code can be changed only while no bill uses it. | [`fee_heads`](../../models/finance/config/FeeHead.java), reads [`fee_invoices`](../../models/finance/billing/FeeInvoice.java) |
 
 ## 2. Fee structures (what one class pays in one year)
 
@@ -376,3 +376,87 @@ here says whether an id exists elsewhere. **No gate runs on a read.**
 **Tests.** 3 cases were run on 2027-01-01 against a copy of the app on a scratch database (dropped
 afterwards; the real counts were the same before and after): an id from the list (200, the same row),
 a made-up id (404) and a malformed id (404). There are no automated tests.
+
+<a id="e4"></a>
+**[#4](#t4) · `PATCH /schools/current/fee-heads/{feeHeadDocsId}`** — built 2027-01-01
+
+- [`auth_sessions`](../../models/identity/AuthSession.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`schools`](../../models/core/School.java), [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: the sign-in, the membership and the school, for gates 1 and 2
+- [`fee_heads`](../../models/finance/config/FeeHead.java) — *reads*: the one named, in this school only; and whether a new code is free
+- [`fee_invoices`](../../models/finance/billing/FeeInvoice.java) — *reads*, only when the code changes: whether any bill of this school has a line under this head
+- [`fee_heads`](../../models/finance/config/FeeHead.java) — *updates*: whichever fields were sent, `version` + 1
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+Cookie:  idtoken=…
+Path:    {feeHeadDocsId}
+
+{                                  // every field optional
+  "headCode": "TUITION_FEE",       // only while no bill uses it
+  "name": "Tuition Fee",           // blank is refused
+  "description": "",               // "" clears it
+  "category": "TUITION",
+  "frequency": "MONTHLY",
+  "defaultAmount": 2750,           // >= 0, 2 places
+  "currencyCode": "INR",
+  "taxable": true,
+  "taxRatePercent": 18,            // needed while taxable
+  "refundable": false,
+  "concessionAllowed": true,
+  "maximumConcessionPerYear": 20000,
+  "lateFeeApplicable": true,
+  "sortOrder": 10,
+  "active": false,                 // switch it off, or true on
+  "version": 0                     // REQUIRED, from #2 or #3
+}
+</pre></td>
+<td><pre>
+200 OK — FeeHeadResponse, the whole head as it
+is now, version + 1, and a nextStep saying what
+the edit means for bills and fee structures
+
+400 VALIDATION_FAILED       — no version, an amount
+                              below 0 or with 3 places
+400 NOTHING_TO_UPDATE       — only a version was sent
+400 FEE_HEAD_NAME_REQUIRED  — name sent blank
+400 FEE_HEAD_CODE_INVALID   — a space or symbol in it
+400 TAX_RATE_REQUIRED       — taxable with no rate
+403 SCHOOL_NOT_ACTIVE       — gate 1
+404 FEE_HEAD_NOT_FOUND      — not this school's head
+409 SUBSCRIPTION_NOT_USABLE — gate 2
+409 CONCURRENT_MODIFICATION — version is out of date
+409 FEE_HEAD_CODE_IN_USE    — a bill uses this head
+409 FEE_HEAD_CODE_TAKEN     — the new code is used here
+</pre></td>
+</tr>
+</table>
+
+**What each field does when sent**
+
+| Field | Sent as | Effect |
+|---|---|---|
+| `headCode` | a new code | Tidied like #1. Refused with `409 FEE_HEAD_CODE_IN_USE` once any bill of the school has a line under this head: bills keep their own copy of the code and would disagree with the head after. The same code as now is not a change. |
+| `name` | a new name | Changed. `""` → `400 FEE_HEAD_NAME_REQUIRED`: a head always has a name. |
+| `description` | text or `""` | Changed, or cleared by `""`. |
+| `category`, `frequency`, `currencyCode` | a value | Changed. Small letters are fine. |
+| `defaultAmount`, `sortOrder`, `refundable`, `lateFeeApplicable` | a value | Changed. There is no way to clear the amount; send 0. |
+| `taxable`, `taxRatePercent` | values | Changed, then checked **as the head ends up**: taxable with no rate → `400 TAX_RATE_REQUIRED`; not taxable → the rate is dropped. |
+| `concessionAllowed`, `maximumConcessionPerYear` | values | Changed the same way: no concession → the limit is dropped. |
+| `active` | `false` / `true` | Switched off: no new fee structure may use it, bills already made stay. `true` switches it back on. |
+| `version` | **required** | Must equal the head's current version → otherwise `409 CONCURRENT_MODIFICATION` naming both. |
+
+**Absent means unchanged.** A body with only `version` → `400 NOTHING_TO_UPDATE`. **Gates 1 and 2**, as every write here. **Looked up with the school**, so another school's id is `404`.
+
+**Tests.** 17 cases were run on 2027-01-01 against a copy of the app on a scratch database (dropped
+afterwards; the real counts were the same before and after): a rename with a new amount (version 0 → 1),
+the old version again (409 CONCURRENT_MODIFICATION naming 1 and 0), only a version (400
+NOTHING_TO_UPDATE), a blank name (400), `description: ""` clearing it, the code changed to small letters
+while no bill uses it (200, upper-cased), the same code again with a new sortOrder (no code change, version
+still up), another head's code (409 FEE_HEAD_CODE_TAKEN), a code with a space (400), taxable with no rate
+(400, nothing saved), taxable with 18 then `taxable: false` dropping the rate, `concessionAllowed: false`
+with a limit sent (the limit dropped), `active: false` (the nextStep says it is switched off) then `true`,
+no version at all (400 VALIDATION_FAILED) and another id (404). The bill-in-use refusal could not be
+tried, since nothing makes a bill yet (#12). There are no automated tests.

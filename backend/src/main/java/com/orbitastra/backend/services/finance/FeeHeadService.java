@@ -14,18 +14,20 @@ import com.orbitastra.backend.common.text.TextHelper;
 import com.orbitastra.backend.common.web.PageResponse;
 import com.orbitastra.backend.dto.finance.feehead.request.FeeHeadCreateRequest;
 import com.orbitastra.backend.dto.finance.feehead.request.FeeHeadSearchRequest;
+import com.orbitastra.backend.dto.finance.feehead.request.FeeHeadUpdateRequest;
 import com.orbitastra.backend.dto.finance.feehead.response.FeeHeadResponse;
 import com.orbitastra.backend.models.common.enums.CurrencyCode;
 import com.orbitastra.backend.models.core.School;
 import com.orbitastra.backend.models.finance.config.FeeHead;
 import com.orbitastra.backend.repositories.finance.feehead.FeeHeadRepository;
+import com.orbitastra.backend.repositories.finance.feeinvoice.FeeInvoiceRepository;
 import com.orbitastra.backend.services.finance.utils.FeeHeadServiceUtils;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * The school's list of things it charges for. Finance endpoints #1 to #4; #1 to #3 are built.
+ * The school's list of things it charges for. Finance endpoints #1 to #4, all built.
  *
  * <p>A fee head is only a setting. What a class really pays is decided in a fee structure, and a
  * bill keeps its own copy of the head's name and code, so changing a head later never changes an
@@ -37,6 +39,7 @@ import lombok.extern.slf4j.Slf4j;
 public class FeeHeadService {
 
     private final FeeHeadRepository feeHeads;
+    private final FeeInvoiceRepository feeInvoices;
     private final FeeHeadServiceUtils utils;
 
     /** What #2 can sort by, as typed (any case) -> the field in the database. */
@@ -165,5 +168,140 @@ public class FeeHeadService {
                         "No fee head with this id in your school. The list (#2) has every id."));
 
         return FeeHeadResponse.fromFeeHead(head);
+    }
+
+    /**
+     * Endpoint #4 — edit a fee head: the name, amount, tax and flags, or switch it off. The code
+     * can be changed only while no bill uses the head.
+     *
+     * <p>Absent means unchanged. After the edit the head must still make sense: taxable needs a
+     * rate, a head with no tax keeps no rate, and a head with no concession keeps no yearly limit.
+     *
+     * @param school the school open in the sign-in; the controller's gates have already checked it
+     *               is live and paying
+     */
+    public FeeHeadResponse updateFeeHead(School school, String feeHeadDocsId, FeeHeadUpdateRequest request) {
+
+        //! Step 1 - refuse a request that asks for nothing, before reading anything
+        if (request.isEmpty()) {
+            throw ApiException.badRequest("NOTHING_TO_UPDATE",
+                    "Send at least one field to change besides version: name, description, category, "
+                            + "frequency, defaultAmount, currencyCode, taxable, taxRatePercent, refundable, "
+                            + "concessionAllowed, maximumConcessionPerYear, lateFeeApplicable, sortOrder, "
+                            + "active, or headCode while no bill uses the head.");
+        }
+
+        //! Step 2 - the head, in this school only
+        log.info("[updateFeeHead] Step 1: Reading fee head {} of school {}", feeHeadDocsId, school.getId());
+        // TODO: read fee head
+        FeeHead head = feeHeads.findByIdAndSchoolId(feeHeadDocsId, school.getId())
+                .orElseThrow(() -> ApiException.notFound("FEE_HEAD_NOT_FOUND",
+                        "No fee head with this id in your school. The list (#2) has every id."));
+
+        //! Step 3 - the version the caller read must still be the latest
+        if (!request.version().equals(head.getVersion())) {
+            throw ApiException.conflict("CONCURRENT_MODIFICATION",
+                    "Somebody changed this fee head since you read it (version " + head.getVersion()
+                            + ", you sent " + request.version() + "). Read it again and try again.");
+        }
+
+        //! Step 4 - the code: tidied, free in the school, and only while no bill points at this
+        //! head, since every bill keeps its own copy of the code and would disagree with it after.
+        if (request.headCode() != null) {
+            String newCode = utils.tidyHeadCode(request.headCode());
+            if (!newCode.equals(head.getHeadCode())) {
+                log.info("[updateFeeHead] Step 2: Checking whether code {} can become {}", head.getHeadCode(), newCode);
+                // TODO: check fee invoice exists
+                if (feeInvoices.existsBySchoolIdAndLines_FeeHeadDocsId(school.getId(), head.getId())) {
+                    throw ApiException.conflict("FEE_HEAD_CODE_IN_USE",
+                            "Bills already use fee head " + head.getHeadCode() + ", so its code cannot change. "
+                                    + "Reword the name instead, or switch this head off and add a new one.");
+                }
+                // TODO: check fee head exists
+                if (feeHeads.existsBySchoolIdAndHeadCode(school.getId(), newCode)) {
+                    throw ApiException.conflict("FEE_HEAD_CODE_TAKEN",
+                            "This school already has a fee head coded " + newCode + ". Pick another code.");
+                }
+                head.setHeadCode(newCode);
+            }
+        }
+
+        //! Step 5 - the name, which can change but never go blank, and the description, which
+        //! "" removes
+        if (request.name() != null) {
+            String newName = request.name().trim();
+            if (newName.isEmpty()) {
+                throw ApiException.badRequest("FEE_HEAD_NAME_REQUIRED",
+                        "A fee head's name cannot be removed. Send a new one, or leave the field out.");
+            }
+            head.setName(newName);
+        }
+        if (request.description() != null) {
+            head.setDescription(TextHelper.blankToNull(request.description()));
+        }
+
+        //! Step 6 - the plain fields: each one changes only when sent
+        if (request.category() != null) {
+            head.setCategory(request.category());
+        }
+        if (request.frequency() != null) {
+            head.setFrequency(request.frequency());
+        }
+        if (request.defaultAmount() != null) {
+            head.setDefaultAmount(utils.twoPlaces(request.defaultAmount()));
+        }
+        if (request.currencyCode() != null) {
+            head.setCurrencyCode(request.currencyCode());
+        }
+        if (request.refundable() != null) {
+            head.setRefundable(request.refundable());
+        }
+        if (request.lateFeeApplicable() != null) {
+            head.setLateFeeApplicable(request.lateFeeApplicable());
+        }
+        if (request.sortOrder() != null) {
+            head.setSortOrder(request.sortOrder());
+        }
+        if (request.active() != null) {
+            head.setActive(request.active());
+        }
+
+        //! Step 7 - tax, as it ends up after the edit: taxable needs a rate, and no tax keeps none
+        if (request.taxable() != null) {
+            head.setTaxable(request.taxable());
+        }
+        if (request.taxRatePercent() != null) {
+            head.setTaxRatePercent(utils.twoPlaces(request.taxRatePercent()));
+        }
+        if (Boolean.TRUE.equals(head.getTaxable()) && head.getTaxRatePercent() == null) {
+            throw ApiException.badRequest("TAX_RATE_REQUIRED",
+                    "This fee head is taxable, so say the tax rate as a share, such as 18 for 18%. Or send "
+                            + "taxable as false.");
+        }
+        if (!Boolean.TRUE.equals(head.getTaxable())) {
+            head.setTaxRatePercent(null);
+        }
+
+        //! Step 8 - discounts, the same way: no concession keeps no yearly limit
+        if (request.concessionAllowed() != null) {
+            head.setConcessionAllowed(request.concessionAllowed());
+        }
+        if (request.maximumConcessionPerYear() != null) {
+            head.setMaximumConcessionPerYear(utils.twoPlaces(request.maximumConcessionPerYear()));
+        }
+        if (!Boolean.TRUE.equals(head.getConcessionAllowed())) {
+            head.setMaximumConcessionPerYear(null);
+        }
+
+        //! Step 9 - save it
+        // TODO: update fee head
+        FeeHead saved = feeHeads.save(head);
+        log.info("[updateFeeHead] Done: fee head {} saved as version {}", saved.getHeadCode(), saved.getVersion());
+
+        return FeeHeadResponse.fromFeeHead(saved,
+                Boolean.TRUE.equals(saved.getActive())
+                        ? "Saved. Bills already made keep their own copy of the name and amount; new fee structures see the change."
+                        : "Saved and switched off: no new fee structure can use " + saved.getHeadCode()
+                                + ", and bills already made stay as they are. Send active as true to switch it back on.");
     }
 }

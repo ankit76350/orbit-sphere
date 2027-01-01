@@ -771,7 +771,7 @@ export const SURFACES = [
             id: 'fee-heads',
             readme: 'backend/src/main/java/com/orbitastra/backend/controllers/finance/README.md',
             label: 'Fee heads',
-            endpoints: 3,
+            endpoints: 4,
             group: 'Finance / Fee heads',
             screen: FeeHeads,
             // A head is addressed by its document id, what a fee structure line will store. #3 fills the page.

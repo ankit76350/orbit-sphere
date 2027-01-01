@@ -4,6 +4,7 @@ import java.net.URI;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -15,6 +16,7 @@ import com.orbitastra.backend.common.current.CurrentSchoolResolver;
 import com.orbitastra.backend.common.web.PageResponse;
 import com.orbitastra.backend.dto.finance.feehead.request.FeeHeadCreateRequest;
 import com.orbitastra.backend.dto.finance.feehead.request.FeeHeadSearchRequest;
+import com.orbitastra.backend.dto.finance.feehead.request.FeeHeadUpdateRequest;
 import com.orbitastra.backend.dto.finance.feehead.response.FeeHeadResponse;
 import com.orbitastra.backend.models.core.School;
 import com.orbitastra.backend.services.finance.FeeHeadService;
@@ -24,7 +26,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * The school's list of things it charges for. Finance endpoints #1 to #4 of the plan in this
- * package's README; #1 to #3 are built.
+ * package's README, all built.
  *
  * <p><b>School surface only.</b> The school comes from the sign-in ({@link CurrentSchoolResolver}),
  * never from the URL.
@@ -85,5 +87,23 @@ public class FeeHeadController {
     public ResponseEntity<FeeHeadResponse> getFeeHead(@PathVariable String feeHeadDocsId) {
         School school = currentSchool.require();
         return ResponseEntity.ok(feeHeadService.getFeeHead(school, feeHeadDocsId));
+    }
+
+    /**
+     * Endpoint #4 — edit the name, amount, tax and flags, or switch the head off with
+     * {@code active: false}. The code can be changed only while no bill uses it.
+     */
+    @PatchMapping("/fee-heads/{feeHeadDocsId}")
+    public ResponseEntity<FeeHeadResponse> updateFeeHead(@PathVariable String feeHeadDocsId,
+            @Valid @RequestBody FeeHeadUpdateRequest request) {
+
+        //! Gate 1 — is the school itself live ---------------------------------------------
+        //! Gate 2 — is the school paying --------------------------------------------------
+        //! No gate 4: there is no academic year in this path to ask it about.
+        School school = currentSchool.require();
+        gate.requireActiveSchool(school);
+        gate.requireUsableSubscription(school);
+
+        return ResponseEntity.ok(feeHeadService.updateFeeHead(school, feeHeadDocsId, request));
     }
 }

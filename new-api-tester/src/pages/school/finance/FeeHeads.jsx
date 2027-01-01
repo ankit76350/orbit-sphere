@@ -10,7 +10,7 @@ import { detailPath } from '../../../paths.js'
 /**
  * School / Finance: the things the school charges for. Finance #1 adds a fee head and #2 lists
  * them, in sortOrder, filtered by category, on or off, and a word in the name or code. Opening a
- * row is #3. #4 (edit) is planned.
+ * row is #3, where #4 edits it.
  *
  * Needs somebody signed in with their school open: sign in on Global / Identity first. Nothing is
  * disabled, so every refusal (a code with a space, taxable with no rate, a code used twice, a sort
@@ -22,10 +22,6 @@ const FREQUENCIES = ['ONE_TIME', 'MONTHLY', 'BI_MONTHLY', 'QUARTERLY', 'HALF_YEA
 // '' means the box is left out, so the backend's own default is what gets tested.
 const YES_NO = ['', 'true', 'false']
 const SORTS = ['', 'sortOrder', 'sortOrder,desc', 'name', 'name,desc', 'headCode', 'category', 'createdAt,desc', 'updatedAt,desc']
-
-const PLANNED = [
-  ['#4', 'PATCH /schools/current/fee-heads/{feeHeadDocsId}', 'Edit the name, amount, tax and flags, or switch it off.'],
-]
 
 export default function FeeHeads() {
   const { call } = useApi()
@@ -156,24 +152,6 @@ export default function FeeHeads() {
         ) : null}
       </Card>
 
-      <Card title="Planned" description="Nothing here calls the backend yet.">
-        <div className="table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr><th>#</th><th>Endpoint</th><th>What it is for</th></tr>
-            </thead>
-            <tbody>
-              {PLANNED.map(([number, endpoint, purpose]) => (
-                <tr key={number}>
-                  <td>{number}</td>
-                  <td className="mono">{endpoint}</td>
-                  <td>{purpose}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
     </div>
   )
 }

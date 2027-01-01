@@ -28,4 +28,11 @@ public interface FeeInvoiceRepository extends MongoRepository<FeeInvoice, String
      * another school's bill.
      */
     Optional<FeeInvoice> findByIdAndSchoolId(String id, String schoolId);
+
+    /**
+     * Whether any bill of this school has a line under this fee head. Finance #4 asks it before
+     * letting the head's code change: a bill keeps its own copy of the code, so renaming a head
+     * bills already point at would make the old bills and the head disagree.
+     */
+    boolean existsBySchoolIdAndLines_FeeHeadDocsId(String schoolId, String feeHeadDocsId);
 }

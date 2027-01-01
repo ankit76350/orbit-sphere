@@ -27501,6 +27501,96 @@ nothing says whether an id exists elsewhere. No gate runs on a read.
           pathParams: { feeHeadDocsId: "abc" } },
       ],
     },
+    {
+      id: "update-fee-head",
+      name: "Update Fee Head",
+      method: "PATCH",
+      path: "/schools/current/fee-heads/{feeHeadDocsId}",
+      status: 'live',
+      summary: "Edit the name, amount, tax and flags, or switch the head off. The code only while no bill uses it. version required.",
+      schoolSurface: true,
+      docs: `**PATCH** \`/schools/current/fee-heads/{feeHeadDocsId}\` — finance endpoint #4.
+
+Every field but \`version\` is optional and absent means unchanged. Only a version is 400
+NOTHING_TO_UPDATE. \`description: ""\` clears it; \`name: ""\` is refused.
+
+**The code** can change only while no bill of the school has a line under this head (409
+FEE_HEAD_CODE_IN_USE): a bill keeps its own copy of the code. It is tidied like #1 and must be free
+(409 FEE_HEAD_CODE_TAKEN).
+
+**Tax and discounts are checked as the head ends up**: taxable with no rate is 400
+TAX_RATE_REQUIRED; not taxable drops the rate; no concession drops the yearly limit.
+
+**\`active: false\`** switches the head off for new fee structures; bills already made stay. \`true\`
+switches it back on. **\`version\`** must be the head's current one, else 409 CONCURRENT_MODIFICATION
+naming both. Gates 1 and 2.
+`,
+      bodyNotes: "Needs the idtoken cookie with the school open. version from List or Get Fee Head; everything else optional.",
+      requiredFields: ["version"],
+      pathParams: [
+        { name: "feeHeadDocsId", value: "{{feeHeadDocsId}}", description: "The feeHeadDocsId, from List Fee Heads or Create Fee Head." },
+      ],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: true,
+      body: { name: "Tuition Fee (monthly)", defaultAmount: 2750, version: 0 },
+      successStatus: 200,
+      successNote: "The whole head as it is now, version + 1, and a nextStep.",
+      responseFields: ["feeHeadDocsId", "headCode", "name", "description", "category", "frequency", "defaultAmount", "currencyCode", "taxable", "taxRatePercent", "refundable", "concessionAllowed", "maximumConcessionPerYear", "lateFeeApplicable", "sortOrder", "active", "version", "createdAt", "updatedAt", "nextStep"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "version missing; an amount below 0 or with more than two decimal places; a rate above 100; sortOrder below 0." },
+        { status: 400, code: "INVALID_VALUE", when: "category, frequency or currencyCode is not one of the allowed values." },
+        { status: 400, code: "NOTHING_TO_UPDATE", when: "Only version was sent." },
+        { status: 400, code: "FEE_HEAD_NAME_REQUIRED", when: "name sent blank." },
+        { status: 400, code: "FEE_HEAD_CODE_INVALID", when: "headCode has a space or symbol." },
+        { status: 400, code: "TAX_RATE_REQUIRED", when: "The head ends up taxable with no rate." },
+        { status: 400, code: "TENANT_NOT_RESOLVED", when: "No idtoken, or the sign-in has no school open." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "The sign-in has ended." },
+        { status: 403, code: "MEMBERSHIP_NOT_ACTIVE", when: "The caller's access to this school was suspended or ended." },
+        { status: 403, code: "SCHOOL_NOT_ACTIVE", when: "Gate 1: the school is suspended or closed." },
+        { status: 404, code: "FEE_HEAD_NOT_FOUND", when: "Not one of this school's heads." },
+        { status: 409, code: "SUBSCRIPTION_NOT_USABLE", when: "Gate 2: the school is not paying." },
+        { status: 409, code: "CONCURRENT_MODIFICATION", when: "version is not the head's current one. The message names both." },
+        { status: 409, code: "FEE_HEAD_CODE_IN_USE", when: "headCode sent, and a bill of the school already has a line under this head." },
+        { status: 409, code: "FEE_HEAD_CODE_TAKEN", when: "The new code is already another head's here." },
+      ],
+      examples: [
+        { id: "01", name: "A RENAME AND A NEW AMOUNT", expect: "200 OK",
+          notes: `The ordinary case. OUT: the whole head, version 1, nextStep about bills keeping their copy.`,
+          body: { name: "Tuition Fee (monthly)", defaultAmount: 2750, version: 0 } },
+        { id: "02", name: "THE OLD VERSION AGAIN", expect: "409 Conflict",
+          notes: `Send 01 twice. OUT: { "code": "CONCURRENT_MODIFICATION" } naming 1 and 0.`,
+          body: { name: "Tuition Fee (monthly)", version: 0 } },
+        { id: "03", name: "ONLY A VERSION", expect: "400 Bad Request",
+          notes: `OUT: { "code": "NOTHING_TO_UPDATE" }, not a quiet 200.`,
+          body: { version: 1 } },
+        { id: "04", name: "THE NAME CANNOT BE REMOVED", expect: "400 Bad Request",
+          notes: `OUT: { "code": "FEE_HEAD_NAME_REQUIRED" }.`,
+          body: { name: "   ", version: 1 } },
+        { id: "05", name: "CLEAR THE DESCRIPTION", expect: "200 OK",
+          notes: `"" removes it. OUT: no description key.`,
+          body: { description: "", version: 1 } },
+        { id: "06", name: "A NEW CODE WHILE NO BILL USES IT", expect: "200 OK",
+          notes: `Allowed until #12 makes a bill under it, then 409 FEE_HEAD_CODE_IN_USE. OUT: TUITION_FEE, upper-cased.`,
+          body: { headCode: "tuition_fee", version: 2 } },
+        { id: "07", name: "A CODE WITH A SPACE", expect: "400 Bad Request",
+          notes: `OUT: { "code": "FEE_HEAD_CODE_INVALID" }.`,
+          body: { headCode: "TUITION FEE", version: 3 } },
+        { id: "08", name: "TAXABLE WITH NO RATE", expect: "400 Bad Request",
+          notes: `The head had no rate. OUT: { "code": "TAX_RATE_REQUIRED" }. Nothing is saved.`,
+          body: { taxable: true, version: 3 } },
+        { id: "09", name: "A RATE, THEN NO TAX", expect: "200 OK",
+          notes: `Send { taxable: true, taxRatePercent: 18 } first, then this. OUT: taxable false and no taxRatePercent key: the rate is dropped.`,
+          body: { taxable: false, version: 4 } },
+        { id: "10", name: "NO DISCOUNT DROPS THE LIMIT", expect: "200 OK",
+          notes: `OUT: concessionAllowed false and no maximumConcessionPerYear key, even though one was sent.`,
+          body: { concessionAllowed: false, maximumConcessionPerYear: 500, version: 5 } },
+        { id: "11", name: "SWITCH IT OFF", expect: "200 OK",
+          notes: `OUT: active false, nextStep says no new fee structure can use it. Send { active: true } to switch it back on.`,
+          body: { active: false, version: 6 } },
+      ],
+    },
   ],
 };
 

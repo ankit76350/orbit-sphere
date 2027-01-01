@@ -12785,6 +12785,57 @@
         "description": "Finance #3 — one fee head by its id, the same row #1 answers without nextStep. feeHeadDocsId comes from List Fee Heads or Create Fee Head. 404 FEE_HEAD_NOT_FOUND for another school's id, a made-up id (000000000000000000000000) or a malformed one (abc). No gate on a read."
        },
        "response": []
+      },
+      {
+       "name": "Update Fee Head",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "// These tests assert case 01, the active body.",
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "const b = pm.response.json();",
+           "pm.test('the version went up', () => pm.expect(b.version).to.be.above(0));",
+           "pm.test('the new name', () => pm.expect(b.name).to.eql('Tuition Fee (monthly)'));",
+           "pm.test('the new amount, two places', () => pm.expect(b.defaultAmount).to.eql(2750));"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "PATCH",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"name\": \"Tuition Fee (monthly)\",\n  \"defaultAmount\": 2750,\n  \"version\": 0\n}\n\n// ===========================================================================\n//  TEST CASES  —  PATCH /schools/current/fee-heads/{feeHeadDocsId}\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//  Every field but version is optional; absent means unchanged. version\n//  comes from List or Get Fee Head and goes up by one on every save.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n// 02  THE OLD VERSION AGAIN                                  -> 409 Conflict\n//     Send 01 twice. OUT: { \"code\": \"CONCURRENT_MODIFICATION\" } naming both.\n// {\n//   \"name\": \"Tuition Fee (monthly)\",\n//   \"version\": 0\n// }\n// ---------------------------------------------------------------------------\n// 03  ONLY A VERSION                                         -> 400 Bad Request\n//     OUT: { \"code\": \"NOTHING_TO_UPDATE\" }\n// {\n//   \"version\": 1\n// }\n// ---------------------------------------------------------------------------\n// 04  THE NAME CANNOT BE REMOVED                             -> 400 Bad Request\n//     OUT: { \"code\": \"FEE_HEAD_NAME_REQUIRED\" }\n// {\n//   \"name\": \"   \",\n//   \"version\": 1\n// }\n// ---------------------------------------------------------------------------\n// 05  CLEAR THE DESCRIPTION                                  -> 200 OK\n//     \"\" removes it. OUT: no description key.\n// {\n//   \"description\": \"\",\n//   \"version\": 1\n// }\n// ---------------------------------------------------------------------------\n// 06  A NEW CODE WHILE NO BILL USES IT                       -> 200 OK\n//     Allowed until a bill is made under it (then 409 FEE_HEAD_CODE_IN_USE).\n//     OUT: headCode TUITION_FEE, upper-cased.\n// {\n//   \"headCode\": \"tuition_fee\",\n//   \"version\": 2\n// }\n// ---------------------------------------------------------------------------\n// 07  A CODE WITH A SPACE                                    -> 400 Bad Request\n//     OUT: { \"code\": \"FEE_HEAD_CODE_INVALID\" }\n// {\n//   \"headCode\": \"TUITION FEE\",\n//   \"version\": 3\n// }\n// ---------------------------------------------------------------------------\n// 08  TAXABLE WITH NO RATE                                   -> 400 Bad Request\n//     OUT: { \"code\": \"TAX_RATE_REQUIRED\" }. Nothing is saved.\n// {\n//   \"taxable\": true,\n//   \"version\": 3\n// }\n// ---------------------------------------------------------------------------\n// 09  A RATE, THEN NO TAX                                    -> 200 OK\n//     Send { \"taxable\": true, \"taxRatePercent\": 18 } first, then this.\n//     OUT: taxable false, no taxRatePercent key.\n// {\n//   \"taxable\": false,\n//   \"version\": 4\n// }\n// ---------------------------------------------------------------------------\n// 10  NO DISCOUNT DROPS THE LIMIT                            -> 200 OK\n//     OUT: concessionAllowed false, no maximumConcessionPerYear key.\n// {\n//   \"concessionAllowed\": false,\n//   \"maximumConcessionPerYear\": 500,\n//   \"version\": 5\n// }\n// ---------------------------------------------------------------------------\n// 11  SWITCH IT OFF                                          -> 200 OK\n//     OUT: active false; nextStep says no new fee structure can use it.\n//     { \"active\": true } switches it back on.\n// {\n//   \"active\": false,\n//   \"version\": 6\n// }\n// ---------------------------------------------------------------------------\n",
+         "options": {
+          "raw": {
+           "language": "json"
+          }
+         }
+        },
+        "url": {
+         "raw": "{{baseUrl}}/schools/current/fee-heads/{{feeHeadDocsId}}",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "schools",
+          "current",
+          "fee-heads",
+          "{{feeHeadDocsId}}"
+         ]
+        },
+        "description": "Finance #4 — edit a fee head. Required: version (from List or Get Fee Head). Optional, absent means unchanged: headCode (only while no bill uses the head, else 409 FEE_HEAD_CODE_IN_USE), name (blank refused), description (\\\"\\\" clears), category, frequency, defaultAmount, currencyCode, taxable + taxRatePercent (checked as the head ends up), refundable, concessionAllowed + maximumConcessionPerYear, lateFeeApplicable, sortOrder, active (false switches it off for new fee structures). Only a version is 400 NOTHING_TO_UPDATE. A stale version is 409 CONCURRENT_MODIFICATION. Gates 1 and 2."
+       },
+       "response": []
       }
      ]
     }
