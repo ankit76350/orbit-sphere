@@ -12622,6 +12622,69 @@
      "response": []
     }
    ]
+  },
+  {
+   "name": "Finance",
+   "item": [
+    {
+     "name": "Fee heads",
+     "item": [
+      {
+       "name": "Create Fee Head",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "// These tests assert case 01, the active body.",
+           "pm.test('201 as documented', () => pm.response.to.have.status(201));",
+           "const b = pm.response.json();",
+           "pm.test('the code is upper-cased', () => pm.expect(b.headCode).to.eql('TUITION'));",
+           "pm.test('the amount has two places', () => pm.expect(b.defaultAmount).to.eql(2500));",
+           "pm.test('INR unless told otherwise', () => pm.expect(b.currencyCode).to.eql('INR'));",
+           "pm.test('starts switched on', () => pm.expect(b.active).to.eql(true));",
+           "pm.test('version 0 for an edit later', () => pm.expect(b.version).to.eql(0));",
+           "if (b.feeHeadDocsId) pm.collectionVariables.set('feeHeadDocsId', b.feeHeadDocsId);"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "POST",
+        "header": [
+         {
+          "key": "Content-Type",
+          "value": "application/json"
+         }
+        ],
+        "body": {
+         "mode": "raw",
+         "raw": "{\n  \"headCode\": \"TUITION\",\n  \"name\": \"Tuition Fee\",\n  \"description\": \"Monthly teaching fee.\",\n  \"category\": \"TUITION\",\n  \"frequency\": \"MONTHLY\",\n  \"defaultAmount\": 2500,\n  \"sortOrder\": 10\n}\n\n// ===========================================================================\n//  TEST CASES  —  POST /schools/current/fee-heads\n//  Swap the body above for any block below, then Send.\n//  Postman strips these // comments before sending.\n//  Needs the idtoken cookie with the school open. headCode, name, category\n//  and frequency are required. The code is trimmed and upper-cased; letters,\n//  digits and underscores only. Amounts keep two decimal places.\n// ===========================================================================\n//\n// ---------------------------------------------------------------------------\n// 02  THE FOUR REQUIRED FIELDS ONLY                          -> 201 Created\n//     OUT: no defaultAmount, currencyCode INR, every flag at its default.\n// {\n//   \"headCode\": \"EXAM_FEE\",\n//   \"name\": \"Exam Fee\",\n//   \"category\": \"EXAMINATION\",\n//   \"frequency\": \"QUARTERLY\"\n// }\n// ---------------------------------------------------------------------------\n// 03  A TAXABLE TRANSPORT FEE                                -> 201 Created\n//     OUT: taxable true, taxRatePercent 5.00, defaultAmount 1200.50.\n// {\n//   \"headCode\": \"TRANSPORT\",\n//   \"name\": \"School Bus\",\n//   \"category\": \"TRANSPORT\",\n//   \"frequency\": \"MONTHLY\",\n//   \"defaultAmount\": 1200.5,\n//   \"taxable\": true,\n//   \"taxRatePercent\": 5\n// }\n// ---------------------------------------------------------------------------\n// 04  A FINE NOBODY GETS A DISCOUNT ON                       -> 201 Created\n//     concessionAllowed false, so the limit sent is dropped. OUT: no\n//     maximumConcessionPerYear key.\n// {\n//   \"headCode\": \"LIBRARY_LATE_FINE\",\n//   \"name\": \"Library Late Return Fine\",\n//   \"category\": \"FINE\",\n//   \"frequency\": \"ON_DEMAND\",\n//   \"defaultAmount\": 10,\n//   \"concessionAllowed\": false,\n//   \"maximumConcessionPerYear\": 500,\n//   \"lateFeeApplicable\": false\n// }\n// ---------------------------------------------------------------------------\n// 05  A TAX RATE WITHOUT TAX                                 -> 201 Created\n//     taxable left out means false, so the rate is dropped. OUT: no\n//     taxRatePercent key.\n// {\n//   \"headCode\": \"ADMISSION\",\n//   \"name\": \"Admission Fee\",\n//   \"category\": \"ADMISSION\",\n//   \"frequency\": \"ONE_TIME\",\n//   \"defaultAmount\": 5000,\n//   \"taxRatePercent\": 18\n// }\n// ---------------------------------------------------------------------------\n// 06  ACTIVE AND schoolId IN THE BODY                        -> 201 Created\n//     Ignored, not refused. OUT: active true, this school's head.\n// {\n//   \"headCode\": \"HOSTEL\",\n//   \"name\": \"Hostel Fee\",\n//   \"category\": \"HOSTEL\",\n//   \"frequency\": \"MONTHLY\",\n//   \"active\": false,\n//   \"schoolId\": \"000000000000000000000000\"\n// }\n// ---------------------------------------------------------------------------\n// 07  THE SAME CODE IN SMALL LETTERS                         -> 409 Conflict\n//     After 01. \"  tuition \" is tidied to TUITION first.\n//     OUT: { \"code\": \"FEE_HEAD_CODE_TAKEN\" }\n// {\n//   \"headCode\": \"  tuition \",\n//   \"name\": \"Tuition Again\",\n//   \"category\": \"TUITION\",\n//   \"frequency\": \"MONTHLY\"\n// }\n// ---------------------------------------------------------------------------\n// 08  A CODE WITH A SPACE                                    -> 400 Bad Request\n//     OUT: { \"code\": \"FEE_HEAD_CODE_INVALID\" }\n// {\n//   \"headCode\": \"LIBRARY FINE\",\n//   \"name\": \"Library Fine\",\n//   \"category\": \"FINE\",\n//   \"frequency\": \"ON_DEMAND\"\n// }\n// ---------------------------------------------------------------------------\n// 09  TAXABLE WITH NO RATE                                   -> 400 Bad Request\n//     OUT: { \"code\": \"TAX_RATE_REQUIRED\" }\n// {\n//   \"headCode\": \"CANTEEN\",\n//   \"name\": \"Canteen\",\n//   \"category\": \"MESS\",\n//   \"frequency\": \"MONTHLY\",\n//   \"taxable\": true\n// }\n// ---------------------------------------------------------------------------\n// 10  A NEGATIVE AMOUNT AND THREE DECIMAL PLACES             -> 400 Bad Request\n//     OUT: VALIDATION_FAILED, fieldErrors naming defaultAmount and taxRatePercent.\n// {\n//   \"headCode\": \"LAB\",\n//   \"name\": \"Lab Fee\",\n//   \"category\": \"LABORATORY\",\n//   \"frequency\": \"ANNUAL\",\n//   \"defaultAmount\": -1,\n//   \"taxable\": true,\n//   \"taxRatePercent\": 18.005\n// }\n// ---------------------------------------------------------------------------\n// 11  A CATEGORY THAT DOES NOT EXIST                         -> 400 Bad Request\n//     OUT: { \"code\": \"INVALID_VALUE\" } naming the value.\n// {\n//   \"headCode\": \"SPORTS\",\n//   \"name\": \"Sports\",\n//   \"category\": \"SPORTS\",\n//   \"frequency\": \"ANNUAL\"\n// }\n// ---------------------------------------------------------------------------\n// 12  NOTHING REQUIRED SENT                                  -> 400 Bad Request\n//     OUT: VALIDATION_FAILED, fieldErrors naming headCode, name, category, frequency.\n// {\n//   \"description\": \"Just a note.\"\n// }\n// ---------------------------------------------------------------------------\n",
+         "options": {
+          "raw": {
+           "language": "json"
+          }
+         }
+        },
+        "url": {
+         "raw": "{{baseUrl}}/schools/current/fee-heads",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "schools",
+          "current",
+          "fee-heads"
+         ]
+        },
+        "description": "Finance #1 — add a fee head: one thing the school charges for. Required: headCode (letters, digits, underscores; upper-cased), name, category, frequency. Optional: description, defaultAmount (2 places), currencyCode (INR), taxable + taxRatePercent (0-100, needed when taxable), refundable, concessionAllowed + maximumConcessionPerYear, lateFeeApplicable, sortOrder. Ignored if sent: active, schoolId. Gates 1 and 2; any active member in phase 1."
+       },
+       "response": []
+      }
+     ]
+    }
+   ]
   }
  ],
  "variable": [
@@ -12840,6 +12903,10 @@
    "key": "schoolMembershipDocsId",
    "value": "",
    "description": "Saved by Invite Staff; for Accept Invite (#13) and the staff access requests that come after it."
+  },
+  {
+   "key": "feeHeadDocsId",
+   "value": ""
   }
  ]
 }

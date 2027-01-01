@@ -1,0 +1,22 @@
+package com.orbitastra.backend.repositories.finance.feehead;
+
+import java.util.Optional;
+
+import org.springframework.data.mongodb.repository.MongoRepository;
+
+import com.orbitastra.backend.models.finance.config.FeeHead;
+
+/**
+ * The things a school charges for, in {@code fee_heads}.
+ *
+ * <p>Every query carries {@code schoolId}. A head code is unique only inside one school, so a
+ * lookup by code alone could find another school's head.
+ */
+public interface FeeHeadRepository extends MongoRepository<FeeHead, String> {
+
+    /** Whether this school already uses a head code. Asked before an insert. */
+    boolean existsBySchoolIdAndHeadCode(String schoolId, String headCode);
+
+    /** One fee head of this school, by its document id. */
+    Optional<FeeHead> findByIdAndSchoolId(String id, String schoolId);
+}

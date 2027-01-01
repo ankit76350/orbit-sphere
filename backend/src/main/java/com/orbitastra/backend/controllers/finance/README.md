@@ -1,6 +1,7 @@
 # controllers/finance — API plan
 
-**Nothing is built yet. Plan written on 2026-12-30, waiting for the owner's yes.**
+**Plan written on 2026-12-30. Building started on 2027-01-01: #1 is built; the rest are planned.** The
+field-by-field detail of each built endpoint is at the [end of this page](#what-every-api-touches-field-by-field).
 
 School fees: what a school charges, the bills it sends to each student, and the money it takes at the
 counter. Mirrors [`models/finance`](../../models/finance/README.md), but phase 1 uses only part of it:
@@ -86,7 +87,7 @@ All paths start with `/schools/current`. Anything unmarked does not exist yet.
 
 | # | Method and endpoint | What it is for | Collections |
 |---|---|---|---|
-| <a id="t1"></a>#1 | `POST /fee-heads` | **Add a fee head**: code, name, category, how often, starting amount, tax, refundable, discount allowed. | [`fee_heads`](../../models/finance/config/FeeHead.java) |
+| <a id="t1"></a>#1 — **built** | [`POST /fee-heads`](#e1) | **Add a fee head**: code, name, category, how often, starting amount, tax, refundable, discount allowed. | [`fee_heads`](../../models/finance/config/FeeHead.java) |
 | <a id="t2"></a>#2 | `GET /fee-heads?category=&active=&search=` | **The school's fee heads**, in `sortOrder`. | [`fee_heads`](../../models/finance/config/FeeHead.java) |
 | <a id="t3"></a>#3 | `GET /fee-heads/{feeHeadDocsId}` | **One fee head.** | [`fee_heads`](../../models/finance/config/FeeHead.java) |
 | <a id="t4"></a>#4 | `PATCH /fee-heads/{feeHeadDocsId}` | **Edit** the name, amount, tax and flags, or turn it off (`active: false`). The code can be changed only while no bill uses it. | [`fee_heads`](../../models/finance/config/FeeHead.java), reads [`fee_invoices`](../../models/finance/billing/FeeInvoice.java) |
@@ -159,3 +160,119 @@ the next one starts.
    part takes the leftover paise, so the parts always add up to the year's total exactly.
 4. **Tax.** Recommended: support it as the fee head says (`taxable`, `taxRatePercent`), added on
    top of the line. Most school fees have none, so it is usually 0.
+
+---
+
+# What every API touches, field by field
+
+<a id="e1"></a>
+**[#1](#t1) · `POST /schools/current/fee-heads`** — built 2027-01-01
+
+- [`auth_sessions`](../../models/identity/AuthSession.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`schools`](../../models/core/School.java), [`school_subscriptions`](../../models/plans/SchoolSubscription.java) — *reads*: the sign-in, the membership and the school, for gates 1 and 2
+- [`fee_heads`](../../models/finance/config/FeeHead.java) — *reads*: whether the code is already used in this school
+- [`fee_heads`](../../models/finance/config/FeeHead.java) — *insert*: `schoolId`, `headCode` tidied, `name`, `description`, `category`, `frequency`, `defaultAmount`, `currencyCode`, `taxable`, `taxRatePercent`, `refundable`, `concessionAllowed`, `maximumConcessionPerYear`, `lateFeeApplicable`, `sortOrder`, `active` = true
+
+### Request and response
+
+<table>
+<tr><th align="left">Request body</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+Cookie:  idtoken=…   the school comes from
+         this, never from the URL
+
+{
+  "headCode": "TUITION",           // REQUIRED, max 40
+                                   // letters, digits, _
+  "name": "Tuition Fee",           // REQUIRED, max 120
+  "description": "Monthly teaching fee.",
+                                   // optional, max 500
+  "category": "TUITION",           // REQUIRED, FeeCategory
+  "frequency": "MONTHLY",          // REQUIRED, FeeFrequency
+  "defaultAmount": 2500,           // optional, >= 0, 2 places
+  "currencyCode": "INR",           // optional, INR if left out
+  "taxable": false,                // optional, false if left out
+  "taxRatePercent": 18,            // needed when taxable, 0 to 100
+  "refundable": false,             // optional, false if left out
+  "concessionAllowed": true,       // optional, true if left out
+  "maximumConcessionPerYear": 20000,
+                                   // optional, >= 0, 2 places
+  "lateFeeApplicable": true,       // optional, true if left out
+  "sortOrder": 10                  // optional, >= 0, 0 if left out
+}
+</pre></td>
+<td><pre>
+201 Created — FeeHeadResponse
+Location: /schools/current/fee-heads/{id}
+
+{
+  "feeHeadDocsId": "6956e4a1c2d3e4f5a6b7c8d9",
+  "headCode": "TUITION",
+  "name": "Tuition Fee",
+  "description": "Monthly teaching fee.",
+  "category": "TUITION",
+  "frequency": "MONTHLY",
+  "defaultAmount": 2500.00,
+  "currencyCode": "INR",
+  "taxable": false,
+  "refundable": false,
+  "concessionAllowed": true,
+  "maximumConcessionPerYear": 20000.00,
+  "lateFeeApplicable": true,
+  "sortOrder": 10,
+  "active": true,
+  "version": 0,
+  "createdAt": "2027-01-01T06:30:00Z",
+  "updatedAt": "2027-01-01T06:30:00Z",
+  "nextStep": "Fee head TUITION is ready to use.
+    Next, put it on a class's fee structure for
+    the year (#5) with the amount that class pays."
+}
+
+400 VALIDATION_FAILED      — a required field missing,
+                             an amount below 0 or with
+                             3 decimal places, a rate
+                             above 100
+400 INVALID_VALUE          — a category, frequency or
+                             currency that does not exist
+400 FEE_HEAD_CODE_INVALID  — a space or symbol in the code
+400 TAX_RATE_REQUIRED      — taxable with no rate
+403 SCHOOL_NOT_ACTIVE      — gate 1
+409 SUBSCRIPTION_NOT_USABLE — gate 2
+409 FEE_HEAD_CODE_TAKEN    — the code is used here already
+</pre></td>
+</tr>
+</table>
+
+**Every field on the request**
+
+| Field | Required | What it accepts, and what its absence means |
+|---|---|---|
+| `headCode` | **yes** | The school's own key, unique in the school. Trimmed and put in capitals, so `tuition` and `TUITION` are one code. Only letters, digits and underscores → otherwise `400 FEE_HEAD_CODE_INVALID`. Never renamed once a bill uses it (#4). |
+| `name` | **yes** | What staff and parents read. Can be reworded any time; every bill keeps its own copy. |
+| `description` | no | A note for staff saying when this charge is used. Blank is stored as nothing. |
+| `category` | **yes** | One of [FeeCategory](../../models/finance/enums/FeeCategory.java): `TUITION`, `ADMISSION`, `EXAMINATION`, `TRANSPORT`, `HOSTEL`, `MESS`, `LIBRARY`, `LABORATORY`, `ACTIVITY`, `MATERIAL`, `DEPOSIT`, `LATE_FEE`, `FINE`, `OTHER`. For reports; a school cannot add one. |
+| `frequency` | **yes** | One of [FeeFrequency](../../models/finance/enums/FeeFrequency.java): `ONE_TIME`, `MONTHLY`, `BI_MONTHLY`, `QUARTERLY`, `HALF_YEARLY`, `ANNUAL`, `ON_DEMAND`. A fee structure can change it for one class. |
+| `defaultAmount` | no | A starting amount, 0 or more, at most two decimal places; stored with two. Left out means none: the fee structure says the amount. |
+| `currencyCode` | no | One of [CurrencyCode](../../models/common/enums/CurrencyCode.java). Left out means `INR`. |
+| `taxable` | no | Left out means `false`. When `true`, `taxRatePercent` is required → otherwise `400 TAX_RATE_REQUIRED`. |
+| `taxRatePercent` | when taxable | 0 to 100, at most two decimal places. With `taxable` false it is **dropped**, so the two never disagree. |
+| `refundable` | no | Left out means `false`. |
+| `concessionAllowed` | no | Left out means `true`. |
+| `maximumConcessionPerYear` | no | 0 or more, two places. With `concessionAllowed` false it is **dropped**. Left out means no limit. |
+| `lateFeeApplicable` | no | Left out means `true`. |
+| `sortOrder` | no | 0 or more. Left out means 0. A smaller number comes first in lists and on a bill. |
+
+**Ignored if sent:** `active` (a new head starts switched on; #4 switches it off), `schoolId` and `version` (the school comes from the sign-in; a new row is version 0).
+
+**Gates 1 and 2**, as every write in this module. No gate 4: a fee head is not tied to a year. **No role check** in phase 1.
+
+**The code check is the enforcement.** `school_fee_head_code_uniq` is declared on the model but built on demand ([indexes are built on demand](../../../../../../../../../memory/backend/mongo-indexes-built-on-demand.md)), so a database that has never synced has no such rule of its own; where it is built, the check turns a duplicate-key 500 into `409 FEE_HEAD_CODE_TAKEN`.
+
+**Tests.** 12 cases were run on 2027-01-01 against a copy of the app on a scratch database (dropped
+afterwards; the real counts were the same before and after): tuition every month, the four required
+fields only, a taxable transport fee (5.00 stored as Decimal128), a fine with no concession (the limit
+sent dropped), a tax rate without tax (dropped), `active` and `schoolId` in the body (ignored), the same
+code in small letters with spaces (409), a space in the code (400), taxable with no rate (400), a
+negative amount with a three-place rate (400, both fields named), a category that does not exist (400
+naming the value), and nothing required sent (400 naming the four). There are no automated tests.

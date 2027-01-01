@@ -1,0 +1,103 @@
+package com.orbitastra.backend.services.finance;
+
+import java.math.BigDecimal;
+
+import org.springframework.stereotype.Service;
+
+import com.orbitastra.backend.common.error.exception.ApiException;
+import com.orbitastra.backend.common.text.TextHelper;
+import com.orbitastra.backend.dto.finance.feehead.request.FeeHeadCreateRequest;
+import com.orbitastra.backend.dto.finance.feehead.response.FeeHeadResponse;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
+import com.orbitastra.backend.models.core.School;
+import com.orbitastra.backend.models.finance.config.FeeHead;
+import com.orbitastra.backend.repositories.finance.feehead.FeeHeadRepository;
+import com.orbitastra.backend.services.finance.utils.FeeHeadServiceUtils;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * The school's list of things it charges for. Finance endpoints #1 to #4; #1 is built.
+ *
+ * <p>A fee head is only a setting. What a class really pays is decided in a fee structure, and a
+ * bill keeps its own copy of the head's name and code, so changing a head later never changes an
+ * old bill.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class FeeHeadService {
+
+    private final FeeHeadRepository feeHeads;
+    private final FeeHeadServiceUtils utils;
+
+    /**
+     * Endpoint #1 — add a fee head.
+     *
+     * <p>The code is tidied (trimmed, capitals) and must be free in this school. Amounts are kept
+     * to two decimal places. A head that is not taxable drops any tax rate sent, and one that allows
+     * no concession drops any yearly limit sent, so the two never disagree. The currency is INR
+     * unless one is given.
+     *
+     * @param school the school open in the sign-in; the controller's gates have already checked it
+     *               is live and paying
+     */
+    public FeeHeadResponse createFeeHead(School school, FeeHeadCreateRequest request) {
+
+        //! Step 1 - the code, tidied, and free in this school. This check is what refuses a
+        //! repeat: the unique index is built on demand, so a database that has never synced has
+        //! no such rule of its own.
+        log.info("[createFeeHead] Step 1: Checking the head code for school {}", school.getId());
+        String headCode = utils.tidyHeadCode(request.headCode());
+        // TODO: check fee head exists
+        if (feeHeads.existsBySchoolIdAndHeadCode(school.getId(), headCode)) {
+            throw ApiException.conflict("FEE_HEAD_CODE_TAKEN",
+                    "This school already has a fee head coded " + headCode + ". Pick another code, or "
+                            + "edit the one that exists.");
+        }
+
+        //! Step 2 - tax. A taxable head needs its rate; a head with no tax keeps no rate.
+        boolean taxable = Boolean.TRUE.equals(request.taxable());
+        BigDecimal taxRate = taxable ? utils.twoPlaces(request.taxRatePercent()) : null;
+        if (taxable && taxRate == null) {
+            throw ApiException.badRequest("TAX_RATE_REQUIRED",
+                    "This fee head is taxable, so say the tax rate as a share, such as 18 for 18%. Or send "
+                            + "taxable as false.");
+        }
+
+        //! Step 3 - discounts. A head that allows no concession keeps no yearly limit.
+        boolean concessionAllowed = request.concessionAllowed() == null || request.concessionAllowed();
+        BigDecimal concessionLimit = concessionAllowed ? utils.twoPlaces(request.maximumConcessionPerYear()) : null;
+
+        //! Step 4 - build it. schoolId is set here on purpose: nothing checks a document on save,
+        //! and a head saved without it would be invisible to every query of this school.
+        log.info("[createFeeHead] Step 2: Saving fee head {} for school {}", headCode, school.getId());
+        FeeHead head = FeeHead.builder()
+                .schoolId(school.getId())
+                .headCode(headCode)
+                .name(request.name().trim())
+                .description(TextHelper.blankToNull(request.description()))
+                .category(request.category())
+                .frequency(request.frequency())
+                .defaultAmount(utils.twoPlaces(request.defaultAmount()))
+                .currencyCode(request.currencyCode() == null ? CurrencyCode.INR : request.currencyCode())
+                .taxable(taxable)
+                .taxRatePercent(taxRate)
+                .refundable(Boolean.TRUE.equals(request.refundable()))
+                .concessionAllowed(concessionAllowed)
+                .maximumConcessionPerYear(concessionLimit)
+                .lateFeeApplicable(request.lateFeeApplicable() == null || request.lateFeeApplicable())
+                .sortOrder(request.sortOrder() == null ? 0 : request.sortOrder())
+                .build();
+
+        //! Step 5 - save it
+        // TODO: insert fee head
+        FeeHead saved = feeHeads.save(head);
+        log.info("[createFeeHead] Done: fee head {} saved with id {}", headCode, saved.getId());
+
+        return FeeHeadResponse.fromFeeHead(saved,
+                "Fee head " + headCode + " is ready to use. Next, put it on a class's fee structure for the "
+                        + "year (#5) with the amount that class pays.");
+    }
+}

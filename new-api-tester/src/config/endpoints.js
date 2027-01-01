@@ -27281,6 +27281,107 @@ guardian was written, which only #1 can answer.`,
   ],
 };
 
+const GROUP_FINANCE_FEE_HEADS = {
+  id: "finance-fee-heads",
+  module: "Finance / Fee heads",
+  endpoints: [
+    {
+      id: "create-fee-head",
+      name: "Create Fee Head",
+      method: "POST",
+      path: "/schools/current/fee-heads",
+      status: 'live',
+      summary: "Add one thing the school charges for: code, name, category, how often, a starting amount, tax, refundable, discount allowed.",
+      schoolSurface: true,
+      docs: `**POST** \`/schools/current/fee-heads\` — finance endpoint #1.
+
+**A fee head** is one thing the school can charge for: Tuition, Transport, Exam fee, Library fine. A
+school sets them up once and uses them every year. It is only a setting: what a class really pays is
+decided on a fee structure (#5), and a bill keeps its own copy of the head's name and code, so
+changing a head later never changes an old bill.
+
+**The code** is the school's own key, unique in the school. It is trimmed and put in capitals, so
+\`tuition\` and \`TUITION\` are one code, and only letters, digits and underscores are allowed. Never
+rename it once bills use it.
+
+**Tax.** A taxable head needs its rate (\`taxRatePercent\`, 0 to 100). A head with \`taxable\` false
+keeps no rate: one sent is dropped, so the two never disagree. The same for discounts: with
+\`concessionAllowed\` false, any \`maximumConcessionPerYear\` sent is dropped.
+
+**Amounts** are kept to two decimal places; three or more are refused. The currency is INR unless
+\`currencyCode\` is sent.
+
+**Not accepted:** \`active\` (a new head starts switched on; #4 switches it off) and \`schoolId\` (from the
+sign-in). Both are ignored if sent.
+
+Gates 1 and 2 (the school is live and paying). No role check in phase 1: any active member of the
+school can do this.
+`,
+      bodyNotes: "Needs the idtoken cookie with the school open. headCode, name, category and frequency are required.",
+      requiredFields: ["headCode", "name", "category", "frequency"],
+      pathParams: [],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: true,
+      body: { headCode: "TUITION", name: "Tuition Fee", description: "Monthly teaching fee.", category: "TUITION", frequency: "MONTHLY", defaultAmount: 2500, sortOrder: 10 },
+      successStatus: 201,
+      successNote: "The fee head, with its id and version, and a nextStep pointing at the fee structure.",
+      responseFields: ["feeHeadDocsId", "headCode", "name", "description", "category", "frequency", "defaultAmount", "currencyCode", "taxable", "taxRatePercent", "refundable", "concessionAllowed", "maximumConcessionPerYear", "lateFeeApplicable", "sortOrder", "active", "version", "createdAt", "updatedAt", "nextStep"],
+      captures: [{ from: "feeHeadDocsId", into: "feeHeadDocsId" }],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "headCode or name blank; category or frequency missing; an amount below 0 or with more than two decimal places; taxRatePercent above 100; sortOrder below 0." },
+        { status: 400, code: "INVALID_VALUE", when: "category, frequency or currencyCode is not one of the allowed values. The message names the value." },
+        { status: 400, code: "FEE_HEAD_CODE_INVALID", when: "The code has something other than letters, digits and underscores, such as a space." },
+        { status: 400, code: "TAX_RATE_REQUIRED", when: "taxable is true and no taxRatePercent was sent." },
+        { status: 400, code: "TENANT_NOT_RESOLVED", when: "No idtoken, or the sign-in has no school open." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "The sign-in has ended." },
+        { status: 403, code: "MEMBERSHIP_NOT_ACTIVE", when: "The caller's access to this school was suspended or ended." },
+        { status: 403, code: "SCHOOL_NOT_ACTIVE", when: "Gate 1: the school is suspended or closed." },
+        { status: 409, code: "SUBSCRIPTION_NOT_USABLE", when: "Gate 2: the school is not paying." },
+        { status: 409, code: "FEE_HEAD_CODE_TAKEN", when: "This school already has that code, compared after trimming and upper-casing." },
+      ],
+      examples: [
+        { id: "01", name: "TUITION, EVERY MONTH", expect: "201 Created",
+          notes: `The ordinary case. OUT: defaultAmount 2500.00, currencyCode INR, taxable false,\n    refundable false, concessionAllowed true, lateFeeApplicable true, active true, version 0.`,
+          body: { headCode: "TUITION", name: "Tuition Fee", description: "Monthly teaching fee.", category: "TUITION", frequency: "MONTHLY", defaultAmount: 2500, sortOrder: 10 } },
+        { id: "02", name: "THE FOUR REQUIRED FIELDS ONLY", expect: "201 Created",
+          notes: `OUT: no defaultAmount key, INR, every flag at its default, sortOrder 0.`,
+          body: { headCode: "EXAM_FEE", name: "Exam Fee", category: "EXAMINATION", frequency: "QUARTERLY" } },
+        { id: "03", name: "A TAXABLE TRANSPORT FEE", expect: "201 Created",
+          notes: `OUT: taxable true, taxRatePercent 5.00.`,
+          body: { headCode: "TRANSPORT", name: "School Bus", category: "TRANSPORT", frequency: "MONTHLY", defaultAmount: 1200.5, taxable: true, taxRatePercent: 5 } },
+        { id: "04", name: "A FINE NOBODY GETS A DISCOUNT ON", expect: "201 Created",
+          notes: `concessionAllowed false, so the maximumConcessionPerYear sent is DROPPED.\n    OUT: no maximumConcessionPerYear key, refundable false, lateFeeApplicable false.`,
+          body: { headCode: "LIBRARY_LATE_FINE", name: "Library Late Return Fine", category: "FINE", frequency: "ON_DEMAND", defaultAmount: 10, concessionAllowed: false, maximumConcessionPerYear: 500, lateFeeApplicable: false } },
+        { id: "05", name: "A TAX RATE WITHOUT TAX", expect: "201 Created",
+          notes: `taxable left out means false, so the rate is DROPPED. OUT: taxable false, no taxRatePercent key.`,
+          body: { headCode: "ADMISSION", name: "Admission Fee", category: "ADMISSION", frequency: "ONE_TIME", defaultAmount: 5000, taxRatePercent: 18 } },
+        { id: "06", name: "ACTIVE AND schoolId IN THE BODY", expect: "201 Created",
+          notes: `IGNORED, not refused: neither is on the request. OUT: active true, this school's head.`,
+          body: { headCode: "HOSTEL", name: "Hostel Fee", category: "HOSTEL", frequency: "MONTHLY", active: false, schoolId: "000000000000000000000000" } },
+        { id: "07", name: "THE SAME CODE IN SMALL LETTERS", expect: "409 Conflict",
+          notes: `After 01. "  tuition " is tidied to TUITION first. OUT: { "code": "FEE_HEAD_CODE_TAKEN" }.`,
+          body: { headCode: "  tuition ", name: "Tuition Again", category: "TUITION", frequency: "MONTHLY" } },
+        { id: "08", name: "A CODE WITH A SPACE", expect: "400 Bad Request",
+          notes: `OUT: { "code": "FEE_HEAD_CODE_INVALID" }. Letters, digits and underscores only.`,
+          body: { headCode: "LIBRARY FINE", name: "Library Fine", category: "FINE", frequency: "ON_DEMAND" } },
+        { id: "09", name: "TAXABLE WITH NO RATE", expect: "400 Bad Request",
+          notes: `OUT: { "code": "TAX_RATE_REQUIRED" }.`,
+          body: { headCode: "CANTEEN", name: "Canteen", category: "MESS", frequency: "MONTHLY", taxable: true } },
+        { id: "10", name: "A NEGATIVE AMOUNT AND THREE DECIMAL PLACES", expect: "400 Bad Request",
+          notes: `OUT: VALIDATION_FAILED with fieldErrors naming defaultAmount and taxRatePercent.`,
+          body: { headCode: "LAB", name: "Lab Fee", category: "LABORATORY", frequency: "ANNUAL", defaultAmount: -1, taxable: true, taxRatePercent: 18.005 } },
+        { id: "11", name: "A CATEGORY THAT DOES NOT EXIST", expect: "400 Bad Request",
+          notes: `OUT: { "code": "INVALID_VALUE" } naming the value. The categories are fixed; a school makes a new head, not a new category.`,
+          body: { headCode: "SPORTS", name: "Sports", category: "SPORTS", frequency: "ANNUAL" } },
+        { id: "12", name: "NOTHING REQUIRED SENT", expect: "400 Bad Request",
+          notes: `OUT: VALIDATION_FAILED with fieldErrors naming headCode, name, category and frequency.`,
+          body: { description: "Just a note." } },
+      ],
+    },
+  ],
+};
+
 export const API_CATALOG = [
   GROUP_CORE_ACADEMIC_YEAR,
   GROUP_CORE_SCHOOL_PROFILE,
@@ -27305,6 +27406,7 @@ export const API_CATALOG = [
   GROUP_IDENTITY_SIGN_IN,
   GROUP_IDENTITY_PLATFORM_USERS,
   GROUP_IDENTITY_STAFF_ACCESS,
+  GROUP_FINANCE_FEE_HEADS,
 ];
 
 /** Flat list, handy for searching and for finding an endpoint by id from the history. */
