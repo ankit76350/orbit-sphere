@@ -8,6 +8,7 @@ import com.orbitastra.backend.models.academics.grading.enums.GradingScaleType;
 import com.orbitastra.backend.models.common.enums.CountryCode;
 import com.orbitastra.backend.models.common.enums.SchoolLocale;
 import com.orbitastra.backend.models.finance.enums.FeeCategory;
+import com.orbitastra.backend.models.finance.enums.FeeStructureStatus;
 
 /**
  * Teaches query parameters to accept the same spellings a request body does.
@@ -56,5 +57,11 @@ public class EnumQueryParamConfig {
     @Bean
     Converter<String, FeeCategory> feeCategoryQueryParamConverter() {
         return FeeCategory::fromValue;
+    }
+
+    /** {@code ?status=draft} and {@code =DRAFT} both work on finance #6. Added 2027-01-01. */
+    @Bean
+    Converter<String, FeeStructureStatus> feeStructureStatusQueryParamConverter() {
+        return FeeStructureStatus::fromValue;
     }
 }

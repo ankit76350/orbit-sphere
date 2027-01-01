@@ -3,6 +3,7 @@ package com.orbitastra.backend.controllers.finance;
 import java.net.URI;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -11,8 +12,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.orbitastra.backend.common.access.ActionGate;
 import com.orbitastra.backend.common.current.CurrentSchoolResolver;
+import com.orbitastra.backend.common.web.PageResponse;
 import com.orbitastra.backend.dto.finance.feestructure.request.FeeStructureCreateRequest;
+import com.orbitastra.backend.dto.finance.feestructure.request.FeeStructureSearchRequest;
 import com.orbitastra.backend.dto.finance.feestructure.response.FeeStructureResponse;
+import com.orbitastra.backend.dto.finance.feestructure.response.FeeStructureRowResponse;
 import com.orbitastra.backend.models.core.School;
 import com.orbitastra.backend.services.finance.FeeStructureService;
 
@@ -21,7 +25,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * What one class pays in one year, and when. Finance endpoints #5 to #11 of the plan in this
- * package's README; #5 is built.
+ * package's README; #5 and #6 are built.
  *
  * <p><b>School surface only.</b> The school comes from the sign-in ({@link CurrentSchoolResolver}),
  * never from the URL. <b>Under the year</b>: a structure is a year's, so the year is in the path.
@@ -64,5 +68,18 @@ public class FeeStructureController {
                 .created(URI.create("/schools/current/academic-years/" + year.trim() + "/fee-structures/"
                         + response.feeStructureDocsId()))
                 .body(response);
+    }
+
+    /**
+     * Endpoint #6 — the year's fee structures, by code then newest first, filtered by class, by
+     * status and by a word in the name or code. One page at a time.
+     *
+     * <p><b>No gate runs on a read</b>: a suspended or unpaid school can still see its own plans.
+     */
+    @GetMapping
+    public ResponseEntity<PageResponse<FeeStructureRowResponse>> listFeeStructures(@PathVariable String year,
+            FeeStructureSearchRequest request) {
+        School school = currentSchool.require();
+        return ResponseEntity.ok(feeStructureService.listFeeStructures(school, year, request));
     }
 }

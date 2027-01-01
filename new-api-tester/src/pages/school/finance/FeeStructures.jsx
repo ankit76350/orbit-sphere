@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { useApi, useApiState } from '../../../api/apiContext.js'
 import EndpointTag from '../../../components/EndpointTag.jsx'
-import { Badge, Button, Card, Field, Input, Modal, ModalAnswer } from '../../../components/ui/Kit.jsx'
+import { Badge, Button, Card, Empty, Field, Input, Modal, ModalAnswer } from '../../../components/ui/Kit.jsx'
 import Select from '../../../components/ui/Select.jsx'
 
 /**
- * School / Finance: what one class pays in one year, and when. Finance #5 makes a draft for THE
- * YEAR SELECTED IN THE NAVBAR; #6 to #11 are planned.
+ * School / Finance: what one class pays in one year, and when. Finance #6 lists the plans of THE
+ * YEAR SELECTED IN THE NAVBAR, by code with the newest of a code first, filtered by class, status
+ * and a word; #5 drafts one. #7 to #11 are planned.
  *
  * The fee heads and the classes of the year are read once so a line's head and the class can be
  * picked by name; the id is what gets sent. Nothing is disabled, so a code with a space, a part due
@@ -18,9 +19,10 @@ import Select from '../../../components/ui/Select.jsx'
 const FREQUENCIES = ['', 'ONE_TIME', 'MONTHLY', 'BI_MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'ANNUAL', 'ON_DEMAND']
 // '' means the box is left out, so the backend's own default is what gets tested.
 const YES_NO = ['', 'true', 'false']
+const STATUSES = ['', 'DRAFT', 'PENDING_APPROVAL', 'ACTIVE', 'SUPERSEDED', 'RETIRED']
+const SORTS = ['', 'structureCode', 'name', 'status', 'annualTotal,desc', 'effectiveFrom', 'createdAt,desc', 'updatedAt,desc']
 
 const PLANNED = [
-  ['#6', 'GET /academic-years/{year}/fee-structures', "The year's structures, newest version of each first."],
   ['#7', 'GET /academic-years/{year}/fee-structures/{feeStructureDocsId}', 'One structure, with bills made per part.'],
   ['#8', 'PATCH /academic-years/{year}/fee-structures/{feeStructureDocsId}', 'Edit a draft. Refused once switched on.'],
   ['#9', 'POST …/{feeStructureDocsId}/activate', 'Switch it on, so it can make bills. The parts must add up.'],
@@ -41,6 +43,40 @@ export default function FeeStructures() {
   const [lookupProblem, setLookupProblem] = useState(null)
   const [making, setMaking] = useState(false)
   const [saved, setSaved] = useState(null)
+
+  const [classFilter, setClassFilter] = useState('')
+  const [status, setStatus] = useState('')
+  //! Typed, then SENT. `search` is what the last request used; `typed` is what the box holds.
+  const [typed, setTyped] = useState('')
+  const [search, setSearch] = useState('')
+  const [sort, setSort] = useState('')
+  const [size, setSize] = useState('20')
+  const [page, setPage] = useState(0)
+  const [data, setData] = useState(null)
+  const [problem, setProblem] = useState(null)
+  const [loading, setLoading] = useState(false)
+
+  //! THE QUERY #6 IS SENT. An empty filter sends nothing at all.
+  const query = useMemo(() => {
+    const out = { page: String(page) }
+    if (size.trim()) out.size = size.trim()
+    if (classFilter) out.classDocsId = classFilter
+    if (status) out.status = status
+    if (search.trim()) out.search = search.trim()
+    if (sort) out.sort = sort
+    return out
+  }, [page, size, classFilter, status, search, sort])
+
+  const load = useCallback(async () => {
+    if (!actingSubdomain || !year) return
+    setLoading(true)
+    const answer = await call('list-fee-structures', { label: `Fee structures of ${year}`, pathParams: { year }, query })
+    setLoading(false)
+    if (answer.ok) { setData(answer.bodyJson); setProblem(null) } else { setData(null); setProblem(answer) }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [call, environment.id, actingSubdomain, year, query])
+
+  useEffect(() => { load() }, [load])
 
   //! The heads and classes are read once per year, only to fill the pickers.
   const loadLookups = useCallback(async () => {
@@ -66,6 +102,8 @@ export default function FeeStructures() {
         {/* The two reads that fill the pickers, so the page names everything it calls. */}
         <EndpointTag id="list-fee-heads" name="Fee heads" query={{ size: '100', active: 'true' }} />
         <EndpointTag id="list-school-classes" name="Classes" pathParams={{ year }} query={{ page: '0', size: '100' }} />
+        <EndpointTag id="list-fee-structures" name="Fee structures" pathParams={{ year }} query={query} />
+        <Button icon={RefreshCw} onClick={load} busy={loading}>Refresh</Button>
         <Button look="primary" icon={Plus} onClick={() => setMaking(true)}>Draft a fee structure</Button>
       </div>
 
@@ -75,7 +113,72 @@ export default function FeeStructures() {
         </Card>
       ) : null}
 
-      {making ? <AddFeeStructure year={year} heads={heads} classes={classes} onClose={() => setMaking(false)} onSaved={setSaved} /> : null}
+      {making ? <AddFeeStructure year={year} heads={heads} classes={classes} onClose={() => setMaking(false)} onSaved={(answer) => { setSaved(answer); load() }} /> : null}
+
+      <Card title="Filters" description="All optional. Empty sends nothing, so the backend's own defaults are what you see.">
+        <div className="field-grid">
+          <Field label="Class" hint="Empty returns every plan of the year, the ones for every class included.">
+            <Select label="filter-class" value={classFilter} options={[{ value: '', label: 'any' }, ...classes.map((c) => ({ value: c.schoolClassId, label: c.name }))]} onChange={(v) => { setPage(0); setClassFilter(v) }} />
+          </Field>
+          <Field label="Status" hint="Sent as typed in the list; the backend takes any case.">
+            <Select label="filter-status" value={status} options={STATUSES} onChange={(v) => { setPage(0); setStatus(v) }} />
+          </Field>
+          <Field label="Name or code contains" hint="Ignoring case.">
+            <div className="picker-pair">
+              <Input value={typed} placeholder="day" onChange={(e) => setTyped(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { setPage(0); setSearch(typed) } }} />
+              <Button icon={Search} onClick={() => { setPage(0); setSearch(typed) }}>Search</Button>
+            </div>
+          </Field>
+          <Field label="Sort" hint="Empty is code, then the newest of a code first. A field outside this list is 400 INVALID_SORT_FIELD: try it from the catalogue.">
+            <Select label="filter-sort" value={sort} options={SORTS} onChange={(v) => { setPage(0); setSort(v) }} />
+          </Field>
+          <Field label="Page size" hint="At most 100. 500 is 400 INVALID_PAGE_SIZE.">
+            <Input value={size} placeholder="20" onChange={(e) => { setPage(0); setSize(e.target.value) }} />
+          </Field>
+        </div>
+      </Card>
+
+      <Card title={data ? `${data.totalElements} fee structure${data.totalElements === 1 ? '' : 's'} in ${year}` : 'Fee structures'} description="Rows only: the lines and parts are on #7. The class name comes from the class list read for the pickers.">
+        {problem ? (
+          <>
+            <div className="resp-head"><span className="resp-status" data-ok="false">{problem.bodyJson?.code ?? problem.status}</span></div>
+            <pre className="resp-body">{problem.bodyJson?.fieldErrors ? JSON.stringify(problem.bodyJson.fieldErrors, null, 2) : (problem.bodyJson?.message ?? problem.bodyText)}</pre>
+          </>
+        ) : (data?.content ?? []).length === 0 && data ? (
+          <Empty title="No fee structures" description="Nothing matches. Draft one with the button above." />
+        ) : (
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr><th>Code</th><th>Name</th><th>Class</th><th>Status</th><th>Year's total</th><th>Lines</th><th>Parts</th><th>Bills between</th><th>Version</th></tr>
+              </thead>
+              <tbody>
+                {(data?.content ?? []).map((one) => (
+                  <tr key={one.feeStructureDocsId}>
+                    <td><b>{one.structureCode}</b><div className="mono muted">{one.feeStructureDocsId}</div></td>
+                    <td>{one.name}</td>
+                    <td>{one.classDocsId ? (classes.find((c) => c.schoolClassId === one.classDocsId)?.name ?? <span className="mono">{one.classDocsId}</span>) : <span className="muted">every class</span>}</td>
+                    <td><Badge tone={one.status === 'ACTIVE' ? 'good' : one.status === 'DRAFT' ? undefined : 'warn'}>{one.status}</Badge></td>
+                    <td>{one.currencyCode} {one.annualTotal}</td>
+                    <td className="mono">{one.lineCount}</td>
+                    <td className="mono">{one.installmentCount}</td>
+                    <td>{one.effectiveFrom} to {one.effectiveUntil}</td>
+                    <td className="mono">{one.version}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {data && data.totalPages > 1 ? (
+          <div className="toolbar">
+            <Button onClick={() => setPage(page - 1)}>Previous</Button>
+            <span className="muted">Page {data.page + 1} of {data.totalPages}</span>
+            <Button onClick={() => setPage(page + 1)}>Next</Button>
+          </div>
+        ) : null}
+      </Card>
 
       {saved ? <SavedFeeStructure saved={saved} /> : null}
 
@@ -188,10 +291,10 @@ function AddFeeStructure({ year, heads, classes, onClose, onSaved }) {
             <Input value={currencyCode} placeholder="INR" onChange={(e) => setCurrencyCode(e.target.value)} />
           </Field>
           <Field label="Bills from" hint="Empty means the year's first day. Outside the year is 400 EFFECTIVE_DATES_INVALID.">
-            <Input value={effectiveFrom} placeholder="2026-04-01" onChange={(e) => setEffectiveFrom(e.target.value)} />
+            <Input type="date" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
           </Field>
           <Field label="Bills until" hint="Empty means the year's last day.">
-            <Input value={effectiveUntil} placeholder="2027-03-31" onChange={(e) => setEffectiveUntil(e.target.value)} />
+            <Input type="date" value={effectiveUntil} onChange={(e) => setEffectiveUntil(e.target.value)} />
           </Field>
         </div>
 
@@ -228,8 +331,8 @@ function AddFeeStructure({ year, heads, classes, onClose, onSaved }) {
                 <tr key={i}>
                   <td className="mono">{i + 1}</td>
                   <td><Input value={p.label} onChange={(e) => setPart(i, 'label', e.target.value)} /></td>
-                  <td><Input value={p.dueDate} placeholder="2026-04-10" onChange={(e) => setPart(i, 'dueDate', e.target.value)} /></td>
-                  <td><Input value={p.invoiceDate} placeholder="2026-04-01" onChange={(e) => setPart(i, 'invoiceDate', e.target.value)} /></td>
+                  <td><Input type="date" value={p.dueDate} onChange={(e) => setPart(i, 'dueDate', e.target.value)} /></td>
+                  <td><Input type="date" value={p.invoiceDate} onChange={(e) => setPart(i, 'invoiceDate', e.target.value)} /></td>
                   <td><Input value={p.sharePercent} placeholder="25" onChange={(e) => setPart(i, 'sharePercent', e.target.value)} /></td>
                   <td><Input value={p.fixedAmount} placeholder="8500" onChange={(e) => setPart(i, 'fixedAmount', e.target.value)} /></td>
                   <td><Input value={p.graceDays} placeholder="7" onChange={(e) => setPart(i, 'graceDays', e.target.value)} /></td>

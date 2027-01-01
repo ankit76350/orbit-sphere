@@ -12,7 +12,7 @@ import com.orbitastra.backend.models.finance.config.FeeStructure;
  * <p>Every query carries {@code schoolId} and the year. A structure code is unique only inside
  * one school's year, so a lookup by code alone could find another school's plan, or last year's.
  */
-public interface FeeStructureRepository extends MongoRepository<FeeStructure, String> {
+public interface FeeStructureRepository extends MongoRepository<FeeStructure, String>, FeeStructureRepositoryCustom {
 
     /** Whether this school's year already uses a structure code. Asked before an insert. */
     boolean existsBySchoolIdAndAcademicYearAndStructureCode(String schoolId, String academicYear, String structureCode);

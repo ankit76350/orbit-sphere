@@ -1,6 +1,6 @@
 # controllers/finance — API plan
 
-**Plan written on 2026-12-30. Building started on 2027-01-01: #1 to #5 are built (the fee heads, and a fee structure draft); the rest are planned.** The
+**Plan written on 2026-12-30. Building started on 2027-01-01: #1 to #6 are built (the fee heads, a fee structure draft and the year's list); the rest are planned.** The
 field-by-field detail of each built endpoint is at the [end of this page](#what-every-api-touches-field-by-field).
 
 School fees: what a school charges, the bills it sends to each student, and the money it takes at the
@@ -97,7 +97,7 @@ All paths start with `/schools/current`. Anything unmarked does not exist yet.
 | # | Method and endpoint | What it is for | Collections |
 |---|---|---|---|
 | <a id="t5"></a>#5 — **built** | [`POST /academic-years/{year}/fee-structures`](#e5) | **Make a draft**: code, name, class (or every class), the lines (fee head and amount) and the parts (label, due date, share or fixed amount). | [`fee_structures`](../../models/finance/config/FeeStructure.java), reads [`fee_heads`](../../models/finance/config/FeeHead.java), [`school_classes`](../../models/academics/structure/SchoolClass.java), [`academic_terms`](../../models/academics/structure/AcademicTerm.java) |
-| <a id="t6"></a>#6 | `GET /academic-years/{year}/fee-structures?classDocsId=&status=` | **The year's structures**, newest version of each first. | [`fee_structures`](../../models/finance/config/FeeStructure.java) |
+| <a id="t6"></a>#6 — **built** | [`GET /academic-years/{year}/fee-structures?classDocsId=&status=&search=`](#e6) | **The year's structures**, by code, the newest of a code first. | [`fee_structures`](../../models/finance/config/FeeStructure.java) |
 | <a id="t7"></a>#7 | `GET /academic-years/{year}/fee-structures/{feeStructureDocsId}` | **One structure**, with each line's fee head name and how many bills it has made per part. | [`fee_structures`](../../models/finance/config/FeeStructure.java), [`fee_heads`](../../models/finance/config/FeeHead.java), [`fee_invoices`](../../models/finance/billing/FeeInvoice.java) |
 | <a id="t8"></a>#8 | `PATCH /academic-years/{year}/fee-structures/{feeStructureDocsId}` | **Edit a draft.** Lines and parts are sent whole and replace the old ones. Refused once it is switched on. | [`fee_structures`](../../models/finance/config/FeeStructure.java), reads [`fee_heads`](../../models/finance/config/FeeHead.java) |
 | <a id="t9"></a>#9 | `POST /academic-years/{year}/fee-structures/{feeStructureDocsId}/activate` | **Switch it on**, so it can make bills. Checks the parts add up to the year's total (shares to 100%, or fixed amounts to the total) and every fee head is still active. If it is a new version, the old one becomes `SUPERSEDED` in the same step. | [`fee_structures`](../../models/finance/config/FeeStructure.java), reads [`fee_heads`](../../models/finance/config/FeeHead.java) |
@@ -627,3 +627,81 @@ outside the year (400), parts out of date order (400), bills sent after they are
 term id (404), a body with no lines (400 VALIDATION_FAILED), bills until after the year's end (400
 EFFECTIVE_DATES_INVALID) and an amount with three decimal places (400 VALIDATION_FAILED). A real term on
 a part was not tried. There are no automated tests.
+
+<a id="e6"></a>
+**[#6](#t6) · `GET /schools/current/academic-years/{year}/fee-structures`** — built 2027-01-01
+
+- [`auth_sessions`](../../models/identity/AuthSession.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`schools`](../../models/core/School.java) — *reads*: the sign-in, the membership and the school
+- [`academic_years`](../../models/core/AcademicYear.java) — *reads*: that the year in the path exists
+- [`fee_structures`](../../models/finance/config/FeeStructure.java) — *reads*: one page of this school's plans for the year, filtered and ordered in the database
+
+### Request and response
+
+<table>
+<tr><th align="left">Request</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+Cookie:  idtoken=…
+Path:    {year}   such as 2026-2027
+
+GET /schools/current/academic-years/{year}/fee-structures
+      ?classDocsId=6b37…     // optional, one class
+      &status=DRAFT          // optional, FeeStructureStatus
+      &search=day            // optional, in the name or code
+      &page=0&size=20        // optional, size at most 100
+      &sort=name,desc        // optional, see below
+</pre></td>
+<td><pre>
+200 OK — PageResponse of FeeStructureRowResponse
+
+{
+  "content": [ {
+    "feeStructureDocsId": "6b37…",
+    "academicYear": "2026-2027",
+    "structureCode": "CLASS_5_DAY",
+    "name": "Class 5 day scholar fees",
+    "classDocsId": "6b37…",   // absent: every class
+    "status": "DRAFT",
+    "currencyCode": "INR",
+    "effectiveFrom": "2026-04-01",
+    "effectiveUntil": "2027-03-31",
+    "annualTotal": 34000.00,
+    "lineCount": 2,           // the lines and parts
+    "installmentCount": 4,    //   themselves are on #7
+    "version": 0,
+    "createdAt": "…", "updatedAt": "…"
+  } ],
+  "page": 0, "size": 20,
+  "totalElements": 3, "totalPages": 1
+}
+
+400 VALIDATION_FAILED     — fieldErrors.status for a
+                            status that does not exist
+                            (the sentence lists the five)
+400 INVALID_SORT_FIELD    — a sort field not in the list
+400 INVALID_PAGE_SIZE     — size above 100 or below 1
+404 ACADEMIC_YEAR_NOT_FOUND — no such year here
+</pre></td>
+</tr>
+</table>
+
+**Every query parameter**
+
+| Parameter | What it accepts, and what its absence means |
+|---|---|
+| `classDocsId` | One class, by id, as typed. Absent returns every plan of the year, the ones for every class included. An id that is not a class of the year matches nothing rather than answering 404, since the list is a filter, not a lookup. |
+| `status` | One of [FeeStructureStatus](../../models/finance/enums/FeeStructureStatus.java), any case: `DRAFT`, `PENDING_APPROVAL`, `ACTIVE`, `SUPERSEDED`, `RETIRED`. Absent returns all. Anything else → `400 VALIDATION_FAILED` with `fieldErrors.status` listing the five. |
+| `search` | Ignoring case, anywhere in the name or the code. Blank is absent. |
+| `page`, `size` | Page 0 first; size 20 unless given, at most 100. |
+| `sort` | `structureCode` (the default), `name`, `status`, `annualTotal`, `effectiveFrom`, `createdAt` or `updatedAt`, with `,desc` to reverse. |
+
+**The order is by code, and the newest of a code first** (`structureCode` then `createdAt` descending), so when #10 makes a new version of a plan it sits above the one it replaces. **The year must exist**: an unknown year is a 404, not an empty page, since "that year does not exist" and "that year has no plans" are different answers. **No gate runs**: a suspended or unpaid school can still see its own plans. The page shape is the same `PageResponse` every list in the backend answers.
+
+**Tests.** 13 cases were run on 2027-01-01 against a copy of the app on a scratch database (dropped
+afterwards; the real counts were the same before and after), with three drafts made by #5: the whole list
+in code order with the counts of lines and parts on each row, `?classDocsId=` for one class (two of the
+three), a class id of another year (an empty page), `?status=draft` in small letters (all three) and
+`?status=active` (none), `?search=day` matching a name and `?search=HOSTEL` a code, `?sort=annualTotal,desc`,
+`?size=2&page=1` (page 2 of 2), `?status=open` (400 VALIDATION_FAILED with `fieldErrors.status` listing
+the five), `?sort=price` (400 INVALID_SORT_FIELD listing the seven), an unknown year (404) and `?size=500`
+(400 INVALID_PAGE_SIZE). There are no automated tests.

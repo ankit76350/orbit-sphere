@@ -782,7 +782,7 @@ export const SURFACES = [
             id: 'fee-structures',
             readme: 'backend/src/main/java/com/orbitastra/backend/controllers/finance/README.md',
             label: 'Fee structures',
-            endpoints: 1,
+            endpoints: 2,
             group: 'Finance / Fee structures',
             screen: FeeStructures,
           },

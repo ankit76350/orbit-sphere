@@ -27747,6 +27747,84 @@ The code is tidied like a fee head's, unique in the year, and never changes. Gat
           pathParams: { year: "1999-2000" } },
       ],
     },
+    {
+      id: "list-fee-structures",
+      name: "List Fee Structures",
+      method: "GET",
+      path: "/schools/current/academic-years/{year}/fee-structures",
+      status: 'live',
+      summary: "The year's fee structures, by code and the newest of a code first, filtered by class, status and a word in the name or code. One page at a time.",
+      schoolSurface: true,
+      docs: `**GET** \`/schools/current/academic-years/{year}/fee-structures\` — finance endpoint #6.
+
+Rows only: each carries the plan, its status, the year's total and how many lines and parts it has.
+The lines and parts themselves are on #7.
+
+**Order**: by code, and the newest of a code first, unless \`sort\` says otherwise. **The year must
+exist**: an unknown year is 404, not an empty page. A \`classDocsId\` that is not a class of the year
+matches nothing. **No gate runs on a read.**
+`,
+      bodyNotes: "Needs the idtoken cookie with the school open. Every query parameter is optional.",
+      requiredFields: [],
+      pathParams: [
+        { name: "year", value: "{{academicYearName}}", description: "The academic year. Unknown is 404 ACADEMIC_YEAR_NOT_FOUND." },
+      ],
+      queryParams: [
+        { name: "classDocsId", value: "", description: "One class, by id. Absent returns every plan of the year." },
+        { name: "status", value: "", description: "One FeeStructureStatus, any case. Absent returns all." },
+        { name: "search", value: "", description: "In the name or code, ignoring case." },
+        { name: "page", value: "0", description: "First page is 0." },
+        { name: "size", value: "20", description: "At most 100." },
+        { name: "sort", value: "", description: "structureCode (default), name, status, annualTotal, effectiveFrom, createdAt, updatedAt; add ,desc to reverse." },
+      ],
+      headers: [],
+      bodyAllowed: false,
+      body: null,
+      successStatus: 200,
+      successNote: "A page of fee structure rows.",
+      responseFields: ["content", "page", "size", "totalElements", "totalPages"],
+      captures: [
+        { variable: "feeStructureDocsId", from: "content.0.feeStructureDocsId" },
+      ],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "status is not a FeeStructureStatus. fieldErrors names the parameter and lists the five." },
+        { status: 400, code: "INVALID_SORT_FIELD", when: "sort names a field that is not in the list." },
+        { status: 400, code: "INVALID_PAGE_SIZE", when: "size is above 100 or below 1." },
+        { status: 400, code: "TENANT_NOT_RESOLVED", when: "No idtoken, or the sign-in has no school open." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "The sign-in has ended." },
+        { status: 403, code: "MEMBERSHIP_NOT_ACTIVE", when: "The caller's access to this school was suspended or ended." },
+        { status: 404, code: "ACADEMIC_YEAR_NOT_FOUND", when: "No year of that name in this school." },
+      ],
+      examples: [
+        { id: "01", name: "EVERY PLAN OF THE YEAR", expect: "200 OK",
+          notes: `No filters. OUT: by code, the newest of a code first; each row with lineCount and installmentCount.`,
+          query: {} },
+        { id: "02", name: "ONE CLASS", expect: "200 OK",
+          notes: `?classDocsId=… OUT: only that class's plans; the plans for every class are not among them.`,
+          query: { classDocsId: "{{schoolClassId}}" } },
+        { id: "03", name: "ONLY THE DRAFTS, IN SMALL LETTERS", expect: "200 OK",
+          notes: `?status=draft. The query parameter takes the same spellings a body does.`,
+          query: { status: "draft" } },
+        { id: "04", name: "A WORD IN THE NAME OR CODE", expect: "200 OK",
+          notes: `?search=day finds "Class 5 day scholar fees" by its name and CLASS_5_DAY by its code.`,
+          query: { search: "day" } },
+        { id: "05", name: "BY THE YEAR'S TOTAL, BIGGEST FIRST", expect: "200 OK",
+          notes: `?sort=annualTotal,desc.`,
+          query: { sort: "annualTotal,desc" } },
+        { id: "06", name: "PAGE 2 OF SIZE 2", expect: "200 OK",
+          notes: `?size=2&page=1. OUT: page 1, totalPages 2 with three plans.`,
+          query: { size: "2", page: "1" } },
+        { id: "07", name: "A STATUS THAT DOES NOT EXIST", expect: "400 Bad Request",
+          notes: `?status=open. OUT: { "code": "VALIDATION_FAILED", "fieldErrors": { "status": "'open' is not a fee structure status. Use DRAFT, …" } }.`,
+          query: { status: "open" } },
+        { id: "08", name: "A SORT FIELD THAT DOES NOT EXIST", expect: "400 Bad Request",
+          notes: `?sort=price. OUT: { "code": "INVALID_SORT_FIELD" } listing the seven.`,
+          query: { sort: "price" } },
+        { id: "09", name: "AN UNKNOWN YEAR", expect: "404 Not Found",
+          notes: `Set the year path param to 1999-2000. OUT: { "code": "ACADEMIC_YEAR_NOT_FOUND" }, not an empty page.`,
+          query: {}, pathParams: { year: "1999-2000" } },
+      ],
+    },
   ],
 };
 

@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -12,13 +13,18 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import com.orbitastra.backend.common.error.exception.ApiException;
 import com.orbitastra.backend.common.text.TextHelper;
 import com.orbitastra.backend.common.time.Dates;
+import com.orbitastra.backend.common.web.PageResponse;
 import com.orbitastra.backend.dto.finance.feestructure.request.FeeStructureCreateRequest;
+import com.orbitastra.backend.dto.finance.feestructure.request.FeeStructureSearchRequest;
 import com.orbitastra.backend.dto.finance.feestructure.response.FeeStructureResponse;
+import com.orbitastra.backend.dto.finance.feestructure.response.FeeStructureRowResponse;
 import com.orbitastra.backend.models.academics.structure.AcademicTerm;
 import com.orbitastra.backend.models.academics.structure.SchoolClass;
 import com.orbitastra.backend.models.common.enums.CurrencyCode;
@@ -41,7 +47,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * What one class pays in one year, and when. Finance endpoints #5 to #11 of the plan in
- * {@code controllers/finance/README.md}; #5 is built.
+ * {@code controllers/finance/README.md}; #5 and #6 are built.
  *
  * <p>Only the endpoint methods live here. The small jobs around the database calls are in
  * {@link FeeStructureServiceUtils}.
@@ -57,6 +63,26 @@ public class FeeStructureService {
     private final SchoolClassRepository schoolClasses;
     private final AcademicTermRepository academicTerms;
     private final FeeStructureServiceUtils utils;
+
+    /** What the list (#6) may be sorted by: what is typed, in small letters, to the field's name. */
+    private static final Map<String, String> SORTABLE_FEE_STRUCTURE_FIELDS = new LinkedHashMap<>();
+
+    static {
+        SORTABLE_FEE_STRUCTURE_FIELDS.put("structurecode", "structureCode");
+        SORTABLE_FEE_STRUCTURE_FIELDS.put("name", "name");
+        SORTABLE_FEE_STRUCTURE_FIELDS.put("status", "status");
+        SORTABLE_FEE_STRUCTURE_FIELDS.put("annualtotal", "annualTotal");
+        SORTABLE_FEE_STRUCTURE_FIELDS.put("effectivefrom", "effectiveFrom");
+        SORTABLE_FEE_STRUCTURE_FIELDS.put("createdat", "createdAt");
+        SORTABLE_FEE_STRUCTURE_FIELDS.put("updatedat", "updatedAt");
+    }
+
+    /** The same set as a sentence, for the refusal to list. */
+    private static final String SORTABLE_FEE_STRUCTURE_FIELD_NAMES =
+            SORTABLE_FEE_STRUCTURE_FIELDS.values().stream().collect(Collectors.joining(", "));
+
+    /** The order unless one is asked for: by code, and the newest of a code first. */
+    private static final Sort FEE_STRUCTURE_ORDER = Sort.by(Sort.Order.asc("structureCode"), Sort.Order.desc("createdAt"));
 
     /**
      * Endpoint #5 — make a draft fee structure: code, name, class (or every class), the lines and
@@ -277,5 +303,41 @@ public class FeeStructureService {
                 "Draft " + structureCode + " saved for " + year + " with " + lines.size() + " line" + (lines.size() == 1 ? "" : "s")
                         + " and " + parts.size() + " part" + (parts.size() == 1 ? "" : "s") + ". " + addUp
                         + " Check it, then switch it on (#9) so it can make bills.");
+    }
+
+    /**
+     * Endpoint #6 — the year's fee structures, one page at a time, by code then newest first
+     * unless another order is asked for. Filtered by class, by status, and by a word in the name or
+     * code.
+     *
+     * <p>Rows only: the lines and parts are left to #7, and a count of each stands in for them.
+     *
+     * @param school the school open in the sign-in; no gate runs on a read
+     * @param yearName the academic year in the path
+     */
+    public PageResponse<FeeStructureRowResponse> listFeeStructures(School school, String yearName,
+            FeeStructureSearchRequest request) {
+
+        //! Step 1 - the paging and the order, checked before anything is read
+        Pageable pageable = PageResponse.pageableOf(request.page(), request.size(), request.sort(),
+                SORTABLE_FEE_STRUCTURE_FIELDS, SORTABLE_FEE_STRUCTURE_FIELD_NAMES, FEE_STRUCTURE_ORDER);
+
+        //! Step 2 - the year must exist: "that year does not exist" and "that year has no plans"
+        //! are different answers, and a school acting on the second would wait for plans that
+        //! can never appear.
+        String year = yearName == null ? "" : yearName.trim();
+        log.info("[listFeeStructures] Step 1: Reading academic year '{}' of school {}", year, school.getId());
+        // TODO: read academic year
+        if (!academicYears.existsBySchoolIdAndName(school.getId(), year)) {
+            throw ApiException.notFound("ACADEMIC_YEAR_NOT_FOUND",
+                    "No academic year called '" + year + "' in this school.");
+        }
+
+        //! Step 3 - one page, filtered and ordered in the database. No nextStep on a row: a read
+        //! changed nothing.
+        log.info("[listFeeStructures] Step 2: Reading fee structures of year '{}'", year);
+        // TODO: search fee structures
+        return PageResponse.from(feeStructures.search(school.getId(), year, request, pageable),
+                FeeStructureRowResponse::fromFeeStructure);
     }
 }

@@ -12895,6 +12895,77 @@
         "description": "Finance #5 — make a draft fee structure for the year in the address. Required: structureCode (letters, digits, underscores; unique in the year; never changes), name, lines (1 or more: feeHeadDocsId of a head switched on, amount each time the charge comes round, optional frequency / mandatory / concessionAllowed / remarks), installments (1 or more, in date order: label, dueDate inside the year, optional termDocsId / invoiceDate / graceDays / lateFeeAmount, and either sharePercent or fixedAmount, every part the same way). Optional: classDocsId (leave out for every class), currencyCode (INR), effectiveFrom / effectiveUntil (the year's). Whether the parts add up is checked by #9; the nextStep says now whether they do. Gates 1 and 2, no gate 4."
        },
        "response": []
+      },
+      {
+       "name": "List Fee Structures",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "const b = pm.response.json();",
+           "pm.test('a page of fee structures', () => pm.expect(b.content).to.be.an('array'));",
+           "pm.test('by code', () => { const k = b.content.map((r) => r.structureCode); for (let i = 1; i < k.length; i++) pm.expect(k[i] >= k[i-1]).to.eql(true); });",
+           "const first = b.content?.[0]; if (first) pm.collectionVariables.set('feeStructureDocsId', first.feeStructureDocsId);"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+         "raw": "{{baseUrl}}/schools/current/academic-years/{{academicYearName}}/fee-structures?page=0&size=20",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "schools",
+          "current",
+          "academic-years",
+          "{{academicYearName}}",
+          "fee-structures"
+         ],
+         "query": [
+          {
+           "key": "page",
+           "value": "0"
+          },
+          {
+           "key": "size",
+           "value": "20"
+          },
+          {
+           "key": "classDocsId",
+           "value": "{{schoolClassId}}",
+           "disabled": true,
+           "description": "One class, by id; absent returns every plan of the year"
+          },
+          {
+           "key": "status",
+           "value": "draft",
+           "disabled": true,
+           "description": "One FeeStructureStatus, any case"
+          },
+          {
+           "key": "search",
+           "value": "day",
+           "disabled": true,
+           "description": "In the name or code, ignoring case"
+          },
+          {
+           "key": "sort",
+           "value": "annualTotal,desc",
+           "disabled": true,
+           "description": "structureCode (default), name, status, annualTotal, effectiveFrom, createdAt, updatedAt"
+          }
+         ]
+        },
+        "description": "Finance #6 — the year's fee structures by code, the newest of a code first, one page at a time. Rows only: lineCount and installmentCount stand in for the lines and parts (#7). Optional: classDocsId, status (any case), search (name or code), page, size (max 100), sort. Turn a query row on to try it. 400 VALIDATION_FAILED (fieldErrors.status) for a status that does not exist; 400 INVALID_SORT_FIELD; 400 INVALID_PAGE_SIZE; 404 ACADEMIC_YEAR_NOT_FOUND for an unknown year (not an empty page). No gate runs on a read."
+       },
+       "response": []
       }
      ]
     }
