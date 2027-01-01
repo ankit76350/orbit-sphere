@@ -33,7 +33,7 @@ port_busy() {
 # open after the command ends, so an error can still be read.
 start_in_window() {
     local title="$1" folder="$2" command="$3"
-    local script="printf '\\\\033]0;${title}\\\\007'; cd '${folder}' && ${command}"
+    local script="printf '\\033]0;${title}\\007'; cd '${folder}' && ${command}"
     osascript - "$script" <<'APPLESCRIPT' >/dev/null
 on run argv
     tell application "Terminal"
