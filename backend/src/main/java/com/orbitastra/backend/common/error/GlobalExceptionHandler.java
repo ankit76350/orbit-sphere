@@ -27,6 +27,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 
 /**
@@ -229,6 +232,33 @@ public class GlobalExceptionHandler {
 
 
         //! who trigger this method: anything that throws ApiException
+        /**
+         * An address no API answers: a typo, or a value missing from the path. Spring's own answer
+         * is a bare "Not Found.", which says nothing about which of the two it was.
+         *
+         * <p><b>Two slashes together is the usual cause</b>: a screen built the address before a
+         * value such as the academic year was picked, so {@code /academic-years//terms} went out
+         * with an empty part. The message names the address and says so, since the fix is on the
+         * caller's side and a person reading the answer should not have to guess.
+         */
+        @ExceptionHandler(NoResourceFoundException.class)
+        public ResponseEntity<ApiError> onNoSuchApi(NoResourceFoundException exception, HttpServletRequest request) {
+                //! The address as it was sent. The exception's own copy has the double slash
+                //! folded away, so it is read from the request, where it is still there.
+                String path = request.getRequestURI();
+                String method = request.getMethod() + " ";
+                String message = "No API answers " + method + path + ".";
+                if (path.contains("//")) {
+                        message += " The address has an empty part (two slashes together), so a value is "
+                                        + "missing from it, such as the academic year or an id. Fill it in and "
+                                        + "send again.";
+                } else {
+                        message += " Check the address against the module's README.";
+                }
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                                .body(ApiError.createError("NO_SUCH_API", message));
+        }
+
         //! when the ApiException class/object created and thrown then @ExceptionHandler will call this method(onApiException) 
         //? one handler for 400 / 409 / 404 — the status rides on the exception itself,
         //? set by whichever ApiException factory raised it (badRequest / conflict / notFound)
