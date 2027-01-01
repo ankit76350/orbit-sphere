@@ -24,7 +24,9 @@ file there disagree, the file in `memory/` wins and this page needs fixing.
 
 Follow every file under `memory/backend/`: comment and log style, `DocsId` suffix for stored ids,
 `// TODO: read/insert/update` markers before database calls, DTO and repository folder layout,
-enums for closed sets, `version` required on writes, readable dates in messages.
+enums for closed sets, `version` required on writes, readable dates in messages. **A record's code
+(`headCode`, `structureCode`) is never edited**: the same value sent back is ignored, a different one is
+`400 …_CODE_FIXED`, and no edit box has a code field. Full rule: `memory/backend/code-writing-rules/model/a-code-is-never-edited.md`.
 
 ## Web app (`web/`)
 

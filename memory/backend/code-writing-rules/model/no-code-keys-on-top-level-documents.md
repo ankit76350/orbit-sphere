@@ -25,3 +25,6 @@ them. Other collections already store the document id.
   `componentName` (a paper's part, such as "Theory").
 - Older codes nobody has asked about (`departmentCode`, `leaveTypeCode`, `cycleCode`) stay. Ask the
   owner before removing one.
+- The finance codes (`headCode` on a fee head, `structureCode` on a fee structure) are the owner's
+  own choice in the finance plan of 2026-12-30: an accountant types and remembers them. They stay,
+  and they are never edited ([[a-code-is-never-edited]]).

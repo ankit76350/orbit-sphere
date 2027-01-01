@@ -25,6 +25,7 @@
 - [An academic year's name is never changed](backend/code-writing-rules/model/academic-year-name-is-never-changed.md) — the name ("2026-2027") is what other collections store, so it is read-only once made
 - [A section's key is `sectionNo`](backend/code-writing-rules/model/section-identifier-is-section-no.md) — never `sectionCode` or `sectionName`, anywhere
 - [No `…Code` keys on top-level documents](backend/code-writing-rules/model/no-code-keys-on-top-level-documents.md) — find a document by its DocsId with `name` unique in the year; rows inside a document keep their keys
+- [A code is never edited](backend/code-writing-rules/model/a-code-is-never-edited.md) — 2027-01-01: `headCode`, `structureCode` and the like are fixed once made; the same value sent back is ignored, a different one is `400 …_CODE_FIXED`, and the tester's edit box has no code box
 - [Never assume the weekly off day](backend/code-writing-rules/model/no-fixed-weekly-off-day.md) — non-working days come only from the academic year's holiday list
 - [READMEs link to other packages](backend/readme-links-to-other-packages.md) — a model or enum from another package is a clickable relative link; in diagrams, a linked table below
 - [MongoDB indexes are built on demand](backend/mongo-indexes-built-on-demand.md) — auto-index-creation stays OFF; build with `app.mongo.sync-indexes=true` once
