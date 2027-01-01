@@ -14,7 +14,7 @@ file there disagree, the file in `memory/` wins and this page needs fixing.
 
 ## Working rules
 
-- **Nothing leaves this machine.** No artifacts, no links, no uploads, no publishing, no pasting code into outside services. Keep every output on disk in the repo or the scratchpad.
+- **Nothing leaves this machine.** No artifacts, no links, no uploads, no publishing, no pasting code into outside services. Keep every output on disk in the repo or the scratchpad. Full rule: `memory/nothing-leaves-this-machine.md`.
 - **Never run `git commit`.** Stage the files and hand over a commit message. The message is one plain sentence, first person, lowercase, in the style of `git log`. No `Co-Authored-By`, no `Signed-off-by`, no trailer of any kind. Full rule: `memory/commits-are-made-by-a-person.md`.
 - **Build before handing over.** Backend compiles, `web/` builds, `new-api-tester/` builds if touched.
 - **Simple words everywhere.** Comments, logs, README prose, labels and hints are written for a non-technical reader. Follow `memory/backend/code-writing-rules/`.
@@ -42,7 +42,7 @@ enums for closed sets, `version` required on writes, readable dates in messages.
 
 ## When an API is put on a screen
 
-Do all of this in the same change, not later:
+Do all of this in the same change, not later (full rule: `memory/when-an-api-is-put-on-a-screen.md`):
 
 1. In the module README, mark the endpoint `**built** · **in web**` in its table row, `— built · in web` on its section heading, and update the legend's count sentence.
 2. In `backend/.../controllers/README.md`, add the number to the "marked **in web**" line.

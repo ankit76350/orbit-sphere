@@ -1,4 +1,6 @@
 - [Rules and decisions are written in `memory/`](where-rules-and-decisions-are-written.md) — every rule or decision goes in this repo folder, one file each, with a line here; never in an agent's private memory, so every colleague and their agent reads the same thing
+- [Nothing leaves this machine](nothing-leaves-this-machine.md) — no artifacts, links, uploads, publishing or pasting project code or data into an outside service; every output is a file on disk here
+- [When an API is put on a screen](when-an-api-is-put-on-a-screen.md) — the same change marks it **in web** in the module README (row, heading, legend count), the controllers README line and the web README screens table
 - [Commits are made by a person](commits-are-made-by-a-person.md) — an agent stages and hands over a one-sentence lowercase first-person message with no trailer of any kind; it never runs `git commit`
 - [Backend Foundation Review](backend-foundation-review.md) — 2026-07-18 review: critical gaps (committed DB creds, no auth, no tenant isolation) to fix before new modules
 - [Code Comment & Log Style](backend/code-writing-rules/code-comment-and-log-style.md) — write all comments and logs in simple, plain, beginner-friendly language; no jargon
