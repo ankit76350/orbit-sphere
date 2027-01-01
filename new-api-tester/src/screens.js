@@ -1,4 +1,4 @@
-import { Baby, Building2, CreditCard, GraduationCap, KeyRound, Package, Settings2, UserPlus, Users } from 'lucide-react'
+import { Baby, Building2, Coins, CreditCard, GraduationCap, KeyRound, Package, Settings2, UserPlus, Users } from 'lucide-react'
 import Catalogue from './pages/platform/plans/Catalogue.jsx'
 import PlanDetail from './pages/platform/plans/PlanDetail.jsx'
 import AllSubscriptions from './pages/platform/plans/AllSubscriptions.jsx'
@@ -52,6 +52,7 @@ import ReviewDetail from './pages/school/crm/ReviewDetail.jsx'
 import SignUp from './pages/global/identity/SignUp.jsx'
 import PlatformUsers from './pages/platform/identity/PlatformUsers.jsx'
 import StaffAccess from './pages/school/identity/StaffAccess.jsx'
+import FeeHeads from './pages/school/finance/FeeHeads.jsx'
 import { moduleSlug, screenPath, tabPath } from './paths.js'
 
 /**
@@ -755,6 +756,23 @@ export const SURFACES = [
             group: 'Student / Students',
             endpoints: 1,
             screen: Strength,
+          },
+        ],
+      },
+      {
+        // Money a parent pays the school: fee heads now, then fee structures, bills, payments and
+        // what is owed as the finance plan is built. #1 adds a fee head; #2 to #4 are planned.
+        id: 'finance',
+        label: 'Finance',
+        icon: Coins,
+        submodules: [
+          {
+            id: 'fee-heads',
+            readme: 'backend/src/main/java/com/orbitastra/backend/controllers/finance/README.md',
+            label: 'Fee heads',
+            endpoints: 1,
+            group: 'Finance / Fee heads',
+            screen: FeeHeads,
           },
         ],
       },

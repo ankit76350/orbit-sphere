@@ -189,6 +189,7 @@ src/pages/
   school/core/AcademicYearDetail.jsx   ← built: 15
   school/NoSchoolChosen.jsx            ← what the school surface shows with no tenant
   school/plans/Subscription.jsx        ← built: 2
+  school/finance/FeeHeads.jsx          ← finance #1 add a fee head; #2 to #4 planned
 ```
 
 **All 45 endpoints are reachable from a screen**, and `npm test` asserts it — an endpoint no
