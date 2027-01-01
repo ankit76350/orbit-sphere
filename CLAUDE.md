@@ -42,6 +42,11 @@ enums for closed sets, `version` required on writes, readable dates in messages.
 - **One section per collection.** When an endpoint returns data from more than one collection (the README's "reads:" list), the screen shows one section per collection, parent first, each titled in plain words. A table keeps one row per record and groups its columns in the same order. Applies to `web/` and `new-api-tester/`. Full rule: `memory/frontend/one-section-per-collection.md`.
 - **The signed-in person.** The platform area keeps `userAgent` and `ipAddress` on sessions. The platform needs the access key from `web/.env` (`VITE_PLATFORM_ACCESS_KEY`) and then platform sign-in.
 
+## API tester (`new-api-tester/`)
+
+- **Nothing is ever disabled**; show the condition as a hint. Full rule: `memory/api-tester/never-disable-a-control.md`.
+- **A write opens a split box** from a button: the input boxes on the left at 70%, the JSON they make on the right at 30% as you type, the answer in its place once sent. Full rule: `memory/api-tester/writes-open-a-split-box.md`.
+
 ## When an API is put on a screen
 
 Do all of this in the same change, not later (full rule: `memory/when-an-api-is-put-on-a-screen.md`):

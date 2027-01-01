@@ -118,6 +118,26 @@ function isEmptyBody(value) {
  * the pane, saying the body is empty — because "this request sends nothing" is itself worth
  * seeing, and a pane that vanished would read as a bug.
  */
+/**
+ * The answer, for the right-hand pane of a split modal once the request has been sent: the status
+ * (or the error code) on top, then the body. Pass it as `preview` in place of the request body.
+ */
+export function ModalAnswer({ result }) {
+  if (!result) return null
+  const shown = result.bodyJson?.fieldErrors ?? result.bodyJson ?? result.bodyText
+  return (
+    <>
+      <div className="resp-head">
+        <span className="resp-status" data-ok={result.ok ? 'true' : 'false'}>
+          {result.ok ? result.status : `${result.status} ${result.bodyJson?.code ?? ''}`}
+        </span>
+        {!result.ok && result.bodyJson?.message ? <span className="muted">{result.bodyJson.message}</span> : null}
+      </div>
+      <pre className="modal-json">{typeof shown === 'string' ? shown : JSON.stringify(shown, null, 2)}</pre>
+    </>
+  )
+}
+
 export function Modal({ open, onClose, title, description, endpoint, footer, preview,
   previewLabel, children }) {
   useEffect(() => {

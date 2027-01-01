@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { useApi, useApiState } from '../../../api/apiContext.js'
 import EndpointTag from '../../../components/EndpointTag.jsx'
-import { Badge, Button, Card, Field, Input } from '../../../components/ui/Kit.jsx'
+import { Badge, Button, Card, Field, Input, Modal, ModalAnswer } from '../../../components/ui/Kit.jsx'
 import Select from '../../../components/ui/Select.jsx'
 
 /**
@@ -39,6 +39,8 @@ export default function FeeStructures() {
   const [heads, setHeads] = useState([])
   const [classes, setClasses] = useState([])
   const [lookupProblem, setLookupProblem] = useState(null)
+  const [making, setMaking] = useState(false)
+  const [saved, setSaved] = useState(null)
 
   //! The heads and classes are read once per year, only to fill the pickers.
   const loadLookups = useCallback(async () => {
@@ -64,6 +66,7 @@ export default function FeeStructures() {
         {/* The two reads that fill the pickers, so the page names everything it calls. */}
         <EndpointTag id="list-fee-heads" name="Fee heads" query={{ size: '100', active: 'true' }} />
         <EndpointTag id="list-school-classes" name="Classes" pathParams={{ year }} query={{ page: '0', size: '100' }} />
+        <Button look="primary" icon={Plus} onClick={() => setMaking(true)}>Draft a fee structure</Button>
       </div>
 
       {lookupProblem ? (
@@ -72,7 +75,9 @@ export default function FeeStructures() {
         </Card>
       ) : null}
 
-      <AddFeeStructure year={year} heads={heads} classes={classes} />
+      {making ? <AddFeeStructure year={year} heads={heads} classes={classes} onClose={() => setMaking(false)} onSaved={(answer) => { setSaved(answer); setMaking(false) }} /> : null}
+
+      {saved ? <SavedFeeStructure saved={saved} /> : null}
 
       <Card title="Planned" description="The rest of the fee structure group, in the order the README builds them.">
         <div className="table-scroll">
@@ -92,7 +97,7 @@ export default function FeeStructures() {
 
 /* ------------------------------------------------------------ #5 make a draft */
 
-function AddFeeStructure({ year, heads, classes }) {
+function AddFeeStructure({ year, heads, classes, onClose, onSaved }) {
   const { call } = useApi()
   const [structureCode, setStructureCode] = useState('CLASS_5_DAY')
   const [name, setName] = useState('Class 5 day scholar fees')
@@ -152,15 +157,22 @@ function AddFeeStructure({ year, heads, classes }) {
 
   const headOptions = [{ value: '', label: 'pick a fee head' }, ...heads.map((h) => ({ value: h.feeHeadDocsId, label: `${h.headCode} · ${h.name}` }))]
   const classOptions = [{ value: '', label: 'every class in the year' }, ...classes.map((c) => ({ value: c.schoolClassId, label: c.name }))]
-  const saved = result?.ok ? result.bodyJson : null
 
+  //! A WRITE OPENS A SPLIT BOX: the boxes on the left, the JSON they make on the right, and the
+  //! answer in its place once sent. Done closes it and the page shows the draft.
   return (
-    <>
-      <Card
-        title="Make a draft"
-        description="The code is trimmed and upper-cased, unique in the year, and never changes. Lines say what is charged, each time the charge comes round; parts say when it is paid, in date order, every part by share or every part by fixed amount. Whether the parts add up is checked when it is switched on; the answer says now whether they do."
-        action={<EndpointTag id="create-fee-structure" name="Make" look="primary" pathParams={{ year }} />}
-      >
+    <Modal
+      open
+      onClose={onClose}
+      title="Draft a fee structure"
+      description="The code is trimmed and upper-cased, unique in the year, and never changes. Lines say what is charged, each time the charge comes round; parts say when it is paid, in date order, every part by share or every part by fixed amount. Whether the parts add up is checked when it is switched on; the answer says now whether they do."
+      endpoint={<EndpointTag id="create-fee-structure" name="Draft" look="primary" pathParams={{ year }} />}
+      previewLabel={result ? 'THE ANSWER' : 'WHAT WILL BE SENT'}
+      preview={result ? <ModalAnswer result={result} /> : body}
+      footer={result?.ok
+        ? <Button look="primary" onClick={() => onSaved(result.bodyJson)}>Done</Button>
+        : <Button look="primary" icon={Plus} onClick={send} busy={sending}>Draft it</Button>}
+    >
         <div className="field-grid">
           <Field label="Code" required hint="Letters, digits, underscores. A space is 400 FEE_STRUCTURE_CODE_INVALID; a code used in this year is 409 FEE_STRUCTURE_CODE_TAKEN.">
             <Input value={structureCode} placeholder="CLASS_5_DAY" onChange={(e) => setStructureCode(e.target.value)} />
@@ -230,19 +242,15 @@ function AddFeeStructure({ year, heads, classes }) {
         </div>
         <div className="toolbar">
           <Button icon={Plus} onClick={() => setParts([...parts, emptyPart(`Part ${parts.length + 1}`, '')])}>Add a part</Button>
-          <span className="toolbar-spacer" />
-          <Button look="primary" icon={Plus} onClick={send} busy={sending}>Make the draft</Button>
         </div>
+    </Modal>
+  )
+}
 
-        {result && !result.ok ? (
-          <div className="resp">
-            <div className="resp-head"><span className="resp-status" data-ok="false">{result.bodyJson?.code ?? result.status}</span></div>
-            <pre className="resp-body">{result.bodyJson?.fieldErrors ? JSON.stringify(result.bodyJson.fieldErrors, null, 2) : (result.bodyJson?.message ?? result.bodyText)}</pre>
-          </div>
-        ) : null}
-      </Card>
+/* ------------------------------------------------------------ the draft, one section per collection */
 
-      {saved ? (
+function SavedFeeStructure({ saved }) {
+  return (
         <>
           <Card title={`Saved: ${saved.structureCode}`} description={saved.nextStep}>
             <div className="table-scroll">
@@ -298,7 +306,5 @@ function AddFeeStructure({ year, heads, classes }) {
             </div>
           </Card>
         </>
-      ) : null}
-    </>
   )
 }

@@ -3,7 +3,7 @@ import { ChevronRight, Plus, RefreshCw, Search } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useApi, useApiState } from '../../../api/apiContext.js'
 import EndpointTag from '../../../components/EndpointTag.jsx'
-import { Badge, Button, Card, Empty, Field, Input } from '../../../components/ui/Kit.jsx'
+import { Badge, Button, Card, Empty, Field, Input, Modal, ModalAnswer } from '../../../components/ui/Kit.jsx'
 import Select from '../../../components/ui/Select.jsx'
 import { detailPath } from '../../../paths.js'
 
@@ -39,6 +39,7 @@ export default function FeeHeads() {
   const [data, setData] = useState(null)
   const [problem, setProblem] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [adding, setAdding] = useState(false)
 
   //! THE QUERY #2 IS SENT. An empty filter sends nothing at all, so the size box can be typed
   //! over to send 500 and see INVALID_PAGE_SIZE.
@@ -75,9 +76,10 @@ export default function FeeHeads() {
         <span className="toolbar-spacer" />
         <EndpointTag id="list-fee-heads" name="Fee heads" query={query} />
         <Button icon={RefreshCw} onClick={load} busy={loading}>Refresh</Button>
+        <Button look="primary" icon={Plus} onClick={() => setAdding(true)}>Add a fee head</Button>
       </div>
 
-      <AddFeeHead onAdded={load} />
+      {adding ? <AddFeeHead onClose={() => setAdding(false)} onAdded={() => { setAdding(false); load() }} /> : null}
 
       <Card title="Filters" description="All optional. Empty sends nothing, so the backend's own defaults are what you see.">
         <div className="field-grid">
@@ -158,7 +160,7 @@ export default function FeeHeads() {
 
 /* ------------------------------------------------------------ #1 add a fee head */
 
-function AddFeeHead({ onAdded }) {
+function AddFeeHead({ onClose, onAdded }) {
   const { call } = useApi()
   const [headCode, setHeadCode] = useState('TUITION')
   const [name, setName] = useState('Tuition Fee')
@@ -203,14 +205,22 @@ function AddFeeHead({ onAdded }) {
     const answer = await call('create-fee-head', { label: 'Add a fee head', body })
     setSending(false)
     setResult(answer)
-    if (answer.ok) onAdded(answer.bodyJson)
   }
 
+  //! A WRITE OPENS A SPLIT BOX: the boxes on the left, the JSON they make on the right, and the
+  //! answer in its place once sent.
   return (
-    <Card
+    <Modal
+      open
+      onClose={onClose}
       title="Add a fee head"
       description="The code is trimmed and upper-cased: letters, digits and underscores only, and free in the school. Amounts keep two decimal places. A head with no tax drops any rate sent; one with no discount drops any yearly limit sent."
-      action={<EndpointTag id="create-fee-head" name="Add" look="primary" />}
+      endpoint={<EndpointTag id="create-fee-head" name="Add" look="primary" />}
+      previewLabel={result ? 'THE ANSWER' : 'WHAT WILL BE SENT'}
+      preview={result ? <ModalAnswer result={result} /> : body}
+      footer={result?.ok
+        ? <Button look="primary" onClick={onAdded}>Done</Button>
+        : <Button look="primary" icon={Plus} onClick={send} busy={sending}>Add</Button>}
     >
       <div className="field-grid">
         <Field label="Code" required hint="Never renamed once a bill uses it. A space is 400 FEE_HEAD_CODE_INVALID; a code used here already is 409 FEE_HEAD_CODE_TAKEN.">
@@ -256,16 +266,6 @@ function AddFeeHead({ onAdded }) {
           <Input value={description} placeholder="Monthly teaching fee." onChange={(e) => setDescription(e.target.value)} />
         </Field>
       </div>
-      <div className="toolbar">
-        <span className="toolbar-spacer" />
-        <Button look="primary" icon={Plus} onClick={send} busy={sending}>Add</Button>
-      </div>
-      {result ? (
-        <div className="resp">
-          <div className="resp-head"><span className="resp-status" data-ok={result.ok ? 'true' : 'false'}>{result.ok ? `${result.status} ${result.bodyJson?.headCode}` : (result.bodyJson?.code ?? result.status)}</span></div>
-          <pre className="resp-body">{result.ok ? JSON.stringify(result.bodyJson, null, 2) : (result.bodyJson?.fieldErrors ? JSON.stringify(result.bodyJson.fieldErrors, null, 2) : (result.bodyJson?.message ?? result.bodyText))}</pre>
-        </div>
-      ) : null}
-    </Card>
+    </Modal>
   )
 }

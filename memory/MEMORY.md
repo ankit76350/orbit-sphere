@@ -32,6 +32,7 @@
 - [VS Code builds into `target/classes`](backend/working/vscode-builds-into-target-classes.md) — `NoClassDefFoundError` or "Unresolved compilation problems" after an IDE rebuild is not a code bug; how to fix it
 - [A test only touches the rows it made](backend/working/tests-only-touch-their-own-rows.md) — the dev database is shared; test on a scratch database, count before and after
 - [Never disable anything in the API tester](api-tester/never-disable-a-control.md) — every request in `new-api-tester` stays clickable so its refusal can be tested; show the condition instead
+- [A write opens a split box in the API tester](api-tester/writes-open-a-split-box.md) — 2027-01-01: every write in `new-api-tester` opens from a button into a box, input boxes left at 70%, the JSON they make right at 30% as you type, the answer in its place once sent
 - [Postman: one request per endpoint](postman/one-request-per-endpoint.md) — every test case is a numbered commented-out block; how to save the collection file without reformatting it
 - [How a student is created](product/student-creation-flow.md) — admit the child with guardians first, no class or year; placing them is a separate later step
 - [Notifications are designed last](product/notifications-designed-last.md) — fee reminders and every message wait for the one notification system; no module builds its own

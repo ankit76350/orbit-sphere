@@ -3,7 +3,7 @@ import { ArrowLeft, Pencil, RefreshCw } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useApi, useApiState } from '../../../api/apiContext.js'
 import EndpointTag from '../../../components/EndpointTag.jsx'
-import { Badge, Button, Card, Field, Input, Modal } from '../../../components/ui/Kit.jsx'
+import { Badge, Button, Card, Field, Input, Modal, ModalAnswer } from '../../../components/ui/Kit.jsx'
 import Select from '../../../components/ui/Select.jsx'
 import { screenPath } from '../../../paths.js'
 import { readableDateTime } from '../../../lib/dates.js'
@@ -152,7 +152,6 @@ function EditFeeHead({ id, head, onClose, onSaved }) {
     const answer = await call('update-fee-head', { label: 'Edit a fee head', pathParams: { feeHeadDocsId: id ?? '' }, body })
     setSending(false)
     setResult(answer)
-    if (answer.ok) onSaved(answer.bodyJson)
   }
 
   return (
@@ -162,9 +161,11 @@ function EditFeeHead({ id, head, onClose, onSaved }) {
       title="Edit the fee head"
       description={`Code ${head?.headCode ?? ""}: the code never changes; switch the head off and add a new one instead. Only a changed box is sent; an empty choice means leave it. Clear the description box to remove it.`}
       endpoint={<EndpointTag id="update-fee-head" name="Save" look="primary" pathParams={{ feeHeadDocsId: id }} />}
-      previewLabel="WHAT WILL BE SENT"
-      preview={body}
-      footer={<Button look="primary" onClick={send} busy={sending}>Save</Button>}
+      previewLabel={result ? 'THE ANSWER' : 'WHAT WILL BE SENT'}
+      preview={result ? <ModalAnswer result={result} /> : body}
+      footer={result?.ok
+        ? <Button look="primary" onClick={() => onSaved(result.bodyJson)}>Done</Button>
+        : <Button look="primary" onClick={send} busy={sending}>Save</Button>}
     >
       <div className="field-grid">
         <Field label="Name" hint="Blank is 400 FEE_HEAD_NAME_REQUIRED.">
@@ -213,12 +214,6 @@ function EditFeeHead({ id, head, onClose, onSaved }) {
           <Input value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
       </div>
-      {result ? (
-        <div className="resp">
-          <div className="resp-head"><span className="resp-status" data-ok={result.ok ? 'true' : 'false'}>{result.ok ? `${result.status} version ${result.bodyJson?.version}` : (result.bodyJson?.code ?? result.status)}</span></div>
-          <pre className="resp-body">{result.ok ? result.bodyJson?.nextStep : (result.bodyJson?.fieldErrors ? JSON.stringify(result.bodyJson.fieldErrors, null, 2) : (result.bodyJson?.message ?? result.bodyText))}</pre>
-        </div>
-      ) : null}
     </Modal>
   )
 }

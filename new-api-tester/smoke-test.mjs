@@ -613,9 +613,10 @@ const splitChecks = [
   ['Modal goes full-screen when it has a preview',
     kitSource.includes("data-split={preview === undefined ? 'false' : 'true'}")
       && kitSource.includes('className="modal-split"')],
-  ['and the split is two columns that scroll separately',
+  // 70 to the boxes, 30 to the JSON: memory/api-tester/writes-open-a-split-box.md.
+  ['and the split is two columns, the form 70 and the JSON 30, that scroll separately',
     css.includes(".modal[data-split='true']")
-      && /\.modal-split \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\)/.test(css)
+      && /\.modal-split \{[^}]*grid-template-columns: minmax\(0, 7fr\) minmax\(0, 3fr\)/.test(css)
       && /\.modal-split > \* \{[^}]*overflow-y: auto/.test(css)],
   // An empty body is information too: a pane that vanished would read as a bug.
   ['an empty body still shows, marked empty',
