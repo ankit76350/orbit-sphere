@@ -51,6 +51,43 @@ function notConfigured(prepared, environment) {
   };
 }
 
+/**
+ * The stand-in result for an address with a hole in it: a path part such as {year} that nothing
+ * filled, because the navbar has no academic year picked or a screen was opened before its id
+ * loaded. Sent as it is, the address would go out with two slashes together and the backend
+ * would answer 404 NO_SUCH_API about an address nobody meant to send. Shaped like a real
+ * answer, with a code and a message in the body, so every screen shows it in its own error card.
+ */
+function addressIncomplete(prepared, missing) {
+  const now = new Date().toISOString();
+  const names = missing.map((name) => `{${name}}`).join(' and ');
+  const hint = missing.includes('year')
+    ? 'In the navbar at the top, pick the School you signed in to, then the Year (its list fills once a school is picked), then try again.'
+    : 'Open the record from its list so the id is in the address, then try again.';
+  const message = `Nothing was sent. The address ${prepared.path} needs ${names}, and nothing filled it in. ${hint}`;
+  return {
+    ok: false,
+    request: prepared,
+    status: null,
+    statusText: null,
+    headers: {},
+    bodyText: JSON.stringify({ code: 'ADDRESS_INCOMPLETE', message }),
+    bodyJson: { code: 'ADDRESS_INCOMPLETE', message },
+    jsonParseError: null,
+    sizeBytes: 0,
+    durationMs: 0,
+    startedAtIso: now,
+    finishedAtIso: now,
+    timeoutMs: 0,
+    error: {
+      kind: 'address-incomplete',
+      title: `The address needs ${names}`,
+      message,
+      hint,
+    },
+  };
+}
+
 export default function ApiProvider({ children }) {
   const [environments] = useState(() => store.loadEnvironments());
   const [environmentId, setEnvironmentId] = useState(() => store.loadActiveEnvironmentId());
@@ -125,11 +162,19 @@ export default function ApiProvider({ children }) {
 
       const { endpoint, prepared } = buildCall(endpointId, withTenant, environment);
 
+      // A path part nothing filled in would go out as two slashes together. Say which part,
+      // rather than sending an address nobody meant and showing the backend's 404 for it.
+      const missing = endpoint.pathParams
+        .map((param) => param.name)
+        .filter((name) => String(withTenant.pathParams?.[name] ?? '').trim() === '');
+
       // An environment nobody has set up yet has no address. Say that, rather than letting the
       // browser fail to look up a host and report it as a network error.
-      const result = environment?.placeholder && !environment.baseUrl
-        ? notConfigured(prepared, environment)
-        : await sendRequest(prepared, { timeoutMs: store.loadTimeout() });
+      const result = missing.length
+        ? addressIncomplete(prepared, missing)
+        : environment?.placeholder && !environment.baseUrl
+          ? notConfigured(prepared, environment)
+          : await sendRequest(prepared, { timeoutMs: store.loadTimeout() });
 
       const entry = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
