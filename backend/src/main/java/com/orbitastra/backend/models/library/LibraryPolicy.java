@@ -10,8 +10,8 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
 
 import com.orbitastra.backend.models.base.SchoolBase;
 import com.orbitastra.backend.models.library.enums.BorrowerType;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.AllArgsConstructor;
@@ -95,9 +95,9 @@ public class LibraryPolicy extends SchoolBase {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal maximumFineAmount;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // How many days a returned copy is held for whoever is next in the queue before
     // the hold expires. Example: 3

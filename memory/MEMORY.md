@@ -1,8 +1,9 @@
+- [Rules and decisions are written in `memory/`](where-rules-and-decisions-are-written.md) — every rule or decision goes in this repo folder, one file each, with a line here; never in an agent's private memory, so every colleague and their agent reads the same thing
 - [Backend Foundation Review](backend-foundation-review.md) — 2026-07-18 review: critical gaps (committed DB creds, no auth, no tenant isolation) to fix before new modules
 - [Code Comment & Log Style](backend/code-writing-rules/code-comment-and-log-style.md) — write all comments and logs in simple, plain, beginner-friendly language; no jargon
 - [MongoDB Document ID Naming](backend/code-writing-rules/model/mongodb-document-id-naming.md) — fields that store another MongoDB document's ObjectId must use the `DocsId` suffix
 - [Database Call Markers & Two-Step Writes](backend/code-writing-rules/database-call-markers-and-two-step-writes.md) — mark every DB call with `// TODO: read/insert/update <thing>`; build the object and save it in two separate steps
-- [Backend Service Code Writing Rules](backend/code-writing-rules/service/folder-structure-and-call-rules.md) — each module gets main services + `utils/` + one `helper/` file; service → utils → helper, never chained between utils or between helpers
+- [Backend Service Code Writing Rules](backend/code-writing-rules/service/folder-structure-and-call-rules.md) — a service file holds only its endpoints; other methods go to `utils/`, database calls stay in the endpoint; service → utils → helper, never chained
 - [Backend Repository Code Writing Rules](backend/code-writing-rules/repositories/folder-structure.md) — repositories go module → document/table → files; never loose in the module folder
 - [Phone Number With Country Code](backend/code-writing-rules/dto/phone-number-with-country-code.md) — every phone is sent as `phoneCountryCode` "+91" + `phoneNumber`, stored joined "+91…"; use `common/text/PhoneNumbers`, never a module's own tidying
 - [Closed sets use the existing enums](backend/code-writing-rules/dto/closed-sets-use-the-existing-enums.md) — a field with a known finite set of values is typed `CountryCode` / `SchoolLocale` / `SchoolTimeZone` / `Gender`, on the MODEL as well as the DTO; never a String with a @Size
@@ -12,3 +13,20 @@
 - [Dates in API messages are always readable](backend/api/readable-dates-in-api-messages.md) — every date in a human-read message goes through `common/time/Dates.java`; response fields stay ISO-8601
 - [Dates on screen are always readable](frontend/readable-dates-on-screen.md) — the frontend shows dates as `Friday 8 October 2027 11:59 PM`, never a raw ISO instant; request bodies stay ISO-8601
 - [Modals in web are landscape](frontend/web-modal-shape.md) — every box in `web/` is wide: a form is `max-w-4xl` with its fields in one row of three, a one-field confirm `max-w-2xl`, a yes-or-no `max-w-lg` or smaller; never a narrow tall box
+- [Every school gets every feature](product/plans-give-every-feature-with-limits.md) — 2026-12-30: all modules for every school; the plan's feature list stays only to carry limits (students, SMS, storage); roles are the main permission check
+- [Roles and permissions](product/roles-and-permissions.md) — 2026-12-30: the six starting roles (School Admin, Principal, Teacher, Accountant, Front Office, Guardian) and what each may do, the rules for roles, and how the permission check will work (not built yet)
+- [Gates go in the controller](backend/code-writing-rules/controller/gates-go-in-the-controller.md) — `ActionGate` checks are called in the controller under `//! Gate N` banners, never in the service
+- [An academic year's name is never changed](backend/code-writing-rules/model/academic-year-name-is-never-changed.md) — the name ("2026-2027") is what other collections store, so it is read-only once made
+- [A section's key is `sectionNo`](backend/code-writing-rules/model/section-identifier-is-section-no.md) — never `sectionCode` or `sectionName`, anywhere
+- [No `…Code` keys on top-level documents](backend/code-writing-rules/model/no-code-keys-on-top-level-documents.md) — find a document by its DocsId with `name` unique in the year; rows inside a document keep their keys
+- [Never assume the weekly off day](backend/code-writing-rules/model/no-fixed-weekly-off-day.md) — non-working days come only from the academic year's holiday list
+- [READMEs link to other packages](backend/readme-links-to-other-packages.md) — a model or enum from another package is a clickable relative link; in diagrams, a linked table below
+- [MongoDB indexes are built on demand](backend/mongo-indexes-built-on-demand.md) — auto-index-creation stays OFF; build with `app.mongo.sync-indexes=true` once
+- [VS Code builds into `target/classes`](backend/working/vscode-builds-into-target-classes.md) — `NoClassDefFoundError` or "Unresolved compilation problems" after an IDE rebuild is not a code bug; how to fix it
+- [A test only touches the rows it made](backend/working/tests-only-touch-their-own-rows.md) — the dev database is shared; test on a scratch database, count before and after
+- [Never disable anything in the API tester](api-tester/never-disable-a-control.md) — every request in `new-api-tester` stays clickable so its refusal can be tested; show the condition instead
+- [Postman: one request per endpoint](postman/one-request-per-endpoint.md) — every test case is a numbered commented-out block; how to save the collection file without reformatting it
+- [How a student is created](product/student-creation-flow.md) — admit the child with guardians first, no class or year; placing them is a separate later step
+- [Notifications are designed last](product/notifications-designed-last.md) — fee reminders and every message wait for the one notification system; no module builds its own
+- [Phone numbers are not verified yet](product/phone-verification-later.md) — phone signs in but is never proved; add SMS verification before launch, not unasked
+- [Phase 1 plan](product/phase-1-plan.md) — build up to homework and student invoices with the web app and testing by end of January 2027, then deploy; until then any signed-in active member can do anything in their school, and permissions are decided just before deployment

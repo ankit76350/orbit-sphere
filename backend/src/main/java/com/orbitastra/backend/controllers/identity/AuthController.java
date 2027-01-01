@@ -58,8 +58,9 @@ public class AuthController {
      * <p>No Location header: there is no address to read an account by its id, only {@code /auth/me}.
      */
     @PostMapping("/sign-up")
-    public ResponseEntity<SignUpResponse> signUp(@Valid @RequestBody SignUpRequest request) {
-        SignUpResponse response = authService.signUp(request);
+    public ResponseEntity<SignUpResponse> signUp(@Valid @RequestBody SignUpRequest request,
+            HttpServletRequest httpRequest) {
+        SignUpResponse response = authService.signUp(request, httpRequest.getRemoteAddr());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

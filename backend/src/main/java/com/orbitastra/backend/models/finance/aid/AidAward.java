@@ -14,6 +14,7 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
 
 import com.orbitastra.backend.models.base.AcademicStudentSchoolBase;
 import com.orbitastra.backend.models.finance.enums.AidAwardStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -92,9 +93,9 @@ public class AidAward extends AcademicStudentSchoolBase {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal utilizedAmount = BigDecimal.ZERO;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // Fee heads this award may cover. Empty means every head the programme
     // allows.

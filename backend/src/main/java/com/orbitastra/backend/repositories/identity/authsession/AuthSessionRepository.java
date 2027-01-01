@@ -18,4 +18,7 @@ public interface AuthSessionRepository extends MongoRepository<AuthSession, Stri
 
     /** Every device an account is still signed in on. Uses the account_session_active_idx index. */
     List<AuthSession> findByUserAccountDocsIdAndActiveTrue(String userAccountDocsId);
+
+    /** The open sessions that have one membership open. Ended when that membership is suspended or ended (#16). */
+    List<AuthSession> findBySchoolMembershipDocsIdAndActiveTrue(String schoolMembershipDocsId);
 }

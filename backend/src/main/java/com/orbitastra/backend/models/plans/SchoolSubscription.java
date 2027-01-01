@@ -12,6 +12,7 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
 import com.orbitastra.backend.models.base.SchoolBase;
 import com.orbitastra.backend.models.plans.enums.BillingCycle;
 import com.orbitastra.backend.models.plans.enums.SubscriptionStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -142,9 +143,9 @@ public class SchoolSubscription extends SchoolBase {
         @Field(targetType = FieldType.DECIMAL128)
         private BigDecimal contractedPrice;
 
-        // Example: "INR"
-        @NotBlank
-        private String currencyCode;
+        // Which money this is in. Example: CurrencyCode.INR
+        @NotNull
+        private CurrencyCode currencyCode;
 
         /**
          * This school's student ceiling. Example: 2500

@@ -12,6 +12,7 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
 
 import com.orbitastra.backend.models.base.SchoolBase;
 import com.orbitastra.backend.models.payroll.enums.PayrollRunStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -119,9 +120,9 @@ public class PayrollRun extends SchoolBase {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal totalCostToSchool = BigDecimal.ZERO;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // Links to Staff.id for whoever ran the computation.
     // Example: "67aa15d9dc3f7d0044444444"

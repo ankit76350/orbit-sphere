@@ -54,20 +54,20 @@ public class RoleRepositoryImpl implements RoleRepositoryCustom {
             return 0;
         }
 
-        //! step 2 - build the query
-        Query query = school(schoolId);
+        //! step 2 - add each one only if its key is still free. One guarded push per role, so two
+        //! clicks on provisioning at the same moment can never add the same role twice. A push
+        //! rather than saving the document back, because a full save would put every existing
+        //! role's permissions back to whatever was read, and a school may have edited them.
+        int added = 0;
+        for (RoleDefinition role : roles) {
+            // TODO: write role (add one if the key is free)
+            if (addRoleIfAbsent(schoolId, role)) {
+                added++;
+            }
+        }
 
-        //! step 3 - build the update. A push rather than saving the document back, because a
-        //! full save would put every existing role's permissions back to whatever was read —
-        //! and a school may have edited them.
-        Update update = new Update().push("roles").each(roles.toArray());
-
-        //! step 4 - run it
-        // TODO: write roles (add the missing ones)
-        mongo.updateFirst(query, update, Role.class);
-
-        //! step 5 - report how many went in
-        return roles.size();
+        //! step 3 - report how many this call really added
+        return added;
     }
 
     @Override
@@ -85,10 +85,5 @@ public class RoleRepositoryImpl implements RoleRepositoryCustom {
 
         //! step 4 - false means no role of that key, or it was already in that state
         return modified > 0;
-    }
-
-    /** Builds the query for the school's one document. Runs nothing. */
-    private Query school(String schoolId) {
-        return new Query(Criteria.where("schoolId").is(schoolId));
     }
 }

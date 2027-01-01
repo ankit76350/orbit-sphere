@@ -11,6 +11,13 @@ Every collection here extends `SchoolBase` and must be queried with `schoolId`.
 Six of them extend `AcademicStudentSchoolBase` and additionally carry
 `academicYear` and `studentDocsId`.
 
+**The API plan** is [`controllers/finance`](../../controllers/finance/README.md) (written 2026-12-30,
+nothing built yet). Phase 1 uses five of these collections:
+[`fee_heads`](config/FeeHead.java), [`fee_structures`](config/FeeStructure.java),
+[`fee_invoices`](billing/FeeInvoice.java), [`fee_payments`](billing/FeePayment.java) and
+[`payment_allocations`](billing/PaymentAllocation.java). Discounts, scholarships, refunds, online
+payment and the wallet wait for later.
+
 ## Where these models came from
 
 This package was built from a set of design sketches that were **all deleted on 2026-08-21**,
@@ -80,7 +87,7 @@ supersedes `students` and `guardians`.
 
 ## config — fee configuration
 
-### FeeHead — `fee_heads`
+### FeeHead — [`fee_heads`](config/FeeHead.java)
 
 One thing the school can charge for. The reusable setting, not the charge.
 
@@ -101,7 +108,7 @@ total. How much of the limit is used is read back by adding up
 that are not void — there is no stored counter, so voiding or reversing an invoice
 puts the allowance back by itself.
 
-### FeeStructure — `fee_structures`
+### FeeStructure — [`fee_structures`](config/FeeStructure.java)
 
 The full set of charges one class pays in one year, plus the due dates.
 
@@ -117,7 +124,7 @@ The full set of charges one class pays in one year, plus the due dates.
 A mid-year fee change creates `structureVersion + 1` and marks the old version
 `SUPERSEDED`. Invoices already issued are never touched.
 
-### ConcessionPolicy / ConcessionRequest — `concession_policies`, `concession_requests`
+### ConcessionPolicy / ConcessionRequest — [`concession_policies`](config/ConcessionPolicy.java), [`concession_requests`](config/ConcessionRequest.java)
 
 The policy is the rule; the request grants it to one student. Nothing comes off a
 student's fees until a request is `APPROVED`, and the approver must not be the
@@ -164,7 +171,7 @@ one-off help as often as the month demands.
 
 ## billing — invoices, payments, refunds
 
-### FeeInvoice — `fee_invoices`
+### FeeInvoice — [`fee_invoices`](billing/FeeInvoice.java)
 
 One bill for one student for one installment or one-off charge.
 
@@ -186,7 +193,7 @@ Because `sourceType` exists, hostel, transport, mess, library and activity
 charges all bill through this one collection instead of each growing billing
 models of their own.
 
-### FeePayment — `fee_payments`
+### FeePayment — [`fee_payments`](billing/FeePayment.java)
 
 Money received, deliberately not tied to a single invoice.
 
@@ -199,7 +206,7 @@ Money received, deliberately not tied to a single invoice.
 | `gatewayProvider` + `gatewayPaymentReference` | Unique per provider where present. |
 | `settlementBatchDocsId` | Set once the gateway pays it out to the bank. |
 
-### PaymentAllocation — `payment_allocations`
+### PaymentAllocation — [`payment_allocations`](billing/PaymentAllocation.java)
 
 The record that joins money to bills, and the reason part payments and advance
 payments work at all.
@@ -212,7 +219,7 @@ payments work at all.
 
 Never edited, never deleted. Undoing one writes a second row and leaves both.
 
-### RefundTransaction — `refund_transactions`
+### RefundTransaction — [`refund_transactions`](billing/RefundTransaction.java)
 
 Money leaving the school — the highest-risk operation here, so it is always its
 own record with its own approval. `requestedByDocsId` and `approvedByDocsId`
@@ -221,7 +228,7 @@ never send back more than was received.
 
 ## wallet — money held for families
 
-### StoredValueAccount — `stored_value_accounts`
+### StoredValueAccount — [`stored_value_accounts`](wallet/StoredValueAccount.java)
 
 | Field | Meaning |
 |---|---|
@@ -233,7 +240,7 @@ never send back more than was received.
 Wallet money is a liability, not income. It becomes income only when used to pay
 an invoice.
 
-### StoredValueLedgerEntry — `stored_value_ledger_entries`
+### StoredValueLedgerEntry — [`stored_value_ledger_entries`](wallet/StoredValueLedgerEntry.java)
 
 Append-only. `sequenceNo` is unique per wallet with no gaps, `balanceAfter` is
 stored per entry so a statement line needs no running sum, and
@@ -245,7 +252,7 @@ disagree, the entries win.
 
 | Collection | Purpose |
 |---|---|
-| `bank_accounts` | Encrypted number, lookup hash, masked display — never plain text. |
+| [`bank_accounts`](banking/BankAccount.java) | Encrypted number, lookup hash, masked display — never plain text. |
 
 `BankAccount` is a plain record of the school's bank accounts. `FeePayment`,
 `RefundTransaction`, `PaymentGateway` and `SettlementBatch` point at it to say
@@ -279,25 +286,25 @@ Put them back when the books are built. The old versions are in git history.
 
 ## aid — scholarships and funded help
 
-`AidProgramme` differs from `ConcessionPolicy` in one way that matters: it has a
+[`AidProgramme`](aid/AidProgramme.java) ([`aid_programmes`](aid/AidProgramme.java)) differs from `ConcessionPolicy` in one way that matters: it has a
 fund. `budgetAmount`, `awardedAmount` and `utilizedAmount` stop the school
 promising more help than it set aside, which a plain discount rule cannot do.
 
-`AidApplication` keeps household finances in `encryptedHouseholdAssessment`
+[`AidApplication`](aid/AidApplication.java) ([`aid_applications`](aid/AidApplication.java)) keeps household finances in `encryptedHouseholdAssessment`
 rather than as plain fields, so fee-desk users working on invoices never see a
 family's income in a list or an export. Verification and decision are separate
 people.
 
-`AidAward` is what an invoice line points at. Suspending an award never rewrites
+[`AidAward`](aid/AidAward.java) ([`aid_awards`](aid/AidAward.java)) is what an invoice line points at. Suspending an award never rewrites
 bills that already used it.
 
 ## gateway — online collection
 
 | Collection | Purpose |
 |---|---|
-| `payment_gateways` | One provider connection per school; secrets held as vault key names only. |
-| `upi_mandates` | A parent's standing permission to debit, capped at `maximumDebitAmount`. |
-| `settlement_batches` | One gateway payout, explaining why 100000 collected arrives as 97876. |
+| [`payment_gateways`](gateway/PaymentGateway.java) | One provider connection per school; secrets held as vault key names only. |
+| [`upi_mandates`](gateway/UpiMandate.java) | A parent's standing permission to debit, capped at `maximumDebitAmount`. |
+| [`settlement_batches`](gateway/SettlementBatch.java) | One gateway payout, explaining why 100000 collected arrives as 97876. |
 
 No API key or webhook secret is ever stored in the database. `credentialVaultKey`
 and `webhookSecretVaultKey` hold only the names used to look them up.

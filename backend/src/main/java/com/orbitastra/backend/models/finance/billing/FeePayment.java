@@ -15,6 +15,7 @@ import com.orbitastra.backend.models.finance.enums.FeePaymentStatus;
 import com.orbitastra.backend.models.finance.enums.GatewayProvider;
 import com.orbitastra.backend.models.finance.enums.PayerType;
 import com.orbitastra.backend.models.common.enums.PaymentMode;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -127,9 +128,9 @@ public class FeePayment extends AcademicStudentSchoolBase {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal refundedAmount = BigDecimal.ZERO;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // How the money arrived. Example: PaymentMode.UPI
     @NotNull

@@ -8,6 +8,7 @@ import com.orbitastra.backend.models.plans.PlanDefinition;
 import com.orbitastra.backend.models.plans.SchoolSubscription;
 import com.orbitastra.backend.models.plans.enums.BillingCycle;
 import com.orbitastra.backend.models.plans.enums.SubscriptionStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 /**
  * The school's own billing screen. Endpoint #33.
@@ -44,7 +45,7 @@ public record MySubscriptionResponse(
 
         BillingCycle billingCycle,
         BigDecimal price,
-        String currencyCode,
+        CurrencyCode currencyCode,
 
         Instant currentPeriodStart,
         Instant currentPeriodEnd,

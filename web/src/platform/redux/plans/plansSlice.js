@@ -76,9 +76,18 @@ export const loadPlans = createAsyncThunk(
 // Which box a refusal belongs under, when the backend answers with a code rather than fieldErrors.
 const FIELD_OF_CODE = {
   PLAN_CODE_TAKEN: 'planCode', PLAN_CODE_INVALID: 'planCode', PLAN_CODE_REQUIRED: 'planCode',
-  CURRENCY_INVALID: 'currencyCode', PRICE_NEGATIVE: 'listPrice', PRICE_TOO_PRECISE: 'listPrice',
-  LIMIT_TOO_LOW: 'maxStudents', INVALID_SELLING_WINDOW: 'effectiveUntil', INVALID_VALUE: 'billingCycle',
+  PRICE_NEGATIVE: 'listPrice', PRICE_TOO_PRECISE: 'listPrice',
+  LIMIT_TOO_LOW: 'maxStudents', INVALID_SELLING_WINDOW: 'effectiveUntil',
   PLAN_NAME_REQUIRED: 'name',
+}
+
+// INVALID_VALUE is a wrong billing cycle or a wrong currency (a code that is not a real currency,
+// since 2026-12-30). The backend names the field in its message, so the box is picked from that.
+function fieldOfRefusal(refusal) {
+  if (refusal?.code === 'INVALID_VALUE') {
+    return /currencyCode/.test(refusal.message || '') ? 'currencyCode' : 'billingCycle'
+  }
+  return FIELD_OF_CODE[refusal?.code]
 }
 
 function firstMessagePerField(fieldErrors) {
@@ -281,7 +290,7 @@ const plansSlice = createSlice({
         const refusal = action.payload
         state.create.busy = false
         state.create.fieldErrors = firstMessagePerField(refusal?.fieldErrors)
-        const field = FIELD_OF_CODE[refusal?.code]
+        const field = fieldOfRefusal(refusal)
         if (field) {
           state.create.fieldErrors[field] = refusal.message
         } else {
@@ -310,7 +319,7 @@ const plansSlice = createSlice({
         const refusal = action.payload
         state.act.busy = false
         state.act.fieldErrors = firstMessagePerField(refusal?.fieldErrors)
-        const field = FIELD_OF_CODE[refusal?.code]
+        const field = fieldOfRefusal(refusal)
         if (field && action.type !== setFeatures.rejected.type) {
           state.act.fieldErrors[field] = refusal.message
         } else {

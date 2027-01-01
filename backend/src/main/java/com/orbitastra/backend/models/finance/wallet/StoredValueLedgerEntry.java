@@ -13,6 +13,7 @@ import com.orbitastra.backend.models.base.SchoolBase;
 import com.orbitastra.backend.models.finance.enums.LedgerEntryDirection;
 import com.orbitastra.backend.models.finance.enums.WalletEntryType;
 import com.orbitastra.backend.models.finance.enums.WalletReferenceType;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -104,9 +105,9 @@ public class StoredValueLedgerEntry extends SchoolBase {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal heldBalanceAfter = BigDecimal.ZERO;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // What kind of record caused this entry.
     // Example: WalletReferenceType.FEE_PAYMENT

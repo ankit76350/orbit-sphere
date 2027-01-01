@@ -469,7 +469,7 @@ description of running code rather than a plan.
 
 | Collection | Field | What #2 and #3 put there |
 |---|---|---|
-| [`roles`](../../models/identity/Role.java) | `roles[].roleKey` | **Three seeded**: `SCHOOL_ADMIN` (every module, school-wide), `TEACHER` (own classes only), `GUARDIAN` (own child only). #2 creates only what is missing, so running it twice adds nothing. #3 refuses to activate without `SCHOOL_ADMIN` → `409 SETUP_INCOMPLETE`. |
+| [`roles`](../../models/identity/Role.java) | `roles[].roleKey` | **Six seeded** (three until 2026-12-30): `SCHOOL_ADMIN` (everything), `PRINCIPAL` (sees everything, approves), `TEACHER` (own classes only), `ACCOUNTANT` (fees and payments, no approving), `FRONT_OFFICE` (admissions, students, the gate), `GUARDIAN` (own child only). What each may do: [roles and permissions](../../../../../../../../../memory/product/roles-and-permissions.md). #2 creates only what is missing, so running it twice adds nothing. #3 refuses to activate without `SCHOOL_ADMIN` → `409 SETUP_INCOMPLETE`. |
 | `roles` | `roles[].systemManaged` `roles[].active` | **`true`** on all three. `systemManaged` marks them as ours rather than the school's. |
 | [`number_sequences`](../../models/institution/NumberSequence.java) | `counters[].sequenceType` | **One array entry per value of [NumberSequenceType](../../models/institution/enums/NumberSequenceType.java) — 48 of them, in one document.** #3 counts the entries and refuses to activate if any is missing → `409 SETUP_INCOMPLETE`, because almost every business document takes its human-readable number from one and the failure would otherwise surface to whoever first tries to admit a student. |
 | `number_sequences` | `counters[]` `scopeKey` `nextValue` `paddingWidth` `resetPolicy` | **`"GLOBAL"`, `1`, `6`, `NEVER`** on every seeded entry. |
@@ -546,7 +546,7 @@ trial belongs to the subscription, where it has a plan and a period behind it).
 - [`number_sequences`](../../models/institution/NumberSequence.java) — *reads*: `counters` — which `sequenceType` values the school already has
 - [`number_sequences`](../../models/institution/NumberSequence.java) — *insert or updates*: the school's one document, with a `counters` entry per missing type — each carrying `sequenceType`, `scopeKey`, `nextValue`, `paddingWidth`, `resetPolicy`. An insert on the first run so the auditing hook fills in `createdAt`; a `$push` afterwards, because saving the document back would reset every counter the school is already using
 - [`roles`](../../models/identity/Role.java) — *reads*: `roles` — which `roleKey` values the school already has
-- [`roles`](../../models/identity/Role.java) — *insert or updates*: the school's one document, with a `roles` entry per missing default — each carrying `roleKey`, `name`, `description`, `permissions`, `systemManaged`, `active`, for `SCHOOL_ADMIN`, `TEACHER` and `GUARDIAN`. A `$push` when the document exists, so a school's edited permissions are never overwritten
+- [`roles`](../../models/identity/Role.java) — *insert or updates*: the school's one document, with a `roles` entry per missing default — each carrying `roleKey`, `name`, `description`, `permissions`, `systemManaged`, `active`, for the six starting roles: `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER`, `ACCOUNTANT`, `FRONT_OFFICE`, `GUARDIAN` (see [roles and permissions](../../../../../../../../../memory/product/roles-and-permissions.md)). One guarded `$push` per role, so a school's edited permissions are never overwritten and two calls at once never add a role twice. A school set up before 2026-12-30 had three; running this once adds the other three
 
 ### Request and response
 
@@ -571,9 +571,10 @@ school is in.
   "status": "PROVISIONING",
   "numberSequencesCreated": 48,
   "numberSequencesAlreadyPresent": 0,
-  "rolesCreated": 3,
+  "rolesCreated": 6,
   "rolesAlreadyPresent": 0,
-  "roleKeys": ["GUARDIAN", "SCHOOL_ADMIN", "TEACHER"],
+  "roleKeys": ["ACCOUNTANT", "FRONT_OFFICE", "GUARDIAN",
+               "PRINCIPAL", "SCHOOL_ADMIN", "TEACHER"],
   "readyToActivate": true,
   "nextStep": "Ready. Sell it a subscription and it goes live — see plans #13."
 }
@@ -584,7 +585,7 @@ Sent again, nothing is created twice:
   "numberSequencesCreated": 0,
   "numberSequencesAlreadyPresent": 48,
   "rolesCreated": 0,
-  "rolesAlreadyPresent": 3,
+  "rolesAlreadyPresent": 6,
   "readyToActivate": true
 }
 </pre></td>

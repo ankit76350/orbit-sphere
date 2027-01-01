@@ -24,10 +24,12 @@ import com.orbitastra.backend.common.time.Dates;
 import com.orbitastra.backend.common.web.PageResponse;
 import com.orbitastra.backend.dto.identity.staffaccess.request.InviteStaffRequest;
 import com.orbitastra.backend.dto.identity.staffaccess.request.MembershipSearchRequest;
+import com.orbitastra.backend.dto.identity.staffaccess.request.MembershipStatusRequest;
 import com.orbitastra.backend.dto.identity.staffaccess.response.InviteStaffResponse;
 import com.orbitastra.backend.dto.identity.staffaccess.response.MembershipRowResponse;
 import com.orbitastra.backend.models.core.School;
 import com.orbitastra.backend.models.identity.OneTimeCode;
+import com.orbitastra.backend.models.identity.AuthSession;
 import com.orbitastra.backend.models.identity.Role;
 import com.orbitastra.backend.models.identity.SchoolMembership;
 import com.orbitastra.backend.models.identity.UserAccount;
@@ -35,9 +37,11 @@ import com.orbitastra.backend.models.identity.embedded.RoleDefinition;
 import com.orbitastra.backend.models.identity.enums.MembershipStatus;
 import com.orbitastra.backend.models.identity.enums.OneTimeCodePurpose;
 import com.orbitastra.backend.models.identity.enums.PersonType;
+import com.orbitastra.backend.models.identity.enums.SessionEndReason;
 import com.orbitastra.backend.models.identity.enums.UserAccountStatus;
 import com.orbitastra.backend.models.people.staff.Staff;
 import com.orbitastra.backend.repositories.identity.RoleRepository;
+import com.orbitastra.backend.repositories.identity.authsession.AuthSessionRepository;
 import com.orbitastra.backend.repositories.identity.onetimecode.OneTimeCodeRepository;
 import com.orbitastra.backend.repositories.identity.schoolmembership.SchoolMembershipRepository;
 import com.orbitastra.backend.repositories.identity.useraccount.UserAccountRepository;
@@ -79,6 +83,7 @@ public class SchoolAccessService {
     private static final Sort MEMBERSHIP_ORDER = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
 
     private final UserAccountRepository accounts;
+    private final AuthSessionRepository sessions;
     private final SchoolMembershipRepository memberships;
     private final OneTimeCodeRepository codes;
     private final StaffRepository staff;
@@ -96,7 +101,8 @@ public class SchoolAccessService {
      *
      * <p>A 6-digit code that works for 7 days goes to their email. Somebody with no email and no other
      * school gets the code shown to the admin instead, once. Somebody already invited and not yet
-     * joined is sent a new code, and their roles are replaced.
+     * joined is sent a new code, and their roles are replaced. Somebody whose access was ended (#16)
+     * is invited back on the same row.
      *
      * <p>{@code @Transactional}: the login, the membership and the code are saved together. The email is
      * sent last.
@@ -137,17 +143,21 @@ public class SchoolAccessService {
         }
 
         //! Step 3 - have they been given a login here already? Waiting on an invite means send it
-        //! again; anything else means they already have one.
+        //! again. Ended (#16) means invite them back: the same row starts again as INVITED. Active or
+        //! suspended means they already have one.
         // TODO: read school membership
         SchoolMembership membership = memberships
                 .findBySchoolIdAndPersonTypeAndPersonDocsId(school.getId(), PersonType.STAFF, person.getId())
                 .orElse(null);
-        boolean sentAgain = membership != null;
-        if (sentAgain && membership.getStatus() != MembershipStatus.INVITED) {
+        boolean sentAgain = membership != null && membership.getStatus() == MembershipStatus.INVITED;
+        boolean invitedBack = membership != null && membership.getStatus() == MembershipStatus.ENDED;
+        if (membership != null && !sentAgain && !invitedBack) {
             throw ApiException.conflict("ALREADY_HAS_LOGIN",
                     person.getFullName() + " already has a login for this school, and it is "
-                            + membership.getStatus() + ". There is nothing to invite. Their roles and access "
-                            + "are changed from the list of people who can use the school.");
+                            + membership.getStatus() + ". There is nothing to invite."
+                            + (membership.getStatus() == MembershipStatus.SUSPENDED
+                                    ? " To let them back in, resume their access instead."
+                                    : " Their access is changed from the list of people who can use the school."));
         }
 
         //! Step 4 - the login the invite joins: the one already invited, or the one their email or
@@ -171,7 +181,7 @@ public class SchoolAccessService {
             staffPhone = null;
         }
         UserAccount account;
-        if (sentAgain) {
+        if (membership != null) {
             // TODO: read user account
             account = accounts.findById(membership.getUserAccountDocsId()).orElse(null);
         } else {
@@ -230,7 +240,7 @@ public class SchoolAccessService {
 
         //! Step 7 - not too many codes. Only a code sent again can be too soon.
         OneTimeCode codeRow = null;
-        if (sentAgain && account != null) {
+        if (membership != null && account != null) {
             // TODO: read one time code
             codeRow = codes.findByUserAccountDocsIdAndPurposeAndSchoolMembershipDocsId(
                     account.getId(), OneTimeCodePurpose.INVITE, membership.getId()).orElse(null);
@@ -256,6 +266,11 @@ public class SchoolAccessService {
                     .personDocsId(person.getId())
                     .status(MembershipStatus.INVITED)
                     .build();
+        }
+        if (invitedBack) {
+            membership.setStatus(MembershipStatus.INVITED);
+            membership.setJoinedAt(null);
+            membership.setStatusReason(null);
         }
         membership.setRoleKeys(roleKeys);
         membership.setStatusChangedByDocsId(admin.getId());
@@ -330,5 +345,129 @@ public class SchoolAccessService {
 
         log.info("[listMemberships] Step 2: {} of {} memberships", page.getNumberOfElements(), page.getTotalElements());
         return PageResponse.from(page, m -> accessUtils.toMembershipRow(m, accountsById.get(m.getUserAccountDocsId())));
+    }
+
+    /**
+     * Endpoint #16 — suspend, resume or end somebody's use of this school. Their other schools, and
+     * their login, are not touched.
+     *
+     * <p>Which moves are allowed: suspend an ACTIVE one; resume a SUSPENDED one; end an ACTIVE,
+     * SUSPENDED or INVITED one (ending an invite withdraws it, and its code stops working). Somebody
+     * ended can be invited back with #12.
+     *
+     * <p>Never on the school's account owner, and never on yourself. That also means the last active
+     * SCHOOL_ADMIN can never be taken away: the caller is one, and cannot remove themself.
+     *
+     * <p>Suspending or ending ends every sign-in that has this school open. An idtoken already given
+     * out still works until it runs out, at most 15 minutes, but it can no longer be refreshed.
+     *
+     * <p>{@code @Transactional}: the membership, the sessions and the code are saved together.
+     *
+     * @param school the school open in the sign-in; the controller's gate 5 has already checked the
+     *               caller is its admin
+     * @param admin  the admin doing it
+     * @param to     SUSPENDED, ACTIVE (resume) or ENDED; the controller picks it from the address
+     */
+    @Transactional
+    public MembershipRowResponse changeMembershipStatus(School school, UserAccount admin, String membershipDocsId,
+            MembershipStatus to, MembershipStatusRequest request) {
+
+        //! Step 1 - the membership, in this school only
+        log.info("[changeMembershipStatus] Step 1: Account {} is moving membership {} to {}", admin.getId(),
+                membershipDocsId, to);
+        // TODO: read school membership
+        SchoolMembership membership = memberships.findById(membershipDocsId)
+                .filter(m -> school.getId().equals(m.getSchoolId()))
+                .orElseThrow(() -> ApiException.notFound("MEMBERSHIP_NOT_FOUND",
+                        "Nobody with this membership id can use your school."));
+
+        //! Step 2 - the version the admin read must still be the latest
+        if (!request.version().equals(membership.getVersion())) {
+            throw ApiException.conflict("CONCURRENT_MODIFICATION",
+                    "Somebody changed this person's access since you loaded the list (version "
+                            + membership.getVersion() + ", you sent " + request.version() + "). Refresh the "
+                            + "list and try again.");
+        }
+
+        //! Step 3 - the move must make sense from where they are now
+        MembershipStatus from = membership.getStatus();
+        boolean allowed = switch (to) {
+            case SUSPENDED -> from == MembershipStatus.ACTIVE;
+            case ACTIVE -> from == MembershipStatus.SUSPENDED;
+            case ENDED -> from == MembershipStatus.ACTIVE || from == MembershipStatus.SUSPENDED
+                    || from == MembershipStatus.INVITED;
+            default -> false;
+        };
+        if (!allowed) {
+            String what = to == MembershipStatus.SUSPENDED ? "suspended" : to == MembershipStatus.ACTIVE ? "resumed" : "ended";
+            throw ApiException.conflict("STATUS_CHANGE_NOT_ALLOWED",
+                    "This access is " + from + ", so it cannot be " + what + ". "
+                            + (to == MembershipStatus.SUSPENDED ? "Only active access can be suspended."
+                                    : to == MembershipStatus.ACTIVE ? "Only suspended access can be resumed."
+                                            : "It has already ended. To let them back in, invite them again."));
+        }
+
+        //! Step 4 - suspend and end need a reason
+        String reason = request.reason() == null || request.reason().isBlank() ? null : request.reason().trim();
+        if (to != MembershipStatus.ACTIVE && reason == null) {
+            throw ApiException.badRequest("REASON_REQUIRED",
+                    "Say why, in a few words. It is kept with their access and shown in the list.");
+        }
+
+        //! Step 5 - the people who can never be suspended or ended: the account owner and yourself.
+        //! Together these also keep at least one active admin: the caller is one (gate 5), and the
+        //! caller can never be the one taken away, so no separate "last admin" check is needed.
+        if (to != MembershipStatus.ACTIVE) {
+            if (Boolean.TRUE.equals(membership.getAccountOwner())) {
+                throw ApiException.conflict("ACCOUNT_OWNER_PROTECTED",
+                        "This is the person who set up the school. Their access can never be suspended or "
+                                + "ended, or the school would have no owner.");
+            }
+            if (admin.getId().equals(membership.getUserAccountDocsId())) {
+                throw ApiException.conflict("OWN_ACCESS",
+                        "You cannot suspend or end your own access. Ask another school admin to do it.");
+            }
+        }
+
+        //! Step 6 - the new status, who changed it, when and why
+        membership.setStatus(to);
+        membership.setStatusChangedByDocsId(admin.getId());
+        membership.setStatusChangedAt(Instant.now());
+        membership.setStatusReason(reason);
+        // TODO: update school membership
+        SchoolMembership saved = memberships.save(membership);
+
+        //! Step 7 - suspended or ended: every sign-in with this school open ends now
+        int ended = 0;
+        if (to != MembershipStatus.ACTIVE) {
+            // TODO: read auth sessions
+            List<AuthSession> open = sessions.findBySchoolMembershipDocsIdAndActiveTrue(membership.getId());
+            for (AuthSession session : open) {
+                session.setActive(false);
+                session.setEndedAt(saved.getStatusChangedAt());
+                session.setEndReason(SessionEndReason.ACCOUNT_CLOSED);
+                session.setEndedByDocsId(admin.getId());
+            }
+            if (!open.isEmpty()) {
+                // TODO: update auth sessions
+                sessions.saveAll(open);
+            }
+            ended = open.size();
+        }
+
+        //! Step 8 - an invite that was withdrawn: its code stops working
+        if (from == MembershipStatus.INVITED) {
+            // TODO: read one time code
+            codes.findByUserAccountDocsIdAndPurposeAndSchoolMembershipDocsId(membership.getUserAccountDocsId(),
+                    OneTimeCodePurpose.INVITE, membership.getId())
+                    // TODO: delete one time code
+                    .ifPresent(codes::delete);
+        }
+
+        //! Step 9 - the row, as the list shows it
+        // TODO: read user account
+        UserAccount account = accounts.findById(saved.getUserAccountDocsId()).orElse(null);
+        log.info("[changeMembershipStatus] Done: membership {} is {}, {} sign-in(s) ended", saved.getId(), to, ended);
+        return accessUtils.toMembershipRow(saved, account);
     }
 }

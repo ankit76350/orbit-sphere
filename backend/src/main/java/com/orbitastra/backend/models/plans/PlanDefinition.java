@@ -15,6 +15,7 @@ import com.orbitastra.backend.models.base.AuditedDocument;
 import com.orbitastra.backend.models.plans.embedded.PlanFeature;
 import com.orbitastra.backend.models.plans.enums.BillingCycle;
 import com.orbitastra.backend.models.plans.enums.PlanStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -83,9 +84,9 @@ public class PlanDefinition extends AuditedDocument {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal listPrice;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // Example: 2000
     @NotNull

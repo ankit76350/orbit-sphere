@@ -11,6 +11,7 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
 
 import com.orbitastra.backend.models.base.AcademicStudentSchoolBase;
 import com.orbitastra.backend.models.hostel.enums.HostelAllocationStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -128,9 +129,9 @@ public class HostelAllocation extends AcademicStudentSchoolBase {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal securityDepositAmount;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // Links to FeeHead.id for the bed charge, normally FeeCategory.HOSTEL.
     // Example: "67ac1188dc3f7d0011aa22bb"

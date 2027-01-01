@@ -18,6 +18,7 @@ file there disagree, the file in `memory/` wins and this page needs fixing.
 - **Never run `git commit`.** Stage the files and hand over a commit message. The message is one plain sentence, first person, lowercase, in the style of `git log`. No `Co-Authored-By`, no `Signed-off-by`, no trailer of any kind.
 - **Build before handing over.** Backend compiles, `web/` builds, `new-api-tester/` builds if touched.
 - **Simple words everywhere.** Comments, logs, README prose, labels and hints are written for a non-technical reader. Follow `memory/backend/code-writing-rules/`.
+- **Every rule and decision goes in `memory/`, in the repo.** Never in an agent's own private memory (such as `~/.claude/...`), so every colleague and every colleague's agent reads the same thing. One file per rule, added to `memory/MEMORY.md` in the same change. Full rule: `memory/where-rules-and-decisions-are-written.md`.
 
 ## Backend
 

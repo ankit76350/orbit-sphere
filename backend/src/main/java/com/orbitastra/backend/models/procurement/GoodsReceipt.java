@@ -15,6 +15,7 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
 import com.orbitastra.backend.models.base.SchoolBase;
 import com.orbitastra.backend.models.procurement.embedded.GoodsReceiptLine;
 import com.orbitastra.backend.models.procurement.enums.GoodsReceiptStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -156,9 +157,9 @@ public class GoodsReceipt extends SchoolBase {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal acceptedValueAmount;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // Whether the stock has moved. Example: GoodsReceiptStatus.PARTIALLY_REJECTED
     @NotNull

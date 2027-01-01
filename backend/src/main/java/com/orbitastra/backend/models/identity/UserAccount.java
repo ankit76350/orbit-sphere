@@ -75,6 +75,12 @@ import lombok.experimental.SuperBuilder;
                 def = "{'normalizedPhone': 1}",
                 unique = true,
                 partialFilter = "{'normalizedPhone': {'$type': 'string'}}"),
+        // Sign-up (#1) counts the new accounts made from one computer in the last day. Only
+        // accounts made by sign-up have the address, so the rest stay out of this index.
+        @CompoundIndex(
+                name = "account_sign_up_ip",
+                def = "{'signUpIpAddress': 1, 'createdAt': 1}",
+                partialFilter = "{'signUpIpAddress': {'$type': 'string'}}"),
         // The platform users list (#20). Only platform users are in it, so it stays tiny.
         @CompoundIndex(
                 name = "account_platform_user",
@@ -185,4 +191,9 @@ public class UserAccount extends AuditedDocument {
     // The platform user who made this account a platform user, through #19. Null for the first one,
     // who was set by hand in the database. Example: "6765a1f0c2b3d4e5f6a7b8c9"
     private String platformUserAddedByDocsId;
+
+    // The internet address of the computer that made this account through sign-up (#1). Used only
+    // to stop one computer making a lot of accounts, which would use up the day's free emails.
+    // Null for accounts made by an invite or by a platform user. Example: "203.0.113.25"
+    private String signUpIpAddress;
 }

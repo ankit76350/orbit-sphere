@@ -15,6 +15,7 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
 import com.orbitastra.backend.models.base.SchoolBase;
 import com.orbitastra.backend.models.procurement.embedded.SupplierInvoiceLine;
 import com.orbitastra.backend.models.procurement.enums.SupplierInvoiceStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -192,9 +193,9 @@ public class SupplierInvoice extends SchoolBase {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal outstandingAmount;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // When the money has to reach the vendor, worked out from the bill date and the
     // order's payment terms, and stored because a payables list sorts on it.

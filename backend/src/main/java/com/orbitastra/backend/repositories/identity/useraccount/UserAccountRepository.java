@@ -1,5 +1,6 @@
 package com.orbitastra.backend.repositories.identity.useraccount;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,4 +24,7 @@ public interface UserAccountRepository extends MongoRepository<UserAccount, Stri
 
     /** Every platform user, the oldest first. */
     List<UserAccount> findByPlatformUserTrueOrderByPlatformUserSinceAsc();
+
+    /** Accounts made by sign-up from this internet address since this time. At most a handful. */
+    List<UserAccount> findBySignUpIpAddressAndCreatedAtAfter(String signUpIpAddress, Instant after);
 }

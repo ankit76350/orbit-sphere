@@ -11,6 +11,7 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
 
 import com.orbitastra.backend.models.base.AcademicStudentSchoolBase;
 import com.orbitastra.backend.models.transport.enums.TransportAllocationStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -94,9 +95,9 @@ public class TransportAllocation extends AcademicStudentSchoolBase {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal monthlyFareAmount;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // Links to FeeHead.id the transport charge is billed under. The fee run reads
     // this to put transport on the bill. Example: "67ac1188dc3f7d0011aa22bb"

@@ -2888,7 +2888,7 @@ safe to send when you do not know what state the school is in. That is the point
 
 | Case | Status | Code |
 |---|---|---|
-| Fresh school | \`200\` | — 48 sequences, 3 roles created |
+| Fresh school | \`200\` | — 48 sequences, 6 roles created |
 | Sent again | \`200\` | — 0 created, everything already present |
 | Partial repair | \`200\` | — only the gaps created |
 | Unknown id | \`404\` | \`SCHOOL_NOT_FOUND\` |
@@ -2931,8 +2931,8 @@ safe to send when you do not know what state the school is in. That is the point
           expect: "200 OK",
           notes: `Run "Create School" first — it saves {{schoolId}}.
     OUT: numberSequencesCreated: 47,  numberSequencesAlreadyPresent: 0
-         rolesCreated: 3,             rolesAlreadyPresent: 0
-         roleKeys: ["GUARDIAN","SCHOOL_ADMIN","TEACHER"]
+         rolesCreated: 6,             rolesAlreadyPresent: 0
+         roleKeys: ["ACCOUNTANT","FRONT_OFFICE","GUARDIAN","PRINCIPAL","SCHOOL_ADMIN","TEACHER"]
          readyToActivate: true`,
           body: null,
         },
@@ -2942,7 +2942,7 @@ safe to send when you do not know what state the school is in. That is the point
           expect: "200 OK",
           notes: `Same {{schoolId}}, no changes needed. Nothing is written.
     OUT: numberSequencesCreated: 0,  numberSequencesAlreadyPresent: 47
-         rolesCreated: 0,            rolesAlreadyPresent: 3
+         rolesCreated: 0,            rolesAlreadyPresent: 6
          readyToActivate: true
 
     Still 200, not 201. A call that created nothing because everything was
@@ -2959,10 +2959,14 @@ safe to send when you do not know what state the school is in. That is the point
       db.roles.deleteOne({schoolId: "<id>", roleKey: "TEACHER"})
 
     OUT: numberSequencesCreated: 1,  numberSequencesAlreadyPresent: 46
-         rolesCreated: 1,            rolesAlreadyPresent: 2
+         rolesCreated: 1,            rolesAlreadyPresent: 5
 
     It fills only the gaps. An existing role is skipped, never overwritten —
-    so a school that edited SCHOOL_ADMIN's permissions keeps them.`,
+    so a school that edited SCHOOL_ADMIN's permissions keeps them.
+
+    A school set up before 2026-12-30 has only three roles. Sending this once
+    adds PRINCIPAL, ACCOUNTANT and FRONT_OFFICE:
+    OUT: rolesCreated: 3,            rolesAlreadyPresent: 3`,
           body: null,
         },
         {
@@ -4085,7 +4089,7 @@ selling window that runs backwards, and a \`planCode\` that already exists.
         { status: 400, code: "MALFORMED_REQUEST", when: "A billing cycle that does not exist" },
         { status: 400, code: "VALIDATION_FAILED", when: "Nothing at all" },
         { status: 409, code: "PLAN_CODE_TAKEN", when: "A name that derives a code somebody has" },
-        { status: 409, code: "CURRENCY_INVALID", when: "A currency that does not exist" },
+        { status: 400, code: "INVALID_VALUE", when: "A currency that does not exist" },
         { status: 409, code: "PLAN_CODE_INVALID", when: "An explicit code that is not a code" },
       ],
       examples: [
@@ -4213,15 +4217,15 @@ selling window that runs backwards, and a \`planCode\` that already exists.
         {
           id: "07",
           name: "A CURRENCY THAT DOES NOT EXIST",
-          expect: "409 Conflict",
-          notes: `OUT: { "code": "CURRENCY_INVALID",
-           "message": "'RUP' is not an ISO 4217 currency code. Example:
-                       INR." }
-    Checked against the JDK's ISO 4217 list, not a hand-written one — for
-    the same reason time zones are. RUP and INS look plausible and do not
-    exist, and nobody notices until an invoice is issued in one.
-
-    409 rather than 400: the request is well formed and still refused.`,
+          expect: "400 Bad Request",
+          notes: `OUT: { "code": "INVALID_VALUE",
+           "message": "'RUP' is not an ISO 4217 currency code. Use a
+                       three-letter code such as INR. Sent as
+                       'currencyCode'." }
+    The currency is an enum (CurrencyCode) holding every ISO 4217 code,
+    so a code that does not exist is refused like any wrong enum value.
+    RUP and INS look real and are not. Since 2026-12-30; it was
+    409 CURRENCY_INVALID before.`,
           body: `{
   "planCode": "ODD3", "name": "Odd", "billingCycle": "MONTHLY",
   "listPrice": 1, "currencyCode": "RUP", "maxStudents": 10, "maxUsers": 5
@@ -4477,10 +4481,10 @@ or is the plan's identity.
         {
           id: "09",
           name: "A BAD PRICE, CURRENCY OR LIMIT",
-          expect: "400 / 409",
+          expect: "400",
           notes: `{ "listPrice": -1 }      -> 400 PRICE_NEGATIVE
     { "listPrice": 9.999 }   -> 400 PRICE_TOO_PRECISE
-    { "currencyCode": "RUP" }-> 409 CURRENCY_INVALID
+    { "currencyCode": "RUP" }-> 400 INVALID_VALUE
     { "maxUsers": 0 }        -> 400 LIMIT_TOO_LOW
     The same checks #1 makes, from the same validator — one set of rules,
     not two that drift.`,
@@ -18825,6 +18829,7 @@ makes a new code. Otherwise anybody could type somebody else's email and block t
         { status: 409, code: "LOGIN_TAKEN", when: "A finished account already uses that email or phone." },
         { status: 409, code: "CONCURRENT_MODIFICATION", when: "The same email was signed up twice at the same moment. One worked." },
         { status: 429, code: "CODE_REQUESTED_TOO_OFTEN", when: "Within a minute of the last code, or a sixth in an hour." },
+        { status: 429, code: "TOO_MANY_SIGN_UPS", when: "This computer made 5 new accounts in the last hour, or 20 today." },
       ],
       examples: [
         { id: "01", name: "FULL", expect: "201 Created",
@@ -19629,8 +19634,8 @@ password change ends it at once.
       captures: [],
       errors: [
         { status: 401, code: "NOT_SIGNED_IN", when: "No sign-in, or it has ended." },
-        { status: 400, code: "ID_TOKEN_INVALID", when: "The cookie was edited." },
-        { status: 400, code: "ID_TOKEN_EXPIRED", when: "The cookie is older than 15 minutes." },
+        { status: 401, code: "ID_TOKEN_INVALID", when: "The cookie was edited." },
+        { status: 401, code: "ID_TOKEN_EXPIRED", when: "The cookie is older than 15 minutes." },
         { status: 403, code: "ACCOUNT_NOT_ACTIVE", when: "The login was turned off." },
       ],
       examples: [
@@ -19641,10 +19646,10 @@ password change ends it at once.
         { id: "02", name: "NO COOKIE", expect: "401 NOT_SIGNED_IN",
           notes: `Clear the idtoken cookie, or never sign in.`,
           body: null },
-        { id: "03", name: "AN EDITED COOKIE", expect: "400 ID_TOKEN_INVALID",
+        { id: "03", name: "AN EDITED COOKIE", expect: "401 ID_TOKEN_INVALID",
           notes: `Change one letter of the idtoken cookie.`,
           body: null },
-        { id: "04", name: "AN EXPIRED COOKIE", expect: "400 ID_TOKEN_EXPIRED",
+        { id: "04", name: "AN EXPIRED COOKIE", expect: "401 ID_TOKEN_EXPIRED",
           notes: `Wait 15 minutes after Verify Email.`,
           body: null },
         { id: "05", name: "SIGNED OUT, RAN OUT, OR PASSWORD CHANGED", expect: "401 NOT_SIGNED_IN",
@@ -20145,6 +20150,129 @@ status. The newest come first. Not sortable by name: the name is on the login, i
         { status: 400, code: "INVALID_SORT_FIELD", when: "sort on a field not in the list, such as fullName." },
         { status: 401, code: "NOT_SIGNED_IN", when: "The sign-in has ended, even if the idtoken has minutes left." },
         { status: 403, code: "NOT_ALLOWED", when: "Signed in, but not an active SCHOOL_ADMIN of this school." },
+      ],
+      examples: [],
+    },
+    {
+      id: "suspend-membership",
+      name: "Suspend Membership",
+      method: "POST",
+      path: "/schools/current/memberships/{membershipId}/suspend",
+      status: 'live',
+      summary: "Stop somebody using this school for now. Their sign-ins with this school open end.",
+      schoolSurface: true,
+      docs: `**POST** \`/schools/current/memberships/{membershipId}/suspend\` — endpoint #16 of the identity plan.
+
+**Suspend.** Only ACTIVE access. Every sign-in with this school open ends at once (an idtoken already given out works until it runs out, at most 15 minutes, and cannot be refreshed). Sign-in no longer opens this school for them. A reason is required.
+
+Only a SCHOOL_ADMIN. Never the person who set up the school, and never yourself. The \`version\` comes from
+List Memberships. The answer is the row, as List Memberships shows it.
+`,
+      bodyNotes: "Needs the idtoken cookie of a school admin. version from List Memberships.",
+      requiredFields: ["reason", "version"],
+      pathParams: [
+        { name: "membershipId", value: "{{schoolMembershipDocsId}}", description: "The schoolMembershipDocsId, from List Memberships." },
+      ],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: true,
+      body: { reason: "On leave until March.", version: 1 },
+      successStatus: 200,
+      successNote: "The row, as List Memberships shows it, with the new status.",
+      responseFields: ["schoolMembershipDocsId", "status", "statusReason", "statusChangedAt", "version", "fullName"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "version is missing, or reason is over 500 characters." },
+        { status: 400, code: "REASON_REQUIRED", when: "Suspend or end with no reason." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "The sign-in has ended." },
+        { status: 403, code: "NOT_ALLOWED", when: "Not an active SCHOOL_ADMIN of this school." },
+        { status: 404, code: "MEMBERSHIP_NOT_FOUND", when: "No membership with this id in this school." },
+        { status: 409, code: "CONCURRENT_MODIFICATION", when: "The version is not the latest: refresh the list." },
+        { status: 409, code: "STATUS_CHANGE_NOT_ALLOWED", when: "A move that makes no sense from where they are, such as resuming somebody ENDED." },
+        { status: 409, code: "ACCOUNT_OWNER_PROTECTED", when: "Suspend or end the person who set up the school." },
+        { status: 409, code: "OWN_ACCESS", when: "Suspend or end your own access." },
+      ],
+      examples: [],
+    },
+    {
+      id: "resume-membership",
+      name: "Resume Membership",
+      method: "POST",
+      path: "/schools/current/memberships/{membershipId}/resume",
+      status: 'live',
+      summary: "Let a suspended person use this school again.",
+      schoolSurface: true,
+      docs: `**POST** \`/schools/current/memberships/{membershipId}/resume\` — endpoint #16 of the identity plan.
+
+**Resume.** Only SUSPENDED access. They sign in again to open the school. The reason is optional.
+
+Only a SCHOOL_ADMIN. Never the person who set up the school, and never yourself. The \`version\` comes from
+List Memberships. The answer is the row, as List Memberships shows it.
+`,
+      bodyNotes: "Needs the idtoken cookie of a school admin. version from List Memberships.",
+      requiredFields: ["version"],
+      pathParams: [
+        { name: "membershipId", value: "{{schoolMembershipDocsId}}", description: "The schoolMembershipDocsId, from List Memberships." },
+      ],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: true,
+      body: { version: 2 },
+      successStatus: 200,
+      successNote: "The row, as List Memberships shows it, with the new status.",
+      responseFields: ["schoolMembershipDocsId", "status", "statusReason", "statusChangedAt", "version", "fullName"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "version is missing, or reason is over 500 characters." },
+        { status: 400, code: "REASON_REQUIRED", when: "Suspend or end with no reason." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "The sign-in has ended." },
+        { status: 403, code: "NOT_ALLOWED", when: "Not an active SCHOOL_ADMIN of this school." },
+        { status: 404, code: "MEMBERSHIP_NOT_FOUND", when: "No membership with this id in this school." },
+        { status: 409, code: "CONCURRENT_MODIFICATION", when: "The version is not the latest: refresh the list." },
+        { status: 409, code: "STATUS_CHANGE_NOT_ALLOWED", when: "A move that makes no sense from where they are, such as resuming somebody ENDED." },
+        { status: 409, code: "ACCOUNT_OWNER_PROTECTED", when: "Suspend or end the person who set up the school." },
+        { status: 409, code: "OWN_ACCESS", when: "Suspend or end your own access." },
+      ],
+      examples: [],
+    },
+    {
+      id: "end-membership",
+      name: "End Membership",
+      method: "POST",
+      path: "/schools/current/memberships/{membershipId}/end",
+      status: 'live',
+      summary: "Finish somebody's use of this school, or withdraw an invite.",
+      schoolSurface: true,
+      docs: `**POST** \`/schools/current/memberships/{membershipId}/end\` — endpoint #16 of the identity plan.
+
+**End.** ACTIVE, SUSPENDED or INVITED access. Their sign-ins with this school open end; an invite's code stops working. Ended is final here: to let them back in, Invite Staff again, which reuses the same row. A reason is required.
+
+Only a SCHOOL_ADMIN. Never the person who set up the school, and never yourself. The \`version\` comes from
+List Memberships. The answer is the row, as List Memberships shows it.
+`,
+      bodyNotes: "Needs the idtoken cookie of a school admin. version from List Memberships.",
+      requiredFields: ["reason", "version"],
+      pathParams: [
+        { name: "membershipId", value: "{{schoolMembershipDocsId}}", description: "The schoolMembershipDocsId, from List Memberships." },
+      ],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: true,
+      body: { reason: "On leave until March.", version: 1 },
+      successStatus: 200,
+      successNote: "The row, as List Memberships shows it, with the new status.",
+      responseFields: ["schoolMembershipDocsId", "status", "statusReason", "statusChangedAt", "version", "fullName"],
+      captures: [],
+      errors: [
+        { status: 400, code: "VALIDATION_FAILED", when: "version is missing, or reason is over 500 characters." },
+        { status: 400, code: "REASON_REQUIRED", when: "Suspend or end with no reason." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "The sign-in has ended." },
+        { status: 403, code: "NOT_ALLOWED", when: "Not an active SCHOOL_ADMIN of this school." },
+        { status: 404, code: "MEMBERSHIP_NOT_FOUND", when: "No membership with this id in this school." },
+        { status: 409, code: "CONCURRENT_MODIFICATION", when: "The version is not the latest: refresh the list." },
+        { status: 409, code: "STATUS_CHANGE_NOT_ALLOWED", when: "A move that makes no sense from where they are, such as resuming somebody ENDED." },
+        { status: 409, code: "ACCOUNT_OWNER_PROTECTED", when: "Suspend or end the person who set up the school." },
+        { status: 409, code: "OWN_ACCESS", when: "Suspend or end your own access." },
       ],
       examples: [],
     },

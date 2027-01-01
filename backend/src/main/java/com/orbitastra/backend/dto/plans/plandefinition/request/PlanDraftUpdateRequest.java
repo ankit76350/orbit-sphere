@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 import com.orbitastra.backend.models.plans.enums.BillingCycle;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.constraints.Size;
 
@@ -51,7 +52,7 @@ public record PlanDraftUpdateRequest(
         BigDecimal listPrice,
 
         /** ISO 4217. Example: "INR" */
-        @Size(max = 3) String currencyCode,
+        CurrencyCode currencyCode,
 
         /** Example: 3000 */
         Long maxStudents,

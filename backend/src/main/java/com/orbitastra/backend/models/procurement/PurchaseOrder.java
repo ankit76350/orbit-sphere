@@ -15,6 +15,7 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
 import com.orbitastra.backend.models.base.SchoolBase;
 import com.orbitastra.backend.models.procurement.embedded.PurchaseOrderLine;
 import com.orbitastra.backend.models.procurement.enums.PurchaseOrderStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -174,9 +175,9 @@ public class PurchaseOrder extends SchoolBase {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal totalAmount;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // Copied from the vendor when the order was raised, because the terms agreed on
     // this order are what its bills are due under, even if the vendor's standing terms

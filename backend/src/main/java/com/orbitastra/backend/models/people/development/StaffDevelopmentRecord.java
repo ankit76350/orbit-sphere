@@ -13,6 +13,7 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
 import com.orbitastra.backend.models.base.SchoolBase;
 import com.orbitastra.backend.models.people.development.enums.StaffDevelopmentStatus;
 import com.orbitastra.backend.models.people.development.enums.StaffDevelopmentType;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -66,8 +67,9 @@ public class StaffDevelopmentRecord extends SchoolBase {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal cost;
 
-    // Example: "INR"
-    private String currencyCode;
+    // Which money the cost is in. Empty when there is no cost.
+    // Example: CurrencyCode.INR
+    private CurrencyCode currencyCode;
 
     // Example: StaffDevelopmentStatus.COMPLETED
     @NotNull

@@ -17,6 +17,7 @@ import com.orbitastra.backend.models.finance.enums.ApprovalStatus;
 import com.orbitastra.backend.models.finance.enums.ConcessionScope;
 import com.orbitastra.backend.models.finance.enums.ConcessionType;
 import com.orbitastra.backend.models.finance.enums.RequesterType;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -149,9 +150,9 @@ public class ConcessionRequest extends AcademicStudentSchoolBase {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal fixedAmount;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
 
     //! here paranet/staff will request for all type of the fee head mneasn type of the fee schhol take ....

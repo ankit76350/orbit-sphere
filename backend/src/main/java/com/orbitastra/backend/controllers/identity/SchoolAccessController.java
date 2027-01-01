@@ -14,10 +14,12 @@ import com.orbitastra.backend.common.current.IdTokenCookie;
 import com.orbitastra.backend.common.web.PageResponse;
 import com.orbitastra.backend.dto.identity.staffaccess.request.InviteStaffRequest;
 import com.orbitastra.backend.dto.identity.staffaccess.request.MembershipSearchRequest;
+import com.orbitastra.backend.dto.identity.staffaccess.request.MembershipStatusRequest;
 import com.orbitastra.backend.dto.identity.staffaccess.response.InviteStaffResponse;
 import com.orbitastra.backend.dto.identity.staffaccess.response.MembershipRowResponse;
 import com.orbitastra.backend.models.core.School;
 import com.orbitastra.backend.models.identity.UserAccount;
+import com.orbitastra.backend.models.identity.enums.MembershipStatus;
 import com.orbitastra.backend.services.identity.AuthService;
 import com.orbitastra.backend.services.identity.SchoolAccessService;
 
@@ -81,5 +83,60 @@ public class SchoolAccessController {
                 idToken.claim(httpRequest, AuthService.SESSION_CLAIM));
 
         return ResponseEntity.ok(schoolAccessService.listMemberships(school, request));
+    }
+
+    /**
+     * Endpoint #16 — suspend somebody's use of this school. Their sign-ins with this school open end.
+     * 200 with the row, as in #15; 400 REASON_REQUIRED; 403 NOT_ALLOWED; 404 MEMBERSHIP_NOT_FOUND; 409
+     * CONCURRENT_MODIFICATION, STATUS_CHANGE_NOT_ALLOWED, ACCOUNT_OWNER_PROTECTED or OWN_ACCESS.
+     *
+     * <p>No live-or-paying gate on suspend, resume or end: a school that is suspended or unpaid must
+     * still be able to take somebody's access away.
+     */
+    @PostMapping("/memberships/{membershipId}/suspend")
+    public ResponseEntity<MembershipRowResponse> suspendMembership(@PathVariable String membershipId,
+            @Valid @RequestBody MembershipStatusRequest request, HttpServletRequest httpRequest) {
+
+        //! Gate 5 — is the caller an admin of this school ----------------------------------
+        School school = currentSchool.require();
+        UserAccount admin = gate.requireSchoolAdmin(school,
+                idToken.claim(httpRequest, AuthService.ACCOUNT_CLAIM),
+                idToken.claim(httpRequest, AuthService.SESSION_CLAIM));
+
+        return ResponseEntity.ok(schoolAccessService.changeMembershipStatus(school, admin, membershipId,
+                MembershipStatus.SUSPENDED, request));
+    }
+
+    /** Endpoint #16 — resume a suspended membership. The same answers as suspend; the reason is optional. */
+    @PostMapping("/memberships/{membershipId}/resume")
+    public ResponseEntity<MembershipRowResponse> resumeMembership(@PathVariable String membershipId,
+            @Valid @RequestBody MembershipStatusRequest request, HttpServletRequest httpRequest) {
+
+        //! Gate 5 — is the caller an admin of this school ----------------------------------
+        School school = currentSchool.require();
+        UserAccount admin = gate.requireSchoolAdmin(school,
+                idToken.claim(httpRequest, AuthService.ACCOUNT_CLAIM),
+                idToken.claim(httpRequest, AuthService.SESSION_CLAIM));
+
+        return ResponseEntity.ok(schoolAccessService.changeMembershipStatus(school, admin, membershipId,
+                MembershipStatus.ACTIVE, request));
+    }
+
+    /**
+     * Endpoint #16 — end somebody's use of this school, or withdraw an invite. Their sign-ins with this
+     * school open end. They can be invited back with #12. The same answers as suspend.
+     */
+    @PostMapping("/memberships/{membershipId}/end")
+    public ResponseEntity<MembershipRowResponse> endMembership(@PathVariable String membershipId,
+            @Valid @RequestBody MembershipStatusRequest request, HttpServletRequest httpRequest) {
+
+        //! Gate 5 — is the caller an admin of this school ----------------------------------
+        School school = currentSchool.require();
+        UserAccount admin = gate.requireSchoolAdmin(school,
+                idToken.claim(httpRequest, AuthService.ACCOUNT_CLAIM),
+                idToken.claim(httpRequest, AuthService.SESSION_CLAIM));
+
+        return ResponseEntity.ok(schoolAccessService.changeMembershipStatus(school, admin, membershipId,
+                MembershipStatus.ENDED, request));
     }
 }

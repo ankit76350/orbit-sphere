@@ -483,7 +483,7 @@ below are still a plan.
 | `status` | [PlanStatus](../../models/plans/enums/PlanStatus.java), required | **`DRAFT`** (#1) → **`ACTIVE`** (#4) → **`RETIRED`** (#6). One-way in that order: no unpublish, and retiring is not a way back to draft. |
 | `billingCycle` | [BillingCycle](../../models/plans/enums/BillingCycle.java), required | **`MONTHLY`** · **`QUARTERLY`** · **`HALF_YEARLY`** · **`YEARLY`** · **`CUSTOM`** |
 | `listPrice` | BigDecimal, `DECIMAL128`, required | **`0` or more, at most 2 decimal places**, stored at exactly scale 2. `-1` → `400 PRICE_NEGATIVE`; `99.999` → `400 PRICE_TOO_PRECISE` — over-precision is refused, never rounded, because rounding somebody's price for them is how a plan quietly sells at the wrong number. `0` is allowed: a free plan is a real plan. |
-| `currencyCode` | String, required | **Any ISO 4217 code**, trimmed and uppercased — `INR`, `USD`, `AED`. **Not an enum on purpose**: the set is the world's, not ours, and it is checked against `java.util.Currency` instead. Unknown → `409 CURRENCY_INVALID`. |
+| `currencyCode` | [`CurrencyCode`](../../models/common/enums/CurrencyCode.java), required | **Any ISO 4217 code** — `INR`, `USD`, `AED`. An enum holding every code the JDK knows, made the same way as [`CountryCode`](../../models/common/enums/CountryCode.java). Unknown → `400 INVALID_VALUE`. **Since 2026-12-30**; before that it was free text checked by hand, refused with `409 CURRENCY_INVALID`. |
 | `maxStudents` | Long, required | **`1` or more.** `0` → `400 LIMIT_TOO_LOW`, since a plan nobody can enrol a student on is not a plan. |
 | `maxUsers` | Long, required | **`1` or more**, same rule. |
 | `effectiveFrom` | Instant, optional | **Any instant, or absent.** If absent when #4 publishes, publish fills it with the moment of publishing. Must be strictly before `effectiveUntil` → else `400 INVALID_SELLING_WINDOW`. |
@@ -657,7 +657,7 @@ No endpoint in this module writes to either.
   "name": "Premium",                  // REQUIRED, max 120
   "billingCycle": "YEARLY",           // REQUIRED
   "listPrice": 49999.00,              // REQUIRED
-  "currencyCode": "INR",              // REQUIRED, exactly 3
+  "currencyCode": "INR",              // REQUIRED, an ISO 4217 code
   "maxStudents": 2000,                // REQUIRED
   "maxUsers": 250,                    // REQUIRED
 
@@ -699,7 +699,7 @@ No endpoint in this module writes to either.
 | `name` | **yes** | Max 120, `@NotBlank`. What a school reads. |
 | `billingCycle` | **yes** | `MONTHLY`, `QUARTERLY`, `HALF_YEARLY`, `YEARLY` or `CUSTOM`. Decides how long a subscription's period runs — see #13 — and `CUSTOM` makes the period end a required field there. |
 | `listPrice` | **yes** | The public price. Zero is allowed; negative is `400 PRICE_NEGATIVE`. A JSON number, never a string. |
-| `currencyCode` | **yes** | ISO 4217, exactly 3, `@NotBlank`. Normalised to upper case, and checked against the real currency list — `XYZ` is `409 CURRENCY_INVALID`. Every subscription sold on this plan inherits it. |
+| `currencyCode` | **yes** | ISO 4217, a [`CurrencyCode`](../../models/common/enums/CurrencyCode.java). Small letters are fine (`inr` is `INR`); a code that does not exist, such as `XYZ`, is `400 INVALID_VALUE`. Every subscription sold on this plan inherits it. |
 | `maxStudents` | **yes** | The plan's student ceiling, at least 1 — `0` is `400 LIMIT_TOO_LOW`. #13 copies it onto every subscription sold. |
 | `maxUsers` | **yes** | The same for staff accounts. |
 | `planCode` | no | The family key, max 40. **Absent derives one from the name** — "Premium Plus" becomes `PREMIUM_PLUS` — so a caller does not have to invent a key. Sending one that **already exists is `409 PLAN_CODE_TAKEN`**, and the refusal says what to do: pick a different code — the name may be the same as another plan's, which is exactly how a plan gets a new price. |
@@ -711,11 +711,10 @@ No endpoint in this module writes to either.
 
 | Status | Code | When |
 |---|---|---|
-| 400 | `VALIDATION_FAILED` | `name`, `billingCycle`, `listPrice`, `currencyCode`, `maxStudents` or `maxUsers` is missing or blank; `planCode` over 40, `name` over 120, `description` over 500, `currencyCode` over 3 |
-| 400 | `INVALID_VALUE` | `billingCycle` is not one of the five; the message lists them |
+| 400 | `VALIDATION_FAILED` | `name`, `billingCycle`, `listPrice`, `currencyCode`, `maxStudents` or `maxUsers` is missing or blank; `planCode` over 40, `name` over 120, `description` over 500 |
+| 400 | `INVALID_VALUE` | `billingCycle` is not one of the five, the message lists them; or `currencyCode` is not an ISO 4217 code |
 | 400 | `PLAN_CODE_REQUIRED` | no `planCode`, and no name to work one out from |
 | 409 | `PLAN_CODE_INVALID` | the code sent, or the one worked out from the name, is not 1 to 40 letters, digits and inner underscores |
-| 409 | `CURRENCY_INVALID` | `currencyCode` is not an ISO 4217 code |
 | 400 | `PRICE_NEGATIVE` | `listPrice` is below zero |
 | 400 | `PRICE_TOO_PRECISE` | `listPrice` has more than two decimal places |
 | 400 | `LIMIT_TOO_LOW` | `maxStudents` or `maxUsers` is below 1 |
@@ -757,7 +756,7 @@ plan is complete first; a caller who could ask for `ACTIVE` would skip that.
   "description": "",                  // optional — "" clears it
   "billingCycle": "MONTHLY",          // optional
   "listPrice": 44999.00,              // optional
-  "currencyCode": "INR",              // optional, exactly 3
+  "currencyCode": "INR",              // optional, an ISO 4217 code
   "maxStudents": 3000,                // optional
   "maxUsers": 300,                    // optional
   "sellingWindow": {                  // optional, replaced as a pair
@@ -806,7 +805,7 @@ plan is complete first; a caller who could ask for `ACTIVE` would skip that.
 | `description` | no | Max 500. **`""` clears it.** The one field where an empty string is an instruction rather than a mistake. |
 | `billingCycle` | no | Any of the five. Nothing derived from it is stored on the draft, so changing it is free until the plan is published. |
 | `listPrice` | no | Zero allowed, negative refused. |
-| `currencyCode` | no | Validated and upper-cased as on #1. |
+| `currencyCode` | no | The same as on #1. `""` is `400 INVALID_VALUE`, not a way to clear it. |
 | `maxStudents` | no | At least 1. |
 | `maxUsers` | no | At least 1. |
 | `sellingWindow` | no | **A pair, replaced together.** Omit the block to leave both dates; send it to replace both, and send `null` inside for either to clear that one. Nested because the two are only meaningful next to each other — an `effectiveUntil` moved earlier than the existing `effectiveFrom` is a plan that can never be sold, which a PATCH changing one alone could create. |
@@ -816,14 +815,13 @@ plan is complete first; a caller who could ask for `ACTIVE` would skip that.
 | Status | Code | When |
 |---|---|---|
 | 400 | `NOTHING_TO_UPDATE` | the body has none of the eight fields — checked before the plan is looked up |
-| 400 | `VALIDATION_FAILED` | `name` over 120, `description` over 500, `currencyCode` over 3 |
-| 400 | `INVALID_VALUE` | `billingCycle` is not one of the five |
+| 400 | `VALIDATION_FAILED` | `name` over 120, `description` over 500 |
+| 400 | `INVALID_VALUE` | `billingCycle` is not one of the five, or `currencyCode` is not an ISO 4217 code |
 | 404 | `PLAN_NOT_FOUND` | no plan with that code |
 | 409 | `PLAN_NOT_EDITABLE` | the plan is not a `DRAFT` |
 | 400 | `PLAN_NAME_REQUIRED` | `name` was sent blank |
 | 400 | `PRICE_NEGATIVE` | `listPrice` is below zero |
 | 400 | `PRICE_TOO_PRECISE` | `listPrice` has more than two decimal places |
-| 409 | `CURRENCY_INVALID` | `currencyCode` is not an ISO 4217 code |
 | 400 | `LIMIT_TOO_LOW` | `maxStudents` or `maxUsers` is below 1 |
 | 400 | `INVALID_SELLING_WINDOW` | `sellingWindow`'s `effectiveFrom` is not before its `effectiveUntil` |
 

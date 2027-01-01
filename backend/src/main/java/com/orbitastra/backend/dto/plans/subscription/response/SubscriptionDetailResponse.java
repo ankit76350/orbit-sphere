@@ -11,6 +11,7 @@ import com.orbitastra.backend.models.plans.SchoolSubscription;
 import com.orbitastra.backend.models.plans.enums.BillingCycle;
 import com.orbitastra.backend.models.plans.enums.PlanStatus;
 import com.orbitastra.backend.models.plans.enums.SubscriptionStatus;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 /**
  * What one school is on right now, in full. Endpoint #27.
@@ -67,7 +68,7 @@ public record SubscriptionDetailResponse(
         // the money
         BigDecimal contractedPrice,
         BigDecimal planListPrice,
-        String currencyCode,
+        CurrencyCode currencyCode,
         boolean hasDiscount,
 
         // the ceilings actually in force

@@ -13,6 +13,7 @@ import com.orbitastra.backend.models.base.SchoolBase;
 import com.orbitastra.backend.models.finance.enums.WalletAccountStatus;
 import com.orbitastra.backend.models.finance.enums.WalletAccountType;
 import com.orbitastra.backend.models.finance.enums.WalletOwnerType;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -83,9 +84,9 @@ public class StoredValueAccount extends SchoolBase {
     @NotNull
     private WalletAccountType accountType;
 
-    // Example: "INR"
-    @NotBlank
-    private String currencyCode;
+    // Which money this is in. Example: CurrencyCode.INR
+    @NotNull
+    private CurrencyCode currencyCode;
 
     // Money that can be spent now. Example: 3200.00
     @NotNull

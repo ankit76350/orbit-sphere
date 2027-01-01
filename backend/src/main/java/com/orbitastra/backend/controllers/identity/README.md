@@ -1,6 +1,6 @@
 # controllers/identity — API plan
 
-**Twenty of twenty-three are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10), [change password](#e11) — [#12 invite a staff member](#e12), [#13 accept an invite](#e13), [#15 who can use this school](#e15), [#18 am I a platform user](#e18), with the guard on `/platform/**`, [#19 add](#e19), [#20 list](#e20), [#21 remove](#e21), [#22 reinvite a platform user](#e22) and [#23 platform sign-in with the access key](#e23).** The rest are planned and are built one at a time, in
+**Twenty-one of twenty-three are built: #1 to #11 — [sign up](#e1), [enter the code](#e2), [send a new code](#e3), [sign in](#e4), [who am I](#e5), [sign out](#e6), [stay signed in](#e7), [set up the school](#e8), [forgot password](#e9), [reset password](#e10), [change password](#e11) — [#12 invite a staff member](#e12), [#13 accept an invite](#e13), [#15 who can use this school](#e15), [#16 suspend, resume or end access](#e16), [#18 am I a platform user](#e18), with the guard on `/platform/**`, [#19 add](#e19), [#20 list](#e20), [#21 remove](#e21), [#22 reinvite a platform user](#e22) and [#23 platform sign-in with the access key](#e23).** The rest are planned and are built one at a time, in
 the [build order](#build-order) below.
 
 Mirrors [`models/identity`](../../models/identity/README.md), whose README already describes the documents and the rules
@@ -63,10 +63,10 @@ by who it is for.
 |---|---|
 | Global › Identity › Sign up | #1 to #11. Everybody signs in here, platform users and staff too |
 | Platform › Identity › Platform users | #18 to #22 |
-| School › Identity › Staff access | #12 invite a staff member (2026-12-28), #13 accept an invite and #15 who can use this school (2026-12-29). #14, #16 and #17 are planned and listed there |
+| School › Identity › Staff access | #12 invite a staff member (2026-12-28), #13 accept an invite, #15 who can use this school and #16 suspend, resume or end (2026-12-29). #14 and #17 are planned and listed there |
 
 In Postman the same split is three folders: `Identity / Sign in` (#1 to #11),
-`Identity / Platform users` (#18 to #22) and `Identity / Staff access` (#12, #13 and #15).
+`Identity / Platform users` (#18 to #22) and `Identity / Staff access` (#12, #13, #15 and #16).
 
 ---
 
@@ -79,7 +79,7 @@ quote them.
 
 | Marker | Meaning |
 |---|---|
-| **built** | It exists and answers. 20 of them. |
+| **built** | It exists and answers. 21 of them. |
 | **in web** | The web app (`web/`) calls it from a real screen. 20 of them: sign-up, verify, resend, sign-in, me, sign-out, refresh, school setup, forgot, reset and change password, accepting an invite, platform me, platform sign-in, on the Platform users page the list, adding a platform user, sending an invite again and removing one, and on a school's Who can sign in page the list and inviting a staff member. |
 | planned | Designed here and not started. A request to it returns a 404. |
 
@@ -127,7 +127,7 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | <a id="t13"></a>#13 — **built** · **in web** | [`POST /auth/accept-invite`](#e13) | **Accept an invite** with the code. A new person chooses a password; somebody who already has a login uses their own. | [`user_accounts`](../../models/identity/UserAccount.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`one_time_codes`](../../models/identity/OneTimeCode.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t14"></a>#14 — planned | [`POST /schools/current/memberships/{membershipId}/password-code`](#e14) | **A reset code for somebody with no email**, shown once to the admin to pass on. They use it with [#10](#e10). | [`school_memberships`](../../models/identity/SchoolMembership.java), [`user_accounts`](../../models/identity/UserAccount.java), [`one_time_codes`](../../models/identity/OneTimeCode.java) |
 | <a id="t15"></a>#15 — **built** · **in web** | [`GET /schools/current/memberships?status=&roleKey=`](#e15) | **Who can use this school**, with their roles and status. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`user_accounts`](../../models/identity/UserAccount.java) |
-| <a id="t16"></a>#16 — planned | [`POST /schools/current/memberships/{membershipId}/suspend`](#e16)<br>[`POST /schools/current/memberships/{membershipId}/resume`](#e16)<br>[`POST /schools/current/memberships/{membershipId}/end`](#e16) | **Stop, restart or finish** somebody's use of **this** school. Their other schools are not touched. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
+| <a id="t16"></a>#16 — **built** | [`POST /schools/current/memberships/{membershipId}/suspend`](#e16)<br>[`POST /schools/current/memberships/{membershipId}/resume`](#e16)<br>[`POST /schools/current/memberships/{membershipId}/end`](#e16) | **Stop, restart or finish** somebody's use of **this** school. Their other schools are not touched. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 | <a id="t17"></a>#17 — planned | [`POST /auth/switch-school`](#e17) | **Open another of my schools**, or my parent view of the same one. | [`school_memberships`](../../models/identity/SchoolMembership.java), [`auth_sessions`](../../models/identity/AuthSession.java) |
 
 ## 5. Platform users · [Build order ↓](#build-order)
@@ -151,8 +151,8 @@ A school inviting its people and managing who can use it. The `/schools/current`
 | **1** | Sign up, prove the email, sign in, sign out. An owner with no school yet | #1–#7 built | done |
 | **2** | The owner sets up their school, starts a trial and has full access | #8 built | done |
 | **3** | Forgot and change password | #9, #10, #11 built | done |
-| **4** | Staff join by invite, and the admin manages access | #12–#17 | #12 built 2026-12-28, #13 and #15 built 2026-12-29 |
-| **5** | Every school endpoint needs a sign-in | no new endpoint: the school endpoints start checking the session the way [#5](#e5) does. The development door `/local-user` was deleted on 2026-12-27, so the sign-in cookie is already the only way to a school | |
+| **4** | Staff join by invite, and the admin manages access | #12–#17 | #12 built 2026-12-28, #13, #15 and #16 built 2026-12-29 |
+| **5** | Every school endpoint needs a sign-in | no new endpoint: the school endpoints check the session and the membership the way [#5](#e5) does, in one place ([`CurrentSchoolResolver`](../../common/current/CurrentSchoolResolver.java)). The development door `/local-user` was deleted on 2026-12-27 | done 2026-12-30 |
 | **6** | Platform users, and `/platform/**` guarded | #18 to #22 built (done early, 2026-12-23) | done |
 
 **Why this order.** The guard comes after phases 1 to 4 on purpose. Switching it on first would lock
@@ -260,18 +260,40 @@ Every endpoint marked **in web** above is called from a real screen in `web/`. T
 sign-in alive with [#7](#e7) about every 14 minutes, retries a call once after a stale cookie, and
 sends a person with no school to the school setup screen from [#5](#e5)'s `needsSchoolSetup`.
 
-### There is still no protection on the rest of the API
+### Every school endpoint checks the sign-in (phase 5, done 2026-12-30)
 
 Since 2026-12-27 the only thing that issues an `idtoken` is a sign-in: `POST /local-user`, the
-development door that gave anybody a token for any school, is deleted. A school endpoint can only be
-reached with a cookie that a password or a code earned. What is still missing is phase 5: the school
-endpoints do not yet check that the session is open, so a copy of the cookie keeps working for the
-rest of its 15 minutes after a sign-out. **Do not put the API on the internet before phase 5.**
+development door that gave anybody a token for any school, is deleted. Since 2026-12-30 every school
+endpoint also checks, through [`CurrentSchoolResolver`](../../common/current/CurrentSchoolResolver.java),
+that the sign-in is still open and that the person's membership in that school is still `ACTIVE`. So a
+sign-out, a password change, or a suspend or end from [#16](#e16) is refused on the very next request,
+not up to 15 minutes later:
 
-### Nothing limits sign-ups from one computer
+- `401 NOT_SIGNED_IN`: the session is closed, ran out, or is not this person's;
+- `403 MEMBERSHIP_NOT_ACTIVE`: the membership is no longer `ACTIVE`, or is not in this school.
 
-The limits are per email. Somebody could sign up with hundreds of different emails and use up the day's
-free emails (about 300). It needs a limit per internet address before launch.
+It costs two small reads on each school request (the session and the membership). The login itself is
+not read: every password change already closes the sessions. **Whoever builds "turn off a login" must
+close that login's sessions too**, as #16 does, or the school endpoints will not notice.
+
+**Tests.** 13 cases were run on 2026-12-30 against a copy of the app on a scratch database (dropped
+afterwards; the real counts were the same before and after): an owner and a newly accepted teacher read
+staff; after a suspend, the teacher's old cookie is refused `401` on staff and on academic years; after a
+resume they sign in and read again; their membership turned off while the session stayed open answers
+`403 MEMBERSHIP_NOT_ACTIVE`, and `200` again once turned back on; an old cookie after sign-out, and a
+second device after a password change, are refused `401`; no cookie is still `400
+TENANT_NOT_RESOLVED`; the owner's memberships list, subscription and who-am-I still answer `200`.
+
+### Sign-ups are limited per computer (done 2026-12-30)
+
+One computer may make at most **5 new accounts an hour and 20 a day** through [#1](#e1), so nobody can use
+up the day's free emails (about 300) by signing up with hundreds of addresses. More is refused with `429
+TOO_MANY_SIGN_UPS`, and the message says how long to wait. The address is kept on the account as
+`signUpIpAddress`. Staff who join by invite are not counted.
+
+Behind a proxy every request would seem to come from the proxy, so `server.forward-headers-strategy=native`
+is set: the app reads the real address from the proxy's `X-Forwarded-For` header, and believes it only from
+a proxy on a private network address.
 
 ### The phone is never proved, but it already signs in
 
@@ -306,7 +328,8 @@ new database needs `app.mongo.sync-indexes=true` once.**
 | `app.mail.from` | not needed | such as `no-reply@<your-domain>` |
 | `spring.mail.host` `port` `username` `password` | not needed | from the free sending service (Brevo: `smtp-relay.brevo.com`, 587) |
 | `app.auth.code-secret` | a built-in one, with a warning | **a long random value**, different from the one below |
-| `app.auth.jwt-secret` | a built-in one, with a warning | **a long random value.** The built-in one would let anybody forge a sign-in. Phase 5 will refuse to start without it. Was `app.local-user.jwt-secret` until 2026-12-27 |
+| `app.auth.jwt-secret` | a built-in one, with a warning | **a long random value.** The built-in one would let anybody forge a sign-in. The app does not yet refuse to start without it, so do not forget it. Was `app.local-user.jwt-secret` until 2026-12-27 |
+| `server.forward-headers-strategy` | `native` (set in `application.properties`, which git ignores) | **`native`**, or `SERVER_FORWARD_HEADERS_STRATEGY=native`. Behind a proxy, without it every request seems to come from the proxy, and the sign-up limit per computer would block everybody at once. |
 | `app.signup.trial-plan-code` | `STARTER_PLAN` (in `application-dev.properties`) | the plan new schools try. It has to be published (plans have no versions since 2026-12-27) |
 | `app.signup.trial-days` | `30` | `30` |
 
@@ -394,11 +417,11 @@ they are built.
 | 400 | `CODE_INVALID` | Wrong, used, expired, made for something else, or out of tries. At [#13](#e13) also an unknown login, or an invite the school withdrew. |
 | 401 | `INVALID_CREDENTIALS` | Unknown email or phone, or wrong password. |
 | 401 | `NOT_SIGNED_IN` | No sign-in where one is needed, or it has ended. |
-| 400 | `ID_TOKEN_INVALID` `ID_TOKEN_EXPIRED` | The `idtoken` cookie was edited, or is older than 15 minutes. |
+| 401 | `ID_TOKEN_MALFORMED` `ID_TOKEN_INVALID` `ID_TOKEN_EXPIRED` | The `idtoken` cookie is broken, was edited, or is older than 15 minutes. It was `400` until 2026-12-30. |
 | 401 | `SESSION_ENDED` | [#7](#e7) with a session that was signed out, expired or replaced. |
 | 403 | `EMAIL_NOT_VERIFIED` | The right password, but the sign-up code was never entered. |
 | 403 | `ACCOUNT_NOT_ACTIVE` | The account is `SUSPENDED` or `DISABLED`. |
-| 403 | `MEMBERSHIP_NOT_ACTIVE` | [#17](#e17) to a school where they are not `ACTIVE`. |
+| 403 | `MEMBERSHIP_NOT_ACTIVE` | Any school endpoint, when the membership the sign-in opened is no longer `ACTIVE` (phase 5). [#17](#e17) to a school where they are not `ACTIVE`. |
 | 403 | `NOT_ALLOWED` | [#12](#e12) and [#14](#e14) to [#16](#e16) by somebody without `SCHOOL_ADMIN`. |
 | 400 | `ROLE_NOT_FOUND` | [#12](#e12) with a role key that is not an active role of the school. |
 | 400 | `STAFF_HAS_NO_EMAIL_OR_PHONE` | [#12](#e12) for a staff record with neither. |
@@ -410,15 +433,19 @@ they are built.
 | 409 | `SCHOOL_ALREADY_SET_UP` | [#8](#e8) by an account that already belongs to a school. |
 | 409 | `SUBDOMAIN_TAKEN` | [#8](#e8) with a subdomain another school has. |
 | 409 | `TRIAL_PLAN_NOT_SET` | [#8](#e8) while the server has no trial plan. |
-| 409 | `ALREADY_HAS_LOGIN` | [#12](#e12) for somebody who already joined here (`ACTIVE`, `SUSPENDED` or `ENDED`). |
+| 409 | `ALREADY_HAS_LOGIN` | [#12](#e12) for somebody who already joined here (`ACTIVE` or `SUSPENDED`). Somebody `ENDED` is invited back. |
 | 409 | `EMAIL_AND_PHONE_ON_TWO_LOGINS` | [#12](#e12): the staff record's email and phone belong to two different logins. |
 | 409 | `LOGIN_USED_BY_OTHER_STAFF` | [#12](#e12): that login is already another staff member of this school. |
 | 409 | `LOGIN_NOT_ACTIVE` | [#12](#e12): their login was turned off by the platform. |
 | 409 | `NO_WAY_TO_SEND_CODE` | [#12](#e12): no email, and the login is used by another school, so the code cannot be shown. |
 | 409 | `CODE_GOES_TO_EMAIL` | [#14](#e14) for somebody who has an email. |
 | 409 | `BELONGS_TO_ANOTHER_SCHOOL` | [#14](#e14) for somebody with another school. |
-| 409 | `LAST_ADMIN` | [#16](#e16) on the only person who can manage access. |
+| 409 | `OWN_ACCESS` | [#16](#e16): suspending or ending your own access. (There is no separate last-admin refusal: the caller is an active admin and cannot remove themself, so one always remains.) |
+| 409 | `STATUS_CHANGE_NOT_ALLOWED` | [#16](#e16): a move that makes no sense from the current status, such as resuming somebody ended. |
+| 400 | `REASON_REQUIRED` | [#16](#e16): suspend or end with no reason. |
+| 404 | `MEMBERSHIP_NOT_FOUND` | [#16](#e16) with an id that is not a membership of this school. |
 | 409 | `ACCOUNT_OWNER_PROTECTED` | [#16](#e16), a role change or a staff delete on the school's account owner. |
+| 429 | `TOO_MANY_SIGN_UPS` | [#1](#e1): this computer made 5 new accounts in the last hour, or 20 today. The message says how long to wait. |
 | 429 | `CODE_REQUESTED_TOO_OFTEN` | [#1](#e1), [#3](#e3), [#12](#e12) sent again: a new code within a minute of the last, or a sixth in an hour. The message says how long to wait. |
 | 400 | `PURPOSE_NOT_ALLOWED` | [#3](#e3) asked for an `INVITE` code. |
 
@@ -472,6 +499,9 @@ they are built.
                                moment; one worked
 429 CODE_REQUESTED_TOO_OFTEN — within a minute, or a
                                sixth in an hour
+429 TOO_MANY_SIGN_UPS        — this computer made 5 new
+                               accounts this hour, or 20
+                               today
 </pre></td>
 </tr>
 </table>
@@ -497,6 +527,13 @@ with the same number.
 reached, or email is switched off and the code is in the server log. The account is saved either way.
 
 **No `Location` header.** There is no address that reads an account by its id, only [#5](#e5).
+
+**At most 5 new accounts an hour, and 20 a day, from one computer** (since 2026-12-30). More is `429
+TOO_MANY_SIGN_UPS` with how long to wait, rounded up. Signing up again with the same email makes no new
+account, so it is not counted; the limit on codes for one email covers it. See [Sign-ups are limited per
+computer](#sign-ups-are-limited-per-computer-done-2026-12-30). Tested on 2026-12-30 on a scratch copy:
+five from one computer worked and the sixth was refused, another computer still worked, and twenty
+spread over the day were refused with "try again in 3 hour(s)".
 
 **Tests.** 20 cases were run against the running app on 2026-12-17, including five sign-ups with one
 email at the same moment (one account was made). Email was sent to a test mail server on the same
@@ -718,8 +755,8 @@ they work straight after signing in, with no school picker.
 **noRollbackFor.** Like #2, the method runs with `@Transactional(noRollbackFor = ApiException.class)`,
 so a refused sign-in still saves the wrong-password count.
 
-**Not checked yet: the school's own status.** A `SUSPENDED` school still opens. That check belongs
-with the plan guard in phase 5.
+**Not checked yet: the school's own status.** A `SUSPENDED` school still opens. The school endpoints
+that change things refuse it through their live-or-paying gates.
 
 **Tests.** 21 cases were run against the running app on 2026-12-22, including the lock, sign-in by
 phone, three schools with one `ENDED`, and a School endpoint called with the new cookie. There are no
@@ -775,8 +812,8 @@ With a school, "current" is the open one, and
 
 401 NOT_SIGNED_IN      — no sign-in, or it has
                          ended
-400 ID_TOKEN_INVALID   — the cookie was edited
-400 ID_TOKEN_EXPIRED   — older than 15 minutes
+401 ID_TOKEN_INVALID   — the cookie was edited
+401 ID_TOKEN_EXPIRED   — older than 15 minutes
 403 ACCOUNT_NOT_ACTIVE — the login was turned off
 </pre></td>
 </tr>
@@ -794,9 +831,9 @@ With a school, "current" is the open one, and
 account, be `active`, not be past `expiresAt`, and have started after the last password change.
 Otherwise `401 NOT_SIGNED_IN`, at once rather than when the cookie runs out.
 
-**An edited or expired cookie answers `400`, not `401`.** That comes from
-[`IdTokenCookie`](../../common/current/IdTokenCookie.java), which every school endpoint shares. Changing
-it to `401` is for phase 5.
+**An edited, broken or expired cookie answers `401`** (since 2026-12-30; it was `400`). That comes from
+[`IdTokenCookie`](../../common/current/IdTokenCookie.java), which every school endpoint shares. 401 means
+"sign in again", so the app refreshes the sign-in ([#7](#e7)) and tries once more.
 
 **`needsSchoolSetup` is `true` when the list is empty.** A membership that has `ENDED` still counts as a
 school, the same rule [#8](#e8) uses.
@@ -838,9 +875,8 @@ Clears the idtoken and refreshtoken cookies.
 both cookies, and nothing is written. A session already ended keeps its first `endedAt`.
 
 **Ended at once everywhere it matters.** [#5](#e5) checks the session, so it refuses this device's
-`idtoken` straight away. The School endpoints read only the cookie, so a copied `idtoken` would still
-work there until its 15 minutes run out. The browser's own copy is cleared. Closing that gap is
-phase 5.
+`idtoken` straight away. The browser's own copy is cleared. Since phase 5 (2026-12-30) the school
+endpoints check the session too, so a copied `idtoken` is refused there as well.
 
 **Tests.** 7 cases were run against the running app on 2026-12-22, with two devices signed in to one
 account: only the one signed out ended. There are no automated tests.
@@ -1238,7 +1274,7 @@ Path:  {staffId}
 
 | Field | Required | What it accepts, and what its absence means |
 |---|---|---|
-| `roleKeys` | **yes** | What they may do in this school, at least one. Each must be an active role of this school (a new school has `SCHOOL_ADMIN`, `TEACHER` and `GUARDIAN`). Repeats are dropped. The email and phone are not asked: they come from the Staff record. |
+| `roleKeys` | **yes** | What they may do in this school, at least one. Each must be an active role of this school (a new school has `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER`, `ACCOUNTANT`, `FRONT_OFFICE` and `GUARDIAN`). Repeats are dropped. The email and phone are not asked: they come from the Staff record. |
 
 **What it checks, in order**
 
@@ -1246,7 +1282,7 @@ Path:  {staffId}
 2. **An open sign-in**, checked against the saved session as [#5](#e5) does → `401 NOT_SIGNED_IN`.
 3. **The caller is an active `SCHOOL_ADMIN` of this school**, read from the membership the session has open → `403 NOT_ALLOWED`. Steps 2 and 3 are gate 5, `ActionGate.requireSchoolAdmin`, in the controller since 2026-12-29, shared with [#15](#e15).
 4. **The staff member is in this school** → `404 STAFF_NOT_FOUND`. **The roles are active roles here** → `400 ROLE_NOT_FOUND`, and the message lists the school's roles.
-5. **They have not joined already.** A membership that is `ACTIVE`, `SUSPENDED` or `ENDED` → `409 ALREADY_HAS_LOGIN`. That covers inviting yourself. One that is still `INVITED` is **sent again**: a new code, the roles replaced, `sentAgain` = true. Within a minute of the last code, or a sixth in an hour → `429 CODE_REQUESTED_TOO_OFTEN`.
+5. **They have not joined already.** A membership that is `ACTIVE` or `SUSPENDED` → `409 ALREADY_HAS_LOGIN` (for a suspended one the message says to resume it instead). That covers inviting yourself. One that is `ENDED` ([#16](#e16)) is **invited back** on the same row, as `INVITED` again (since 2026-12-29). One that is still `INVITED` is **sent again**: a new code, the roles replaced, `sentAgain` = true. Within a minute of the last code, or a sixth in an hour → `429 CODE_REQUESTED_TOO_OFTEN`.
 6. **Which login the invite joins.** The staff record's email or phone may already have an Orbit Sphere login (a teacher at two schools, or a parent here). Then the invite joins it, `hadLoginAlready` = true, and at [#13](#e13) they accept with **their own** password: the school never changes it. Only an `ACTIVE` login counts as one they had: a sign-up that never entered its code (`PENDING_VERIFICATION`) has no proven password, so it is joined with `hadLoginAlready` = false and they choose a password at #13, as #13 does. If the email and the phone belong to two different logins → `409 EMAIL_AND_PHONE_ON_TWO_LOGINS`. If that login is already another staff member of this school → `409 LOGIN_USED_BY_OTHER_STAFF`. If it was turned off → `409 LOGIN_NOT_ACTIVE`. With no login, a new one is made: `INVITED`, the staff record's name, email and phone, **no password**. A staff record with no email and no phone → `400 STAFF_HAS_NO_EMAIL_OR_PHONE`. **The phone is put in the login's form first** (`9876543210` becomes `+919876543210`, as sign-up does), so it matches a login that already has it. A phone that is not a mobile number is left off the login when there is an email; with no email either → `400 STAFF_PHONE_INVALID`.
 7. **Where the code goes.** The login's own email, else the staff record's. With neither, `inviteCode` shows it to the admin, once, **only when the login is in no other school**; otherwise → `409 NO_WAY_TO_SEND_CODE`, because one school's admin could then get into another school. (Staff made with people #1 always have an email, so this only happens when one was removed.)
 8. **Saved together** (`@Transactional`): the login, the membership and the code. The email is sent last.
@@ -1458,11 +1494,13 @@ inviting after its admin check moved into gate 5, and an idtoken kept from befor
 (401). There are no automated tests.
 
 <a id="e16"></a>
-**[#16](#t16) · `POST /schools/current/memberships/{membershipId}/suspend` · `POST /schools/current/memberships/{membershipId}/resume` · `POST /schools/current/memberships/{membershipId}/end`** — planned
+**[#16](#t16) · `POST /schools/current/memberships/{membershipId}/suspend` · `POST /schools/current/memberships/{membershipId}/resume` · `POST /schools/current/memberships/{membershipId}/end`** — built 2026-12-29
 
-- [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: `status`, `roleKeys`, and whether anybody else can still manage access
-- [`school_memberships`](../../models/identity/SchoolMembership.java) — *updates*: `status` = `SUSPENDED`, `ACTIVE` or `ENDED`, `statusChangedByDocsId`, `statusChangedAt`, `statusReason`
-- [`auth_sessions`](../../models/identity/AuthSession.java) — *updates*, on suspend and end: the sessions open in this school, `endReason` = `ACCOUNT_CLOSED`
+- [`auth_sessions`](../../models/identity/AuthSession.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: the caller's session, login and membership, for the admin gate
+- [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: the one named, in this school; *updates*: `status`, `statusChangedByDocsId`, `statusChangedAt`, `statusReason`
+- [`auth_sessions`](../../models/identity/AuthSession.java) — *updates*, on suspend and end: every open session with this membership open, `active` = false, `endReason` = `ACCOUNT_CLOSED`, `endedByDocsId`
+- [`one_time_codes`](../../models/identity/OneTimeCode.java) — *deletes*, when an invite is ended: its code
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: the login, for the row in the answer
 
 ### Request and response
 
@@ -1473,16 +1511,21 @@ inviting after its admin check moved into gate 5, and an idtoken kept from befor
 Path:  {membershipId}
 
 {
-  "reason": "Left in December.",  // REQUIRED to suspend or end
-  "version": 3                    // REQUIRED
+  "reason": "Left in December.",  // REQUIRED to suspend or end,
+                                  // optional to resume, max 500
+  "version": 3                    // REQUIRED, from #15
 }
 </pre></td>
 <td><pre>
-200 OK — the row, as in #15
+200 OK — the row, as in #15, with the new status
 
-409 LAST_ADMIN  — nobody else could manage access
-409 CONCURRENT_MODIFICATION — version is out of date
+400 REASON_REQUIRED
 403 NOT_ALLOWED
+404 MEMBERSHIP_NOT_FOUND
+409 CONCURRENT_MODIFICATION  — version is out of date
+409 STATUS_CHANGE_NOT_ALLOWED
+409 ACCOUNT_OWNER_PROTECTED
+409 OWN_ACCESS
 </pre></td>
 </tr>
 </table>
@@ -1491,10 +1534,40 @@ Path:  {membershipId}
 
 | Field | Required | What it accepts, and what its absence means |
 |---|---|---|
-| `reason` | to suspend or end | Why. Kept on the row as `statusReason`. |
+| `reason` | to suspend or end | Why, up to 500 characters. Kept on the row as `statusReason` and shown in [#15](#e15). Resume clears it unless one is given. |
 | `version` | **yes** | From [#15](#e15). |
 
-**It can take up to 15 minutes to reach them.** Their sessions end at once, but an `idtoken` already given out works until it runs out.
+**Which moves are allowed**
+
+| Address | From | To |
+|---|---|---|
+| `/suspend` | `ACTIVE` | `SUSPENDED` |
+| `/resume` | `SUSPENDED` | `ACTIVE` |
+| `/end` | `ACTIVE`, `SUSPENDED` or `INVITED` | `ENDED`. Ending an invite **withdraws** it: its code is deleted |
+
+Anything else → `409 STATUS_CHANGE_NOT_ALLOWED`, saying what is possible. **Ended is final here**; to let
+somebody back in, [#12](#e12) invites them again on the same row.
+
+**Who can never be suspended or ended.** The person who set up the school → `409
+ACCOUNT_OWNER_PROTECTED`; yourself → `409 OWN_ACCESS`. **There is no separate "last admin" refusal**
+(the plan had `LAST_ADMIN`): the caller must be an active admin (gate 5) and cannot remove themself, so
+at least one active admin always remains. The check would never run.
+
+**Only a school admin**, through gate 5 as in [#15](#e15). **No live-or-paying gate**: a school that is
+suspended or unpaid must still be able to take somebody's access away.
+
+**It reaches them at once.** On suspend and end, every session with this school open ends, so [#5](#e5)
+and [#7](#e7) refuse them straight away and sign-in ([#4](#e4)) no longer opens this school. Since phase 5
+(2026-12-30) every other school endpoint checks the session and the membership too, so an `idtoken`
+already given out is refused on their very next request.
+
+**Tests.** 15 cases were run on 2026-12-29 against a copy of the app on a scratch database (dropped
+afterwards; the real counts were the same before and after): suspend with no reason, an old version, no
+version; a good suspend (who-am-I and refresh then refused for them, signing in opens no school);
+suspending again; resume with no reason (signing in opens the school again); ending the owner (409);
+an admin suspending themself (409); a teacher trying (403); an unknown id (404); ending an invite (its
+code then refused at #13); resuming an ended one (409); inviting the ended one back with #12 and them
+accepting; and a second admin, not the owner, suspending a teacher. There are no automated tests.
 
 <a id="e17"></a>
 **[#17](#t17) · `POST /auth/switch-school`** — planned

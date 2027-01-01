@@ -2,7 +2,6 @@ package com.orbitastra.backend.services.plans.helper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.Currency;
 import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Component;
@@ -10,6 +9,7 @@ import org.springframework.stereotype.Component;
 import com.orbitastra.backend.common.error.exception.ApiException;
 import com.orbitastra.backend.common.time.Dates;
 import com.orbitastra.backend.models.plans.enums.FeatureCode;
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 
 /**
  * The one helper the whole plans module shares.
@@ -195,33 +195,6 @@ public class PlansHelper {
                             + raw.toPlainString());
         }
         return raw.setScale(2, java.math.RoundingMode.UNNECESSARY);
-    }
-
-    /**
-     * Validates and normalizes a currency code.
-     *
-     * <p>Checked against the JDK's ISO 4217 list rather than a hand-written one, for the same
-     * reason time zones are: a three-letter code that looks plausible and does not exist — RUP,
-     * INS — is a typo nobody notices until an invoice is issued in it.
-     *
-     * @return the code in upper case
-     *
-     * Used by:
-     * - createDraft()
-     * - updateDraft()
-     */
-    public String validateCurrencyCode(String raw) {
-        if (raw == null || raw.isBlank()) {
-            throw ApiException.badRequest("CURRENCY_REQUIRED", "A currency code is required.");
-        }
-        String normalized = raw.trim().toUpperCase();
-        try {
-            Currency.getInstance(normalized);
-        } catch (IllegalArgumentException unknown) {
-            throw ApiException.conflict("CURRENCY_INVALID",
-                    "'" + normalized + "' is not an ISO 4217 currency code. Example: INR.");
-        }
-        return normalized;
     }
 
     //! limits and windows — used by endpoints 1 and 2 ---------------------------------
