@@ -24,8 +24,11 @@ with a body). A read stays on the page as a card with its filters.
   `.modal-split` in `styles/components.css`, so no screen sets its own.
 - The box's heading shows the endpoint tag, and the footer holds the one main button.
 - After sending, the right side shows **the answer** (`ModalAnswer`): the status or the error code,
-  then the body or the field errors. The footer's button becomes **Done**, which closes the box and
-  refreshes what is behind it. A refusal keeps the box open so the boxes can be fixed and sent again.
+  then the body or the field errors. **The page behind updates the moment the request succeeds**,
+  from the answer where it is the whole record, or by reloading the list, so closing the box by any
+  means (Done, the X, Escape, the scrim) never leaves stale values. The footer's button becomes
+  **Done**, which only closes the box. A refusal keeps the box open so the boxes can be fixed and
+  sent again.
 - Nothing in the box is disabled or read-only ([[never-disable-a-control]]); a value the API would
   refuse can be typed and sent on purpose.
 

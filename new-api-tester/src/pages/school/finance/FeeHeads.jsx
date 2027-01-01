@@ -79,7 +79,8 @@ export default function FeeHeads() {
         <Button look="primary" icon={Plus} onClick={() => setAdding(true)}>Add a fee head</Button>
       </div>
 
-      {adding ? <AddFeeHead onClose={() => setAdding(false)} onAdded={() => { setAdding(false); load() }} /> : null}
+      {/* The list reloads the moment the add succeeds; Done and the X only close the box. */}
+      {adding ? <AddFeeHead onClose={() => setAdding(false)} onAdded={load} /> : null}
 
       <Card title="Filters" description="All optional. Empty sends nothing, so the backend's own defaults are what you see.">
         <div className="field-grid">
@@ -205,6 +206,7 @@ function AddFeeHead({ onClose, onAdded }) {
     const answer = await call('create-fee-head', { label: 'Add a fee head', body })
     setSending(false)
     setResult(answer)
+    if (answer.ok) onAdded(answer.bodyJson)
   }
 
   //! A WRITE OPENS A SPLIT BOX: the boxes on the left, the JSON they make on the right, and the
@@ -219,7 +221,7 @@ function AddFeeHead({ onClose, onAdded }) {
       previewLabel={result ? 'THE ANSWER' : 'WHAT WILL BE SENT'}
       preview={result ? <ModalAnswer result={result} /> : body}
       footer={result?.ok
-        ? <Button look="primary" onClick={onAdded}>Done</Button>
+        ? <Button look="primary" onClick={onClose}>Done</Button>
         : <Button look="primary" icon={Plus} onClick={send} busy={sending}>Add</Button>}
     >
       <div className="field-grid">

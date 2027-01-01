@@ -75,7 +75,7 @@ export default function FeeStructures() {
         </Card>
       ) : null}
 
-      {making ? <AddFeeStructure year={year} heads={heads} classes={classes} onClose={() => setMaking(false)} onSaved={(answer) => { setSaved(answer); setMaking(false) }} /> : null}
+      {making ? <AddFeeStructure year={year} heads={heads} classes={classes} onClose={() => setMaking(false)} onSaved={setSaved} /> : null}
 
       {saved ? <SavedFeeStructure saved={saved} /> : null}
 
@@ -153,13 +153,14 @@ function AddFeeStructure({ year, heads, classes, onClose, onSaved }) {
     const answer = await call('create-fee-structure', { label: 'Make a fee structure draft', pathParams: { year }, body })
     setSending(false)
     setResult(answer)
+    if (answer.ok) onSaved(answer.bodyJson)
   }
 
   const headOptions = [{ value: '', label: 'pick a fee head' }, ...heads.map((h) => ({ value: h.feeHeadDocsId, label: `${h.headCode} · ${h.name}` }))]
   const classOptions = [{ value: '', label: 'every class in the year' }, ...classes.map((c) => ({ value: c.schoolClassId, label: c.name }))]
 
   //! A WRITE OPENS A SPLIT BOX: the boxes on the left, the JSON they make on the right, and the
-  //! answer in its place once sent. Done closes it and the page shows the draft.
+  //! answer in its place once sent. The page shows the draft as soon as it is saved.
   return (
     <Modal
       open
@@ -170,7 +171,7 @@ function AddFeeStructure({ year, heads, classes, onClose, onSaved }) {
       previewLabel={result ? 'THE ANSWER' : 'WHAT WILL BE SENT'}
       preview={result ? <ModalAnswer result={result} /> : body}
       footer={result?.ok
-        ? <Button look="primary" onClick={() => onSaved(result.bodyJson)}>Done</Button>
+        ? <Button look="primary" onClick={onClose}>Done</Button>
         : <Button look="primary" icon={Plus} onClick={send} busy={sending}>Draft it</Button>}
     >
         <div className="field-grid">

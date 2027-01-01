@@ -92,7 +92,9 @@ export default function FeeHeadDetail() {
         </Card>
       ) : null}
 
-      {editing ? <EditFeeHead id={id} head={head} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); load() }} /> : null}
+      {/* The answer is the whole head, so the page shows it the moment the save succeeds; Done
+          and the X only close the box. */}
+      {editing ? <EditFeeHead id={id} head={head} onClose={() => setEditing(false)} onSaved={(saved) => { setHead(saved); setProblem(null) }} /> : null}
     </div>
   )
 }
@@ -151,6 +153,7 @@ function EditFeeHead({ id, head, onClose, onSaved }) {
     const answer = await call('update-fee-head', { label: 'Edit a fee head', pathParams: { feeHeadDocsId: id ?? '' }, body })
     setSending(false)
     setResult(answer)
+    if (answer.ok) onSaved(answer.bodyJson)
   }
 
   return (
@@ -163,7 +166,7 @@ function EditFeeHead({ id, head, onClose, onSaved }) {
       previewLabel={result ? 'THE ANSWER' : 'WHAT WILL BE SENT'}
       preview={result ? <ModalAnswer result={result} /> : body}
       footer={result?.ok
-        ? <Button look="primary" onClick={() => onSaved(result.bodyJson)}>Done</Button>
+        ? <Button look="primary" onClick={onClose}>Done</Button>
         : <Button look="primary" onClick={send} busy={sending}>Save</Button>}
     >
       <div className="field-grid">
