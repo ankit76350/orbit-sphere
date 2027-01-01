@@ -42,16 +42,19 @@ export default function AcademicYearPicker() {
   // The first version did this with `useEffect(() => setYears(null), [actingSubdomain])`, which
   // is a setState inside an effect: an extra render, and one more thing that can run in the wrong
   // order. Deriving it needs neither.
-  const [cache, setCache] = useState({ subdomain: null, years: null })
+  const [cache, setCache] = useState({ subdomain: null, years: null, problem: null })
   const years = cache.subdomain === actingSubdomain ? cache.years : null
+  // A FAILED READ IS SHOWN AS A FAILURE, not as "no years": a 401 after the sign-in ended and a
+  // school with no years are different facts, and only one of them is fixed by adding a year.
+  const problem = cache.subdomain === actingSubdomain ? cache.problem : null
 
   const load = async (force) => {
-    if (!actingSubdomain) { setCache({ subdomain: null, years: [] }); return }
+    if (!actingSubdomain) { setCache({ subdomain: null, years: [], problem: null }); return }
     if (years && !force) return
     setLoading(true)
     const result = await call('list-academic-years', { label: 'Years to choose from' })
     setLoading(false)
-    setCache({ subdomain: actingSubdomain, years: result.ok ? (result.bodyJson ?? []) : [] })
+    setCache({ subdomain: actingSubdomain, years: result.ok ? (result.bodyJson ?? []) : [], problem: result.ok ? null : result })
   }
 
   // Escape and a click outside both close it, the same as the school picker.
@@ -104,9 +107,16 @@ export default function AcademicYearPicker() {
               </p>
             ) : loading && !years ? (
               <p className="picker-note">Reading this school&rsquo;s years&hellip;</p>
+            ) : problem ? (
+              <p className="picker-note">
+                Could not read the years: {problem.status ?? 'no reply'} {problem.bodyJson?.code ?? ''}.
+                {' '}{problem.bodyJson?.message ?? problem.error?.message ?? ''} The years are the signed-in
+                school&rsquo;s; sign in on Global › Identity with the school open, then Reload.
+              </p>
             ) : list.length === 0 ? (
               <p className="picker-note">
-                This school has no academic years yet. Create one under School › Academic years.
+                The school you are signed in to has no academic years yet. Create one under School › Academic
+                years. (The School box beside this only labels the screens; the years come from the sign-in.)
               </p>
             ) : (
               list.map((year) => {
