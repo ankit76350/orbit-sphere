@@ -291,9 +291,11 @@ up the day's free emails (about 300) by signing up with hundreds of addresses. M
 TOO_MANY_SIGN_UPS`, and the message says how long to wait. The address is kept on the account as
 `signUpIpAddress`. Staff who join by invite are not counted.
 
-Behind a proxy every request would seem to come from the proxy, so `server.forward-headers-strategy=native`
-is set: the app reads the real address from the proxy's `X-Forwarded-For` header, and believes it only from
-a proxy on a private network address.
+Behind a proxy every request would seem to come from the proxy, so `config/ForwardedAddressConfig` (since
+2027-01-01) makes the app read the real address from the proxy's `X-Forwarded-For` header, and believe it only
+from a proxy on a private network address. It is in code rather than a properties file because the properties
+files hold secrets and are not in the repository. The two Vite dev servers send that header (`xfwd: true` in their
+proxy settings); without it every browser in development would count as one computer.
 
 ### The phone is never proved, but it already signs in
 

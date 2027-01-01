@@ -18,12 +18,14 @@ export default defineConfig({
     proxy: {
       // Anchored to a whole path segment, so a route in this app whose name merely starts with
       // one of these words is not sent to the backend by mistake.
-      '^/platform($|/)': { target: 'http://localhost:3456', changeOrigin: true },
-      '^/schools($|/)': { target: 'http://localhost:3456', changeOrigin: true },
+      // xfwd sends X-Forwarded-For, so the backend sees the browser's address and not the proxy's,
+      // which the sign-up limit (identity #1) counts by.
+      '^/platform($|/)': { target: 'http://localhost:3456', changeOrigin: true, xfwd: true },
+      '^/schools($|/)': { target: 'http://localhost:3456', changeOrigin: true, xfwd: true },
       // Sign up, sign in and sign out. Proxied for the cookies: a direct call to :3456 is
       // cross-origin, DevCorsConfig sets allowCredentials(false), and a browser then IGNORES
       // Set-Cookie silently — a 200 in the network tab and nothing stored.
-      '^/auth($|/)': { target: 'http://localhost:3456', changeOrigin: true },
+      '^/auth($|/)': { target: 'http://localhost:3456', changeOrigin: true, xfwd: true },
     },
   },
 })

@@ -18,6 +18,9 @@ export default defineConfig({
       '^/api/': {
         target: 'http://localhost:3456',
         changeOrigin: true,
+        // Sends X-Forwarded-For, so the backend sees the browser's address and not the proxy's.
+        // Without it every browser counts as one computer for the sign-up limit (identity #1).
+        xfwd: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
         // The backend scopes the refresh cookie to /auth. Here that path is /api/auth, so the
         // browser has to be told, or it would never send the cookie back on refresh and sign-out.
