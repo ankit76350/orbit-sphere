@@ -355,13 +355,20 @@ public class SchoolAccessService {
      * SUSPENDED or INVITED one (ending an invite withdraws it, and its code stops working). Somebody
      * ended can be invited back with #12.
      *
+     * <p>Withdrawing an invite that made the login (it is still INVITED, so no password was ever set)
+     * deletes that login too, unless another school's invite is still waiting on it. Left behind, it
+     * would hold the email and phone for ever: sign-up (#1) would say a school has invited them, and
+     * accept (#13) would have no code. The ENDED row keeps the old login's id; #15 shows it with no
+     * login, and #12 gives it the new login when they are invited back.
+     *
      * <p>Never on the school's account owner, and never on yourself. That also means the last active
      * SCHOOL_ADMIN can never be taken away: the caller is one, and cannot remove themself.
      *
      * <p>Suspending or ending ends every sign-in that has this school open. An idtoken already given
      * out still works until it runs out, at most 15 minutes, but it can no longer be refreshed.
      *
-     * <p>{@code @Transactional}: the membership, the sessions and the code are saved together.
+     * <p>{@code @Transactional}: the membership, the sessions, the code and the login are saved
+     * together.
      *
      * @param school the school open in the sign-in; the controller's gate 5 has already checked the
      *               caller is its admin
@@ -455,19 +462,43 @@ public class SchoolAccessService {
             ended = open.size();
         }
 
-        //! Step 8 - an invite that was withdrawn: its code stops working
+        //! Step 8 - the login, for the row in the answer
+        // TODO: read user account
+        UserAccount account = accounts.findById(saved.getUserAccountDocsId()).orElse(null);
+
+        //! Step 9 - an invite that was withdrawn: its code stops working. And when the invite was what
+        //! made the login (still INVITED: no password yet) and no other school's invite is waiting on
+        //! it, the login goes too. Left behind, it would hold the email and phone for ever: sign-up
+        //! would say a school has invited them, and accept would have no code.
+        boolean loginDeleted = false;
         if (from == MembershipStatus.INVITED) {
             // TODO: read one time code
             codes.findByUserAccountDocsIdAndPurposeAndSchoolMembershipDocsId(membership.getUserAccountDocsId(),
                     OneTimeCodePurpose.INVITE, membership.getId())
                     // TODO: delete one time code
                     .ifPresent(codes::delete);
+            if (account != null && account.getStatus() == UserAccountStatus.INVITED
+                    && !anotherInviteWaitsOn(account, membership)) {
+                // TODO: delete user account
+                accounts.delete(account);
+                account = null;
+                loginDeleted = true;
+            }
         }
 
-        //! Step 9 - the row, as the list shows it
-        // TODO: read user account
-        UserAccount account = accounts.findById(saved.getUserAccountDocsId()).orElse(null);
-        log.info("[changeMembershipStatus] Done: membership {} is {}, {} sign-in(s) ended", saved.getId(), to, ended);
+        log.info("[changeMembershipStatus] Done: membership {} is {}, {} sign-in(s) ended{}", saved.getId(), to, ended,
+                loginDeleted ? ", login deleted" : "");
         return accessUtils.toMembershipRow(saved, account);
+    }
+
+    /**
+     * Whether a school other than the one withdrawing still has an invite waiting on this login. Only
+     * asked about an INVITED login, whose memberships can only be INVITED or ENDED: accepting any one
+     * of them would have made the login ACTIVE.
+     */
+    private boolean anotherInviteWaitsOn(UserAccount account, SchoolMembership withdrawn) {
+        // TODO: read school memberships
+        return memberships.findByUserAccountDocsId(account.getId()).stream()
+                .anyMatch(m -> !withdrawn.getId().equals(m.getId()) && m.getStatus() == MembershipStatus.INVITED);
     }
 }

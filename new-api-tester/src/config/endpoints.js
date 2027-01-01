@@ -20245,7 +20245,7 @@ List Memberships. The answer is the row, as List Memberships shows it.
       schoolSurface: true,
       docs: `**POST** \`/schools/current/memberships/{membershipId}/end\` — endpoint #16 of the identity plan.
 
-**End.** ACTIVE, SUSPENDED or INVITED access. Their sign-ins with this school open end; an invite's code stops working. Ended is final here: to let them back in, Invite Staff again, which reuses the same row. A reason is required.
+**End.** ACTIVE, SUSPENDED or INVITED access. Their sign-ins with this school open end; an invite's code stops working, and when the invite was what made the login (no password yet) and no other school's invite waits on it, that login is deleted too, so the email and phone are free again. Ended is final here: to let them back in, Invite Staff again, which reuses the same row. A reason is required.
 
 Only a SCHOOL_ADMIN. Never the person who set up the school, and never yourself. The \`version\` comes from
 List Memberships. The answer is the row, as List Memberships shows it.

@@ -1296,7 +1296,8 @@ the server log; `emailed` is then false.
 
 **Signing up over an invite is refused.** [#1](#e1) with an email that has an `INVITED` login answers
 `409 LOGIN_TAKEN`, telling them to use the code from the invite. Sign-in ([#4](#e4)) refuses an `INVITED`
-login with `401 INVALID_CREDENTIALS`, since it has no password yet.
+login with `401 INVALID_CREDENTIALS`, since it has no password yet. Withdrawing the invite ([#16](#e16))
+deletes such a login when no other invite waits on it, so the email is free to sign up again.
 
 **Tests.** 15 cases were run on 2026-12-28 against a copy of the app on a scratch database (dropped
 afterwards; the real counts were the same before and after): not signed in, no roles, an unknown role,
@@ -1502,7 +1503,8 @@ inviting after its admin check moved into gate 5, and an idtoken kept from befor
 - [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*: the one named, in this school; *updates*: `status`, `statusChangedByDocsId`, `statusChangedAt`, `statusReason`
 - [`auth_sessions`](../../models/identity/AuthSession.java) — *updates*, on suspend and end: every open session with this membership open, `active` = false, `endReason` = `ACCOUNT_CLOSED`, `endedByDocsId`
 - [`one_time_codes`](../../models/identity/OneTimeCode.java) — *deletes*, when an invite is ended: its code
-- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: the login, for the row in the answer
+- [`user_accounts`](../../models/identity/UserAccount.java) — *reads*: the login, for the row in the answer; *deletes*, when an invite is ended and the invite was what made the login (`INVITED`, no password yet) and no other school's invite is waiting on it
+- [`school_memberships`](../../models/identity/SchoolMembership.java) — *reads*, in that case only: the login's other memberships, to see whether another invite waits
 
 ### Request and response
 
@@ -1545,10 +1547,19 @@ Path:  {membershipId}
 |---|---|---|
 | `/suspend` | `ACTIVE` | `SUSPENDED` |
 | `/resume` | `SUSPENDED` | `ACTIVE` |
-| `/end` | `ACTIVE`, `SUSPENDED` or `INVITED` | `ENDED`. Ending an invite **withdraws** it: its code is deleted |
+| `/end` | `ACTIVE`, `SUSPENDED` or `INVITED` | `ENDED`. Ending an invite **withdraws** it: its code is deleted, and so is the login when the invite made it (see below) |
 
 Anything else → `409 STATUS_CHANGE_NOT_ALLOWED`, saying what is possible. **Ended is final here**; to let
 somebody back in, [#12](#e12) invites them again on the same row.
+
+**A withdrawn invite frees the email and phone (since 2027-01-01).** When the invite was what made the
+login (it is still `INVITED`, so no password was ever set) and no other school's invite is waiting on
+it, the login is deleted with the code. Left behind, it would hold the email and phone for ever: sign-up
+([#1](#e1)) would answer `409 LOGIN_TAKEN` saying a school has invited them, and accept ([#13](#e13))
+would have no code to take. The ended row keeps the old login's id, so [#15](#e15) shows it with no
+login (`fullName`, `emailAddress` and the rest empty), and [#12](#e12) gives the row a new login when
+they are invited back. A login they already had (`ACTIVE`) is never touched: it is theirs, not the
+school's.
 
 **Who can never be suspended or ended.** The person who set up the school → `409
 ACCOUNT_OWNER_PROTECTED`; yourself → `409 OWN_ACCESS`. **There is no separate "last admin" refusal**
