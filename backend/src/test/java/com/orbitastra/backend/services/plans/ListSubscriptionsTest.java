@@ -31,6 +31,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
+import com.orbitastra.backend.models.common.enums.CurrencyCode;
 import com.orbitastra.backend.common.error.exception.ApiException;
 import com.orbitastra.backend.common.web.PageResponse;
 import com.orbitastra.backend.dto.plans.subscription.request.SubscriptionSearchRequest;
@@ -157,7 +158,7 @@ class ListSubscriptionsTest {
         row.setCurrentPeriodStart(Instant.parse("2026-04-01T00:00:00Z"));
         row.setCurrentPeriodEnd(Instant.parse("2026-05-01T00:00:00Z"));
         row.setContractedPrice(new BigDecimal("100.00"));
-        row.setCurrencyCode("INR");
+        row.setCurrencyCode(CurrencyCode.INR);
         row.setCurrent(false);
         return row;
     }
