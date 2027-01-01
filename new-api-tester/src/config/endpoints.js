@@ -27456,6 +27456,51 @@ shape #1 answers, without nextStep.
           query: { size: "500" } },
       ],
     },
+    {
+      id: "get-fee-head",
+      name: "Get Fee Head",
+      method: "GET",
+      path: "/schools/current/fee-heads/{feeHeadDocsId}",
+      status: 'live',
+      summary: "One fee head, by its id. 404 for an id that is not one of this school's heads.",
+      schoolSurface: true,
+      docs: `**GET** \`/schools/current/fee-heads/{feeHeadDocsId}\` — finance endpoint #3.
+
+One fee head, the same row #1 answers, without nextStep. Looked up with the school, never by id
+alone: another school's id is 404 FEE_HEAD_NOT_FOUND here, and so is a made-up or malformed id, so
+nothing says whether an id exists elsewhere. No gate runs on a read.
+`,
+      bodyNotes: "Needs the idtoken cookie with the school open. The id comes from List Fee Heads.",
+      requiredFields: [],
+      pathParams: [
+        { name: "feeHeadDocsId", value: "{{feeHeadDocsId}}", description: "The feeHeadDocsId, from List Fee Heads or Create Fee Head." },
+      ],
+      queryParams: [],
+      headers: [],
+      bodyAllowed: false,
+      body: null,
+      successStatus: 200,
+      successNote: "The fee head.",
+      responseFields: ["feeHeadDocsId", "headCode", "name", "description", "category", "frequency", "defaultAmount", "currencyCode", "taxable", "taxRatePercent", "refundable", "concessionAllowed", "maximumConcessionPerYear", "lateFeeApplicable", "sortOrder", "active", "version", "createdAt", "updatedAt"],
+      captures: [],
+      errors: [
+        { status: 400, code: "TENANT_NOT_RESOLVED", when: "No idtoken, or the sign-in has no school open." },
+        { status: 401, code: "NOT_SIGNED_IN", when: "The sign-in has ended." },
+        { status: 403, code: "MEMBERSHIP_NOT_ACTIVE", when: "The caller's access to this school was suspended or ended." },
+        { status: 404, code: "FEE_HEAD_NOT_FOUND", when: "No fee head with this id in this school: another school's, made up, or malformed." },
+      ],
+      examples: [
+        { id: "01", name: "AN ID FROM THE LIST", expect: "200 OK",
+          notes: `OUT: the same row the list shows, without nextStep.`,
+          pathParams: { feeHeadDocsId: "{{feeHeadDocsId}}" } },
+        { id: "02", name: "A MADE-UP ID", expect: "404 Not Found",
+          notes: `OUT: { "code": "FEE_HEAD_NOT_FOUND" }.`,
+          pathParams: { feeHeadDocsId: "000000000000000000000000" } },
+        { id: "03", name: "NOT EVEN AN ID", expect: "404 Not Found",
+          notes: `"abc" is the same 404, never a 400: nothing says what an id looks like.`,
+          pathParams: { feeHeadDocsId: "abc" } },
+      ],
+    },
   ],
 };
 

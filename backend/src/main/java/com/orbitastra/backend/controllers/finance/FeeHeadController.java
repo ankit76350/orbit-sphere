@@ -4,6 +4,7 @@ import java.net.URI;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,7 +24,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * The school's list of things it charges for. Finance endpoints #1 to #4 of the plan in this
- * package's README; #1 and #2 are built.
+ * package's README; #1 to #3 are built.
  *
  * <p><b>School surface only.</b> The school comes from the sign-in ({@link CurrentSchoolResolver}),
  * never from the URL.
@@ -74,5 +75,15 @@ public class FeeHeadController {
     public ResponseEntity<PageResponse<FeeHeadResponse>> listFeeHeads(FeeHeadSearchRequest request) {
         School school = currentSchool.require();
         return ResponseEntity.ok(feeHeadService.listFeeHeads(school, request));
+    }
+
+    /**
+     * Endpoint #3 — one fee head, by its document id. 404 for an id that is not one of this
+     * school's heads, including another school's. No gate runs on a read.
+     */
+    @GetMapping("/fee-heads/{feeHeadDocsId}")
+    public ResponseEntity<FeeHeadResponse> getFeeHead(@PathVariable String feeHeadDocsId) {
+        School school = currentSchool.require();
+        return ResponseEntity.ok(feeHeadService.getFeeHead(school, feeHeadDocsId));
     }
 }

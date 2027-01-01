@@ -1,6 +1,6 @@
 # controllers/finance — API plan
 
-**Plan written on 2026-12-30. Building started on 2027-01-01: #1 and #2 are built; the rest are planned.** The
+**Plan written on 2026-12-30. Building started on 2027-01-01: #1 to #3 are built; the rest are planned.** The
 field-by-field detail of each built endpoint is at the [end of this page](#what-every-api-touches-field-by-field).
 
 School fees: what a school charges, the bills it sends to each student, and the money it takes at the
@@ -89,7 +89,7 @@ All paths start with `/schools/current`. Anything unmarked does not exist yet.
 |---|---|---|---|
 | <a id="t1"></a>#1 — **built** | [`POST /fee-heads`](#e1) | **Add a fee head**: code, name, category, how often, starting amount, tax, refundable, discount allowed. | [`fee_heads`](../../models/finance/config/FeeHead.java) |
 | <a id="t2"></a>#2 — **built** | [`GET /fee-heads?category=&active=&search=&page=&size=&sort=`](#e2) | **The school's fee heads**, in `sortOrder`, one page at a time. | [`fee_heads`](../../models/finance/config/FeeHead.java) |
-| <a id="t3"></a>#3 | `GET /fee-heads/{feeHeadDocsId}` | **One fee head.** | [`fee_heads`](../../models/finance/config/FeeHead.java) |
+| <a id="t3"></a>#3 — **built** | [`GET /fee-heads/{feeHeadDocsId}`](#e3) | **One fee head.** | [`fee_heads`](../../models/finance/config/FeeHead.java) |
 | <a id="t4"></a>#4 | `PATCH /fee-heads/{feeHeadDocsId}` | **Edit** the name, amount, tax and flags, or turn it off (`active: false`). The code can be changed only while no bill uses it. | [`fee_heads`](../../models/finance/config/FeeHead.java), reads [`fee_invoices`](../../models/finance/billing/FeeInvoice.java) |
 
 ## 2. Fee structures (what one class pays in one year)
@@ -339,3 +339,40 @@ four names and `?search=LATE` matching two codes, `?sort=name,desc`, `?size=2&pa
 a category that does not exist and `?active=x` (400 VALIDATION_FAILED naming the parameter), `?sort=price`
 (400 INVALID_SORT_FIELD listing the six) and `?size=500` (400 INVALID_PAGE_SIZE). There are no automated
 tests.
+
+<a id="e3"></a>
+**[#3](#t3) · `GET /schools/current/fee-heads/{feeHeadDocsId}`** — built 2027-01-01
+
+- [`auth_sessions`](../../models/identity/AuthSession.java), [`school_memberships`](../../models/identity/SchoolMembership.java), [`schools`](../../models/core/School.java) — *reads*: the sign-in, the membership and the school
+- [`fee_heads`](../../models/finance/config/FeeHead.java) — *reads*: the one named, in this school only
+
+### Request and response
+
+<table>
+<tr><th align="left">Request</th><th align="left">Response body</th></tr>
+<tr valign="top">
+<td><pre>
+Cookie:  idtoken=…
+
+GET /schools/current/fee-heads/{feeHeadDocsId}
+
+No body, no query.
+</pre></td>
+<td><pre>
+200 OK — FeeHeadResponse, the same row #1
+answers, without nextStep
+
+404 FEE_HEAD_NOT_FOUND — no head with this id
+                         in this school; another
+                         school's id is 404 too
+</pre></td>
+</tr>
+</table>
+
+**Looked up with the school, never by id alone.** Another school's id is a real id, and it answers
+`404 FEE_HEAD_NOT_FOUND` here rather than that school's head. A malformed id is the same 404: nothing
+here says whether an id exists elsewhere. **No gate runs on a read.**
+
+**Tests.** 3 cases were run on 2027-01-01 against a copy of the app on a scratch database (dropped
+afterwards; the real counts were the same before and after): an id from the list (200, the same row),
+a made-up id (404) and a malformed id (404). There are no automated tests.

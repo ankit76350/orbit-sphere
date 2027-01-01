@@ -25,7 +25,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * The school's list of things it charges for. Finance endpoints #1 to #4; #1 and #2 are built.
+ * The school's list of things it charges for. Finance endpoints #1 to #4; #1 to #3 are built.
  *
  * <p>A fee head is only a setting. What a class really pays is decided in a fee structure, and a
  * bill keeps its own copy of the head's name and code, so changing a head later never changes an
@@ -145,5 +145,25 @@ public class FeeHeadService {
         log.info("[listFeeHeads] Step 1: Reading fee heads of school {}", school.getId());
         // TODO: search fee heads
         return PageResponse.from(feeHeads.search(school.getId(), request, pageable), FeeHeadResponse::fromFeeHead);
+    }
+
+    /**
+     * Endpoint #3 — one fee head, by its document id.
+     *
+     * <p>Looked up with the school, never by id alone: another school's id is a real id, and it
+     * answers 404 here rather than that school's head.
+     *
+     * @param school the school open in the sign-in; no gate runs on a read
+     */
+    public FeeHeadResponse getFeeHead(School school, String feeHeadDocsId) {
+
+        //! Step 1 - the head, in this school only
+        log.info("[getFeeHead] Step 1: Reading fee head {} of school {}", feeHeadDocsId, school.getId());
+        // TODO: read fee head
+        FeeHead head = feeHeads.findByIdAndSchoolId(feeHeadDocsId, school.getId())
+                .orElseThrow(() -> ApiException.notFound("FEE_HEAD_NOT_FOUND",
+                        "No fee head with this id in your school. The list (#2) has every id."));
+
+        return FeeHeadResponse.fromFeeHead(head);
     }
 }

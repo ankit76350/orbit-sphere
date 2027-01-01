@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Plus, RefreshCw, Search } from 'lucide-react'
+import { ChevronRight, Plus, RefreshCw, Search } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { useApi, useApiState } from '../../../api/apiContext.js'
 import EndpointTag from '../../../components/EndpointTag.jsx'
 import { Badge, Button, Card, Empty, Field, Input } from '../../../components/ui/Kit.jsx'
 import Select from '../../../components/ui/Select.jsx'
+import { detailPath } from '../../../paths.js'
 
 /**
  * School / Finance: the things the school charges for. Finance #1 adds a fee head and #2 lists
- * them, in sortOrder, filtered by category, on or off, and a word in the name or code. #3 (one
- * head) and #4 (edit) are planned.
+ * them, in sortOrder, filtered by category, on or off, and a word in the name or code. Opening a
+ * row is #3. #4 (edit) is planned.
  *
  * Needs somebody signed in with their school open: sign in on Global / Identity first. Nothing is
  * disabled, so every refusal (a code with a space, taxable with no rate, a code used twice, a sort
@@ -22,13 +24,13 @@ const YES_NO = ['', 'true', 'false']
 const SORTS = ['', 'sortOrder', 'sortOrder,desc', 'name', 'name,desc', 'headCode', 'category', 'createdAt,desc', 'updatedAt,desc']
 
 const PLANNED = [
-  ['#3', 'GET /schools/current/fee-heads/{feeHeadDocsId}', 'One fee head.'],
   ['#4', 'PATCH /schools/current/fee-heads/{feeHeadDocsId}', 'Edit the name, amount, tax and flags, or switch it off.'],
 ]
 
 export default function FeeHeads() {
   const { call } = useApi()
   const { environment } = useApiState()
+  const navigate = useNavigate()
 
   const [category, setCategory] = useState('')
   const [active, setActive] = useState('')
@@ -117,7 +119,7 @@ export default function FeeHeads() {
           <div className="table-scroll">
             <table className="data-table">
               <thead>
-                <tr><th>Order</th><th>Code</th><th>Name</th><th>Category</th><th>How often</th><th>Amount</th><th>Tax</th><th>Flags</th><th>Version</th></tr>
+                <tr><th>Order</th><th>Code</th><th>Name</th><th>Category</th><th>How often</th><th>Amount</th><th>Tax</th><th>Flags</th><th>Version</th><th /></tr>
               </thead>
               <tbody>
                 {rows.map((one) => (
@@ -136,6 +138,9 @@ export default function FeeHeads() {
                       {one.active ? <Badge tone="good">on</Badge> : <Badge tone="warn">off</Badge>}
                     </td>
                     <td className="mono">{one.version}</td>
+                    <td>
+                      <Button icon={ChevronRight} onClick={() => navigate(detailPath('school', 'finance', 'fee-heads', one.feeHeadDocsId))}>Open</Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

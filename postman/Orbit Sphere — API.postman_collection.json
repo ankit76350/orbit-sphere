@@ -12750,6 +12750,41 @@
         "description": "Finance #2 — the school's fee heads in sortOrder then name, one page at a time. Optional: category (any case), active (true/false), search (name or code), page, size (max 100), sort. Turn a query row on to try it. 400 VALIDATION_FAILED (fieldErrors naming the parameter) for a category that does not exist or active not true/false, 400 INVALID_SORT_FIELD for a sort field not in the list, 400 INVALID_PAGE_SIZE above 100. No gate on a read."
        },
        "response": []
+      },
+      {
+       "name": "Get Fee Head",
+       "event": [
+        {
+         "listen": "test",
+         "script": {
+          "type": "text/javascript",
+          "exec": [
+           "pm.test('200 as documented', () => pm.response.to.have.status(200));",
+           "const b = pm.response.json();",
+           "pm.test('the head asked for', () => pm.expect(b.feeHeadDocsId).to.eql(pm.collectionVariables.get('feeHeadDocsId')));",
+           "pm.test('no nextStep on a read', () => pm.expect(b).to.not.have.property('nextStep'));"
+          ]
+         }
+        }
+       ],
+       "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+         "raw": "{{baseUrl}}/schools/current/fee-heads/{{feeHeadDocsId}}",
+         "host": [
+          "{{baseUrl}}"
+         ],
+         "path": [
+          "schools",
+          "current",
+          "fee-heads",
+          "{{feeHeadDocsId}}"
+         ]
+        },
+        "description": "Finance #3 — one fee head by its id, the same row #1 answers without nextStep. feeHeadDocsId comes from List Fee Heads or Create Fee Head. 404 FEE_HEAD_NOT_FOUND for another school's id, a made-up id (000000000000000000000000) or a malformed one (abc). No gate on a read."
+       },
+       "response": []
       }
      ]
     }
